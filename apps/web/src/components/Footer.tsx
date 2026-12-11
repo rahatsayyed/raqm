@@ -64,29 +64,29 @@ export function Footer() {
             className="absolute inset-0 overflow-hidden"
             style={{ background: 'linear-gradient(180deg, #FFC36D 0%, #FFBB5C 100%)' }}
           >
-            <HeroDots ink="--brand" glowVar="--brand" strength={2.8} />
+            <HeroDots corners className="max-md:opacity-70" ink="--brand" glowVar="--brand" strength={2.8} />
           </div>
           <div className="relative flex w-full max-w-[860px] flex-col items-center">
-            <h2 className="text-balance text-[clamp(2.25rem,min(5vw,6.5dvh),4.25rem)] font-light leading-[1.05] tracking-[0] text-brand">
+            <h2 className="text-balance text-[clamp(2rem,9vw,2.75rem)] font-light sm:text-[clamp(2.25rem,min(5vw,6.5dvh),4.25rem)] leading-[1.05] tracking-[0] text-brand">
               Know where your money went,
               <br className="hidden md:block" />
               without handing it over.
             </h2>
-            <p className="mt-6 max-w-[34rem] text-lead text-brand/75">Join the waitlist with just an email. No account, no card.</p>
+            <p className="mt-6 max-w-[34rem] text-[16px] leading-[1.45] sm:text-lead text-brand/75">Join the waitlist with just an email. No account, no card.</p>
             <div className="mt-12 w-full max-w-[600px]">
               <WaitlistForm source="footer_cta" tone="paper" />
             </div>
           </div>
         </div>
 
-        <div className="mt-24 flex flex-col items-start gap-10 pb-10 md:flex-row md:items-stretch md:justify-between">
+        <div className="mt-16 flex flex-col items-start gap-10 pb-10 md:flex-row md:items-stretch md:justify-between">
           <div className="flex flex-col justify-between gap-10">
             <p className="max-w-[22rem] text-[clamp(1.5rem,2.4vw,2.25rem)] font-light leading-[1.1] tracking-[0] text-brand">
               A private expense tracker that works on your phone.
             </p>
             <p className="font-[family-name:var(--font-fira-mono)] text-[12px] uppercase tracking-[0.1em] text-brand/70">&copy; 2027 Raqm. All rights reserved.</p>
           </div>
-          <nav aria-label="Footer" className="flex flex-col gap-8 md:flex-row md:gap-[56px]">
+          <nav aria-label="Footer" className="grid w-full grid-cols-2 gap-x-6 gap-y-8 md:flex md:flex-row md:gap-[56px]">
             {COLUMNS.map((column) => (
               <div key={column.title}>
                 <h3 className="mb-4 font-[family-name:var(--font-fira-mono)] text-[12px] font-medium uppercase leading-[17px] tracking-[0.14em] text-brand">{column.title}</h3>

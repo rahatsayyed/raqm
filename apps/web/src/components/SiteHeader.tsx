@@ -188,9 +188,9 @@ export function SiteHeader() {
           <div
             ref={sheetRef}
             id="mobile-menu"
-            className="absolute inset-x-0 top-full mt-[2px] rounded-[4px] bg-surface/90 p-1 shadow-3 backdrop-blur-md md:hidden"
+            className="absolute right-0 top-full mt-[2px] w-1/2 min-w-[14rem] rounded-[4px] bg-surface/90 p-1 shadow-3 backdrop-blur-md md:hidden"
           >
-            <ul className="flex flex-col">
+            <ul className="flex flex-col gap-1">
               {[...LINKS, { label: CTA.label, href: CTA.href }].map((link, index) => (
                 <li key={link.label} data-sheet-item>
                   <Link
@@ -198,15 +198,12 @@ export function SiteHeader() {
                     aria-current={index === activeIndex ? 'page' : undefined}
                     onClick={(event) => onNavigate(event, link.href)}
                     className={cx(
-                      'flex h-12 items-center justify-between rounded-[2px] px-3 font-[family-name:var(--font-fira-mono)] text-sm uppercase tracking-[0.04em] text-ink transition-colors duration-[400ms] hover:bg-brand hover:text-brand-ink',
+                      'flex h-12 items-center rounded-[2px] px-3 font-[family-name:var(--font-fira-mono)] text-sm uppercase tracking-[0.04em] text-ink transition-colors duration-[400ms] hover:bg-brand hover:text-brand-ink',
                       focusRing,
                       index === activeIndex && 'bg-brand !text-brand-ink',
                     )}
                   >
                     {link.label}
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="text-ink-muted">
-                      <path d="M9 6l6 6-6 6" />
-                    </svg>
                   </Link>
                 </li>
               ))}

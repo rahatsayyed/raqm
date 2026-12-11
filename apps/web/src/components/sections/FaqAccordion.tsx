@@ -166,7 +166,7 @@ export function FaqSection() {
   useGSAP(
     () => {
       const mm = gsap.matchMedia();
-      mm.add('(min-width: 1024px) and (prefers-reduced-motion: no-preference)', () => {
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
         gsap.to(body.current, {
           opacity: 0,
           scale: 0.94,
@@ -182,13 +182,13 @@ export function FaqSection() {
   );
 
   return (
-    <section ref={root} id="faq" aria-labelledby="faq-heading" className="flex bg-inverse px-4 py-20 md:px-6 lg:min-h-[100dvh] lg:items-center lg:py-10">
-      <div ref={body} className="mx-auto grid w-full max-w-[var(--site-w)] gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-20">
+    <section ref={root} id="faq" aria-labelledby="faq-heading" className="flex min-h-[100svh] items-center bg-inverse px-4 pb-6 pt-20 md:px-6 lg:min-h-[100dvh] lg:items-center lg:py-10">
+      <div ref={body} className="mx-auto grid w-full max-w-[var(--site-w)] gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-20">
         <div>
-          <h2 id="faq-heading" className="text-balance text-[clamp(2.25rem,4.6vw,4rem)] font-light leading-[1.02] tracking-[0] text-inverse-ink">
+          <h2 id="faq-heading" className="text-balance text-[clamp(2rem,9vw,2.75rem)] font-light sm:text-[clamp(2.25rem,4.6vw,4rem)] leading-[1.02] tracking-[0] text-inverse-ink">
             Some frequently asked questions.
           </h2>
-          <p className="mt-5 max-w-[34rem] text-lead text-inverse-ink/60">The short answers about your data, your phone and what Raqm reads.</p>
+          <p className="mt-3 max-w-[34rem] text-[16px] leading-[1.45] sm:mt-5 sm:text-lead text-inverse-ink/60">The short answers about your data, your phone and what Raqm reads.</p>
         </div>
         <div className="border-t border-inverse-line">
           <FaqAccordion variant="inverse" categories={[{ id: 'featured', label: 'Featured', items: FEATURED_FAQS }]} compact defaultOpenFirst />

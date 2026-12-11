@@ -13,7 +13,7 @@ export function FooterStack() {
   useEffect(() => {
     const mm = gsap.matchMedia();
     const timer = window.setTimeout(() => {
-      mm.add('(min-width: 1024px) and (prefers-reduced-motion: no-preference)', () => {
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
         const main = document.getElementById('main-content');
         const footer = document.querySelector('footer');
         if (!main || !footer) return;

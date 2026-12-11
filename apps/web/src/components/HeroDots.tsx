@@ -9,6 +9,7 @@ const HOVER_RADIUS = 230;
 type Cell = { x: number; y: number; c: number; phase: number; dash: boolean; h: number };
 
 function sizeFor(width: number) {
+  if (width < 640) return Math.max(5, Math.round(width / 62));
   return Math.max(16, Math.min(26, Math.round(width / 58)));
 }
 
@@ -23,7 +24,7 @@ function rgbOf(color: string): [number, number, number] {
   return [d[0], d[1], d[2]];
 }
 
-export function HeroDots({ className = '', ink = '--brand-soft', glowVar = '--accent', strength = 1 }: { className?: string; ink?: string; glowVar?: string; strength?: number }) {
+export function HeroDots({ className = '', ink = '--brand-soft', glowVar = '--accent', strength = 1, corners = false }: { className?: string; ink?: string; glowVar?: string; strength?: number; corners?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -92,18 +93,20 @@ export function HeroDots({ className = '', ink = '--brand-soft', glowVar = '--ac
       glow = rgbOf(getComputedStyle(document.documentElement).getPropertyValue(glowVar).trim() || '#FFB448');
       mint = rgbOf(getComputedStyle(document.documentElement).getPropertyValue(ink).trim() || '#DCE9E3');
 
-      const targetH = rect.height * 1.3;
+      const narrow = rect.width < 640;
+      const cornerMode = narrow && corners;
+      const targetH = cornerMode ? (rect.width * 0.22 * LEFT.h * 0.7) / LEFT.w : narrow ? (rect.width * 0.34 * LEFT.h * 1.5) / LEFT.w : rect.height * 1.3;
       const scale = targetH / LEFT.h;
-      const pw = LEFT.w * scale;
-      const dy = -rect.height * 0.08;
+      const pw = cornerMode ? rect.width * 0.22 : narrow ? rect.width * 0.34 : LEFT.w * scale;
+      const dy = narrow ? rect.height * 0.04 : -rect.height * 0.08;
 
       const off = document.createElement('canvas');
       off.width = Math.round(rect.width);
       off.height = Math.round(rect.height);
       const octx = off.getContext('2d', { willReadFrequently: true });
       if (!octx) return;
-      octx.drawImage(img, LEFT.x, LEFT.y, LEFT.w, LEFT.h, -pw * 0.15, dy, pw, targetH);
-      octx.drawImage(img, RIGHT.x, RIGHT.y, RIGHT.w, RIGHT.h, rect.width - pw * 0.85, dy, pw, targetH);
+      octx.drawImage(img, LEFT.x, LEFT.y, LEFT.w, LEFT.h, -pw * 0.15, cornerMode ? rect.height - targetH : dy, pw, targetH);
+      octx.drawImage(img, RIGHT.x, RIGHT.y, RIGHT.w, RIGHT.h, rect.width - pw * 0.85, cornerMode ? 0 : dy, pw, targetH);
       const data = octx.getImageData(0, 0, off.width, off.height).data;
 
       cells = [];
