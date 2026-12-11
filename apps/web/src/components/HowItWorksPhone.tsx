@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { RaqmMark } from '@/components/RaqmMark';
 import { lenisInstance } from '@/components/SmoothScrollProvider';
 import { SAMPLE_CATEGORIES, SAMPLE_DASHBOARD, SAMPLE_TRANSACTIONS, type SampleCategory } from '@/lib/sample-transactions';
 
@@ -18,10 +19,6 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 const dashOffset = RING_CIRCUMFERENCE * (1 - d.usedPct / 100);
 const NOTE_TEXT = 'Team lunch after standup';
 const MAP_IMAGE_URL = '/images/koramangala-map.webp';
-
-function formatStatusTime(d: Date) {
-  return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
-}
 
 function formatBodyTime(d: Date) {
   return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
@@ -56,36 +53,6 @@ const KEY_ROWS = [
   ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l'],
   ['z', 'x', 'c', 'v', 'b', 'n', 'm'],
 ];
-
-function StatusBar({ time }: { time: string }) {
-  return (
-    <div className="relative z-10 flex shrink-0 items-center justify-between px-5 pt-3 font-mono text-[10px] text-ink">
-      <span>{time}</span>
-      <span className="flex items-center gap-1.5">
-        <svg viewBox="0 0 16 12" className="h-2.5 w-3.5" aria-hidden="true">
-          <path d="M1 9 L1 11 L3 11 L3 6 Z M5.5 5 L5.5 11 L7.5 11 L7.5 3 Z M10 3 L10 11 L12 11 L12 1 Z" fill="currentColor" />
-        </svg>
-        <svg viewBox="0 0 20 12" className="h-2.5 w-4" aria-hidden="true">
-          <rect x="0.5" y="0.5" width="16" height="11" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1" />
-          <rect x="2" y="2" width="12" height="8" rx="1.2" fill="currentColor" />
-          <rect x="17" y="4" width="2" height="4" rx="0.8" fill="currentColor" />
-        </svg>
-      </span>
-    </div>
-  );
-}
-
-function ProgressDots({ dotsRef }: { dotsRef: React.RefObject<HTMLDivElement | null> }) {
-  return (
-    <div ref={dotsRef} className="relative z-10 mt-2 flex shrink-0 gap-1 px-5">
-      {STEPS.map((step) => (
-        <span key={step.number} data-dot className="h-[3px] flex-1 rounded-pill bg-line">
-          <span data-dot-fill className="block h-full w-0 rounded-pill bg-brand" />
-        </span>
-      ))}
-    </div>
-  );
-}
 
 function MessageMark() {
   return (
@@ -198,7 +165,8 @@ function MiniKeyboard({
       </div>
       <div className="px-1 pt-1.5">
         {KEY_ROWS.map((row, i) => (
-          <div key={i} className="mb-1 flex justify-center gap-[3px]" style={i === 2 ? { paddingLeft: '5%', paddingRight: '5%' } : undefined}>
+          <div key={i} className="mb-1 flex justify-center gap-[3px]" style={i === 1 ? { paddingLeft: '4%', paddingRight: '4%' } : undefined}>
+            {i === 2 && <span className="flex h-6 flex-[1.4] items-center justify-center rounded-tag bg-surface font-sans text-[9px] text-ink-subtle">⇧</span>}
             {row.map((k) => (
               <span
                 key={k}
@@ -209,12 +177,9 @@ function MiniKeyboard({
                 {k}
               </span>
             ))}
+            {i === 2 && <span className="flex h-6 flex-[1.4] items-center justify-center rounded-tag bg-surface font-sans text-[9px] text-ink-subtle">⌫</span>}
           </div>
         ))}
-        <div className="flex justify-center gap-[3px]">
-          <span className="flex h-6 flex-[1.3] items-center justify-center rounded-tag bg-surface font-sans text-[9px] text-ink-subtle">⇧</span>
-          <span className="flex h-6 flex-[1.3] items-center justify-center rounded-tag bg-surface font-sans text-[9px] text-ink-subtle">⌫</span>
-        </div>
         <div className="mt-1 flex justify-center gap-[3px]">
           <span className="flex h-6 flex-1 items-center justify-center rounded-tag bg-surface font-sans text-[9px] text-ink-subtle">,</span>
           <span ref={(el) => registerKeyRef(' ', el)} className="flex h-6 flex-[5] items-center justify-center rounded-tag bg-surface" style={{ transformOrigin: 'center' }}>
@@ -230,6 +195,14 @@ function MiniKeyboard({
   );
 }
 
+
+const HOME_ICONS = ['#F2A58E', '#8EC1EC', '#F4CF6B', '#8FD3AE', '#B7A8EC', '#EF8FA8', '#7FCBC8', '#E9A35F', '#9FB4F0', '#C9D77A', '#F0B7D6', '#86C7E3'];
+const DOCK_ICONS = ['#5FBF8F', '#6FA8F0', '#F08A6B', '#B79AF0'];
+
+const SCREEN_MATRIX = 'matrix(0.944634,-0.327849,0.322362,0.946615,22.5692,88.2958)';
+
+const tokClass = 'rounded-[3px] px-[2px] -mx-[2px]';
+
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
 // Scroll progress at which the timeline reaches each step's transition (index 0 = start, last = end).
@@ -242,8 +215,8 @@ function stepForProgress(p: number) {
 function frameScale() {
   const vh = window.innerHeight;
   const vw = window.innerWidth;
-  if (vw >= 1024) return (0.87 * vh) / 520;
-  return Math.min(vh / 650, (vw - 16) / FRAME_W);
+  if (vw >= 1024) return (vh - 150) / 590;
+  return Math.min(vh / 760, (vw - 16) / FRAME_W);
 }
 
 export function HowItWorksPhone() {
@@ -254,7 +227,11 @@ export function HowItWorksPhone() {
   const fitRef = useRef<HTMLDivElement>(null);
   const captionsRef = useRef<HTMLDivElement>(null);
   const calloutsRef = useRef<HTMLDivElement>(null);
+  const railRef = useRef<HTMLDivElement>(null);
   const screenARef = useRef<HTMLDivElement>(null);
+  const raqmTileRef = useRef<HTMLSpanElement>(null);
+  const launchRef = useRef<HTMLDivElement>(null);
+  const launchMarkRef = useRef<HTMLDivElement>(null);
   const bannerRef = useRef<HTMLDivElement>(null);
   const plainRef = useRef<HTMLDivElement>(null);
   const scanRef = useRef<HTMLDivElement>(null);
@@ -281,7 +258,6 @@ export function HowItWorksPhone() {
     return () => clearInterval(id);
   }, []);
 
-  const statusTime = now ? formatStatusTime(now) : '10:24';
   const bodyTime = now ? formatBodyTime(now) : '10:24 AM';
   const smsDate = now ? formatSmsDate(now) : '27-Sep-26';
   const monthName = now ? now.toLocaleDateString('en-US', { month: 'long' }) : 'September';
@@ -299,26 +275,38 @@ export function HowItWorksPhone() {
         const overlay = overlayRef.current;
         const captions = captionsRef.current;
         const callouts = calloutsRef.current;
-        const dots = dotsRef.current?.querySelectorAll<HTMLElement>('[data-dot-fill]');
+        const dots = dotsRef.current?.querySelectorAll<HTMLElement>('[data-dot-fill]') ?? [];
         const noteTextWrap = noteTextWrapRef.current;
-        if (!wrap || !fit || !overlay || !captions || !callouts || !dots || !noteTextWrap) return;
+        if (!wrap || !fit || !overlay || !captions || !callouts || !noteTextWrap) return;
 
         const noteFullWidth = noteTextWrap.scrollWidth;
+        const endFade = wrap.querySelector<HTMLElement>('[data-end-fade]');
         const pillItems = captions.querySelectorAll<HTMLElement>('[data-pill]');
         const calloutEls = callouts.querySelectorAll<HTMLElement>('[data-callout]');
+        const rail = railRef.current;
+        const railCaps = rail ? Array.from(rail.querySelectorAll<HTMLElement>('[data-rail-cap]')) : [];
+        const railFills = rail ? Array.from(rail.querySelectorAll<HTMLElement>('[data-rail-fill]')) : [];
+        const railNum = rail?.querySelector<HTMLElement>('[data-rail-num]');
+        const tokEls = wrap.querySelectorAll<HTMLElement>('[data-tok]');
+        const chipEls = wrap.querySelectorAll<HTMLElement>('[data-chip]');
 
                 gsap.set(detailRef.current, { yPercent: 100, opacity: 0 });
         gsap.set(dashboardRef.current, { xPercent: 100, opacity: 0 });
+        gsap.set(bannerRef.current, { opacity: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0 });
         gsap.set(scanRef.current, { opacity: 0 });
         gsap.set(scanLabelRef.current, { opacity: 0, y: 6 });
+        gsap.set(chipEls, { opacity: 0, y: 8, scale: 0.9 });
+        gsap.set(tokEls, { backgroundImage: 'linear-gradient(rgb(255 180 72 / 0.55), rgb(255 180 72 / 0.55))', backgroundRepeat: 'no-repeat', backgroundSize: '0% 100%' });
         gsap.set(upgradedRef.current, { opacity: 0, scale: 0.92 });
         gsap.set(locationRowRef.current, { opacity: 0, y: 8 });
         gsap.set(noteBoxRef.current, { opacity: 0, y: 8 });
-        gsap.set(keyboardRef.current, { yPercent: 100 });
+        gsap.set(keyboardRef.current, { yPercent: 100, autoAlpha: 0 });
         gsap.set(noteTextWrap, { width: 0 });
         gsap.set(tagRef.current, { opacity: 0, y: 4 });
         gsap.set(captions, { opacity: 0 });
         gsap.set(callouts, { opacity: 0 });
+        if (rail) gsap.set(rail, { opacity: 0 });
+        gsap.set(railCaps, { opacity: 0, y: 14 });
         pillItems.forEach((el, i) => gsap.set(el, { opacity: i === 0 ? 1 : 0 }));
         calloutEls.forEach((el) => {
           const [dot, line, label] = Array.from(el.children);
@@ -331,6 +319,9 @@ export function HowItWorksPhone() {
         const setStep = (index: number) => {
           if (index === activeStep) return;
           activeStep = index;
+          railCaps.forEach((el, i) => gsap.to(el, { opacity: i === index ? 1 : 0, y: i === index ? 0 : i < index ? -14 : 14, duration: 0.45, ease: 'power3.out', overwrite: true }));
+          railFills.forEach((el, i) => gsap.to(el, { scaleX: i <= index ? 1 : 0, duration: 0.5, ease: 'power3.out', overwrite: true }));
+          if (railNum) railNum.textContent = String(index + 1).padStart(2, '0');
           dots.forEach((dot, i) => gsap.to(dot, { width: i <= index ? '100%' : '0%', duration: 0.3, overwrite: true }));
           pillItems.forEach((el, i) => gsap.to(el, { opacity: i === index ? 1 : 0, duration: 0.3, ease: 'power1.inOut', overwrite: true }));
           calloutEls.forEach((el, i) => {
@@ -354,30 +345,63 @@ export function HowItWorksPhone() {
 
         // 01 -> 02: scan reveal
         tl.addLabel('a1')
-          .to(plainRef.current, { opacity: 0.15, duration: 0.12 })
-          .to(scanRef.current, { opacity: 1, duration: 0.12 }, '<')
-          .fromTo(scanLineRef.current, { yPercent: -120 }, { yPercent: 220, duration: 0.4, ease: 'none' }, '<')
+          .to(scanRef.current, { opacity: 1, duration: 0.12 })
           .to(scanLabelRef.current, { opacity: 1, y: 0, duration: 0.15 }, '<')
-          .to({}, { duration: 0.28 });
+          .fromTo(scanLineRef.current, { x: -100 }, { x: () => (bannerRef.current?.offsetWidth ?? 216) + 10, duration: 0.9, ease: 'none' }, '<')
+          .to(chipEls, { opacity: 1, y: 0, scale: 1, duration: 0.14, ease: 'back.out(2)', stagger: 0.12 }, '<0.12')
+          .to({}, { duration: 0.3 });
+
+        const banner = bannerRef.current;
+        tokEls.forEach((tok) => {
+          let x = 0;
+          for (let el: HTMLElement | null = tok; el && el !== banner; el = el.offsetParent as HTMLElement | null) x += el.offsetLeft;
+          const at = Math.max(0, Math.min(0.9, ((x + tok.offsetWidth * 0.5 + 100) / ((banner?.offsetWidth ?? 216) + 110)) * 0.9 - 0.02));
+          tl.to(tok, { backgroundSize: '100% 100%', color: 'var(--color-ink)', fontWeight: 600, duration: 0.18, ease: 'power2.out' }, `a1+=${at.toFixed(3)}`);
+        });
 
         // 02 -> 03: banner upgrades, with a little pop of delight
         tl.addLabel('a2')
           .to(plainRef.current, { opacity: 0, duration: 0.1 })
           .to(scanRef.current, { opacity: 0, duration: 0.1 }, '<')
+          .to(chipEls, { opacity: 0, duration: 0.1 }, '<')
           .to(scanLabelRef.current, { opacity: 0, y: -6, duration: 0.1 }, '<')
           .to(upgradedRef.current, { opacity: 1, scale: 1, duration: 0.22, ease: 'back.out(2)' }, '<')
           .to({}, { duration: 0.45 });
 
         // 03 -> 04: push transition, whole lock screen -> transaction detail
-        tl.addLabel('a3')
-          .to(screenARef.current, { yPercent: -100, opacity: 0, duration: 0.3, ease: 'power2.in' })
-          .to(detailRef.current, { yPercent: 0, opacity: 1, duration: 0.32, ease: 'power2.out' }, '<0.05')
-          .to(noteBoxRef.current, { opacity: 1, y: 0, duration: 0.2 }, '<0.15')
-          .to({}, { duration: 0.35 });
+        const tile = raqmTileRef.current;
+        const launch = launchRef.current;
+        const launchMark = launchMarkRef.current;
+        const stage = launch?.parentElement;
+        if (tile && launch && launchMark && stage) {
+          let tx = 0;
+          let ty = 0;
+          for (let el: HTMLElement | null = tile; el && el !== stage; el = el.offsetParent as HTMLElement | null) {
+            tx += el.offsetLeft;
+            ty += el.offsetTop;
+          }
+          gsap.set(launch, { left: tx, top: ty, width: tile.offsetWidth, height: tile.offsetHeight, borderRadius: 11, opacity: 0 });
+          tl.addLabel('a3')
+            .to(tile, { scale: 0.86, duration: 0.12, ease: 'power1.out' })
+            .set(launch, { opacity: 1 })
+            .to(launch, { left: 0, top: 0, width: stage.offsetWidth, height: stage.offsetHeight, borderRadius: 0, duration: 0.42, ease: 'power3.inOut' })
+            .to(launchMark, { height: 92, duration: 0.42, ease: 'power3.inOut' }, '<')
+            .fromTo(screenARef.current, { opacity: 1 }, { opacity: 0, duration: 0.001, immediateRender: false })
+            .fromTo(detailRef.current, { yPercent: 100, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 0.001, immediateRender: false })
+            .to(launch, { opacity: 0, duration: 0.28, ease: 'power1.out' })
+            .to(noteBoxRef.current, { opacity: 1, y: 0, duration: 0.2 }, '<0.1')
+            .to({}, { duration: 0.35 });
+        } else {
+          tl.addLabel('a3')
+            .fromTo(screenARef.current, { yPercent: 0, opacity: 1 }, { yPercent: -100, opacity: 0, duration: 0.3, ease: 'power2.in', immediateRender: false })
+            .fromTo(detailRef.current, { yPercent: 100, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 0.32, ease: 'power2.out', immediateRender: false }, '<0.05')
+            .to(noteBoxRef.current, { opacity: 1, y: 0, duration: 0.2 }, '<0.15')
+            .to({}, { duration: 0.35 });
+        }
 
         // Keyboard rises, text types itself key by key (with a press flash per key), keyboard drops, tag lands
         const noteBlockStart = tl.duration();
-        tl.to(keyboardRef.current, { yPercent: 0, duration: 0.32, ease: 'power2.out' }).to(noteTextWrap, {
+        tl.to(keyboardRef.current, { yPercent: 0, autoAlpha: 1, duration: 0.32, ease: 'power2.out' }).to(noteTextWrap, {
           width: noteFullWidth,
           duration: 0.8,
           ease: 'none',
@@ -395,6 +419,7 @@ export function HowItWorksPhone() {
 
         tl.to(keyboardRef.current, { yPercent: 100, duration: 0.28, ease: 'power2.in' }, '+=0.05')
           .to(tagRef.current, { opacity: 1, y: 0, duration: 0.16 }, '<0.1')
+          .set(keyboardRef.current, { autoAlpha: 0 }, '>')
           .to({}, { duration: 0.2 });
 
         // Location card reveals with the map
@@ -404,8 +429,8 @@ export function HowItWorksPhone() {
 
         // 05 -> 06: push transition, detail -> dashboard
         tl.addLabel('a5')
-          .to(detailRef.current, { xPercent: -100, opacity: 0, duration: 0.3, ease: 'power2.in' })
-          .to(dashboardRef.current, { xPercent: 0, opacity: 1, duration: 0.35, ease: 'power2.out' }, '<0.05')
+          .fromTo(detailRef.current, { xPercent: 0, opacity: 1 }, { xPercent: -100, opacity: 0, duration: 0.3, ease: 'power2.in', immediateRender: false })
+          .fromTo(dashboardRef.current, { xPercent: 100, opacity: 0 }, { xPercent: 0, opacity: 1, duration: 0.35, ease: 'power2.out', immediateRender: false }, '<0.05')
           .to({}, { duration: 0.85 });
 
         const anchorTimes = [0, tl.labels.a1, tl.labels.a2, tl.labels.a3, tl.labels.a4, tl.labels.a5, tl.duration()];
@@ -437,16 +462,16 @@ export function HowItWorksPhone() {
           if (p <= 0) completed = false;
           const engage = clamp01(p / 0.03);
           const exit = clamp01((p - 0.93) / 0.06);
-          const overlayIn = clamp01(off / (0.25 * vh));
-          const overlayOut = 1 - clamp01((p - 0.9279) / 0.0463);
           const scale = frameScale() * (0.93 + 0.07 * engage - 0.1 * exit);
           const y = -12 + 12 * engage + 48 * exit;
 
           fit.style.transform = `translateY(${y}px) scale(${scale})`;
-          overlay.style.opacity = String(0.4 * Math.min(overlayIn, overlayOut));
+          overlay.style.opacity = '1';
+          if (endFade) endFade.style.opacity = String(clamp01((p - 0.85) / 0.1));
           const uiOpacity = String(engage * (1 - exit));
           captions.style.opacity = uiOpacity;
           callouts.style.opacity = uiOpacity;
+          if (rail) rail.style.opacity = uiOpacity;
           if (headingRef.current) headingRef.current.style.opacity = uiOpacity;
           tl.time(timeForProgress(clamp01(p)), false);
           setStep(stepForProgress(clamp01(p)));
@@ -475,11 +500,16 @@ export function HowItWorksPhone() {
           wrap.style.height = 'auto';
           sticky.style.position = 'relative';
           fit.style.transform = `scale(${frameScale()})`;
-          overlay.style.opacity = '0';
+          overlay.style.opacity = '1';
+          overlay.style.maskImage = 'none';
+          overlay.style.webkitMaskImage = 'none';
+          if (endFade) endFade.style.opacity = '1';
           captions.style.opacity = '0';
           callouts.style.opacity = '0';
+          if (rail) rail.style.opacity = '0';
           if (headingRef.current) headingRef.current.style.opacity = '0';
           tl.time(tl.duration(), false);
+          gsap.set(bannerRef.current, { opacity: 1 });
           setStep(STEPS.length - 1);
 
           jumpTo(window.scrollY + (wrap.getBoundingClientRect().bottom - bottomBefore));
@@ -519,13 +549,14 @@ export function HowItWorksPhone() {
           tl.kill();
           fit.style.transform = '';
           overlay.style.opacity = '';
+          if (endFade) endFade.style.opacity = '';
           if (headingRef.current) headingRef.current.style.opacity = '';
         };
       });
 
       mm.add('(prefers-reduced-motion: reduce)', () => {
         gsap.set([screenARef.current, scanLabelRef.current, scanRef.current, upgradedRef.current], { opacity: 0 });
-        gsap.set(keyboardRef.current, { yPercent: 100 });
+        gsap.set(keyboardRef.current, { yPercent: 100, autoAlpha: 0 });
         gsap.set(detailRef.current, { xPercent: -100, yPercent: 0, opacity: 0 });
         gsap.set(dashboardRef.current, { xPercent: 0, opacity: 1 });
       });
@@ -538,34 +569,67 @@ export function HowItWorksPhone() {
   return (
     <div className="w-full">
       <div ref={wrapRef} className="pointer-events-none relative h-[320vh] sm:h-[460vh] motion-reduce:h-auto sm:motion-reduce:h-auto">
-        <div ref={stickyRef} className="sticky top-0 flex h-[100dvh] items-center justify-center overflow-hidden motion-reduce:static motion-reduce:h-auto motion-reduce:overflow-visible motion-reduce:py-12">
-          <div
-            ref={headingRef}
-            className="absolute left-1/2 top-5 z-30 -translate-x-1/2 motion-reduce:static motion-reduce:mb-8 motion-reduce:translate-x-0 motion-reduce:text-center"
-          >
-            <h2 className="whitespace-nowrap rounded-pill bg-surface px-4 py-2 text-sm font-medium text-ink shadow-ring motion-reduce:inline-block">
-              How it works <span className="font-normal text-ink-subtle">· one SMS, quietly upgraded</span>
-            </h2>
+        <div ref={stickyRef} className="sticky top-0 flex h-[100dvh] items-center justify-center overflow-hidden pt-28 motion-reduce:static motion-reduce:h-auto motion-reduce:overflow-visible motion-reduce:py-12">
+          <h2 ref={headingRef as unknown as React.RefObject<HTMLHeadingElement>} className="sr-only">
+            How it works: one SMS, quietly upgraded
+          </h2>
+          <div ref={overlayRef} aria-hidden="true" className="absolute inset-0 z-10 bg-[color-mix(in_srgb,var(--color-brand)_70%,black)] bg-[image:radial-gradient(70%_55%_at_50%_55%,rgb(255_255_255/0.06),transparent)] opacity-0 motion-reduce:hidden" />
+
+          <div ref={railRef} aria-hidden="true" className="pointer-events-none absolute left-[140px] top-28 z-30 hidden lg:block motion-reduce:hidden">
+            <div className="flex items-center gap-3 font-[family-name:var(--font-fira-mono)] text-[11px] uppercase tracking-[0.16em] text-accent">
+              <span data-rail-num>01</span>
+              <span className="h-px w-6 bg-accent/60" />
+              <span className="text-white/45">{String(STEPS.length).padStart(2, '0')}</span>
+            </div>
+            <div className="relative mt-3 h-[128px] w-[280px] overflow-hidden">
+              {STEPS.map((step) => (
+                <span key={step.number} data-rail-cap className="absolute inset-x-0 top-0 block font-sans text-[54px] font-light leading-[62px] tracking-[0] text-white">
+                  {step.caption}
+                </span>
+              ))}
+            </div>
           </div>
-          <div ref={overlayRef} aria-hidden="true" className="absolute inset-0 z-10 bg-inverse opacity-0 motion-reduce:hidden" />
 
-          <div ref={fitRef} className="relative z-20 flex flex-col items-center motion-reduce:[zoom:1.2]">
-            <div className="relative">
-              <div className="h-[520px] w-[264px] rounded-card-lg bg-ink p-[2px] shadow-4 ring-1 ring-inverse-line">
-                <div className="flex h-full flex-col overflow-hidden rounded-[calc(var(--radius-card-lg)-2px)] bg-canvas">
-                  <StatusBar time={statusTime} />
-                  <ProgressDots dotsRef={dotsRef} />
-
-                  <div className="relative mt-3 min-h-0 flex-1 overflow-hidden">
+          <div ref={fitRef} data-phone-fit className="relative z-20 flex flex-col items-center motion-reduce:[zoom:1.2]">
+            <div className="relative h-[520px] w-[264px]">
+              <div className="absolute z-10" style={{ left: -90.9, top: -44.4, width: 876.8, height: 852.1 }}>
+                <div className="flex flex-col overflow-hidden rounded-[34px] bg-canvas" style={{ width: 240, height: 539.6, transformOrigin: '0 0', transform: SCREEN_MATRIX }}>
+                  <div className="relative min-h-0 flex-1 overflow-hidden">
+                    <div ref={launchRef} aria-hidden="true" className="pointer-events-none absolute z-20 flex items-center justify-center overflow-hidden bg-brand opacity-0">
+                      <div ref={launchMarkRef} className="flex h-[22px] items-center justify-center">
+                        <RaqmMark className="h-full w-auto" />
+                      </div>
+                    </div>
                     {/* Screen A: lock screen with morphing notification banner */}
                     <div ref={screenARef} className="absolute inset-0 flex flex-col items-center overflow-hidden px-3 pt-3">
                       <div
                         aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,color-mix(in_srgb,var(--color-brand)_10%,transparent),transparent_60%)]"
+                        className="pointer-events-none absolute inset-0 bg-[linear-gradient(165deg,color-mix(in_srgb,var(--color-brand)_22%,white),color-mix(in_srgb,var(--color-brand)_45%,#d4e6dd)_60%,color-mix(in_srgb,var(--color-brand)_60%,#bcd6ca))]"
                       />
+                      <div aria-hidden="true" data-home-grid className="pointer-events-none absolute inset-x-5 top-[15.5rem] grid grid-cols-4 gap-x-3 gap-y-4">
+                        {HOME_ICONS.map((c, i) =>
+                          i === HOME_ICONS.length - 1 ? (
+                            <span key={i} className="relative mx-auto flex flex-col items-center">
+                              <span ref={raqmTileRef} className="flex size-9 items-center justify-center rounded-[11px] bg-brand shadow-[0_2px_5px_rgb(0_0_0/0.15)]">
+                                <RaqmMark className="h-[22px] w-auto" />
+                              </span>
+                              <span className="absolute top-full mt-0.5 font-sans text-[8px] font-medium leading-none text-white">Raqm</span>
+                            </span>
+                          ) : (
+                            <span key={i} className="mx-auto size-9 rounded-[11px] shadow-[0_2px_5px_rgb(0_0_0/0.15)]" style={{ background: c }} />
+                          ),
+                        )}
+                      </div>
+                      <div aria-hidden="true" className="pointer-events-none absolute inset-x-4 bottom-4 flex justify-between rounded-[22px] bg-white/35 px-4 py-2.5 backdrop-blur-sm">
+                        {DOCK_ICONS.map((c, i) => (
+                          <span key={i} className="size-9 rounded-[11px] shadow-[0_2px_5px_rgb(0_0_0/0.15)]" style={{ background: c }} />
+                        ))}
+                      </div>
+                      <span aria-hidden="true" className="absolute bottom-1.5 left-1/2 h-1 w-20 -translate-x-1/2 rounded-full bg-ink/40" />
                       <div
                         ref={bannerRef}
-                        className="absolute inset-x-3 top-3 rounded-cell border border-line bg-surface p-2.5 shadow-3"
+                        data-sms-banner
+                        className="absolute inset-x-3 top-3 rounded-[12px] bg-[#f4f1ea] p-3 shadow-[0_8px_24px_rgb(0_0_0/0.25)]"
                       >
                         <div ref={plainRef} className="relative flex items-start gap-2">
                           <MessageMark />
@@ -574,15 +638,16 @@ export function HowItWorksPhone() {
                               <span className="truncate font-sans text-xs font-semibold text-ink">{tx.source}</span>
                               <span className="shrink-0 font-sans text-[9px] text-ink-subtle">now</span>
                             </div>
-                            <p className="mt-0.5 font-mono text-[9px] leading-snug text-ink-muted">
-                              Rs.420.00 debited from A/c XX2461 on {smsDate} to VPA swiggy@ybl. Avl Bal Rs.24,560.00
+                            <p className="mt-0.5 font-sans text-[9.5px] leading-snug text-ink-muted">
+                              Rs.<span data-tok className={tokClass}>420.00</span> debited from A/c <span data-tok className={tokClass}>XX2461</span> on {smsDate} to VPA{' '}
+                              <span data-tok className={tokClass}>swiggy@ybl</span>. Avl Bal Rs.24,560.00
                             </p>
                           </div>
                         </div>
 
-                        <div ref={scanRef} className="pointer-events-none absolute inset-0 overflow-hidden rounded-cell">
-                          <span className="absolute inset-0 animate-pulse rounded-cell shadow-[0_0_0_1.5px_color-mix(in_srgb,var(--color-brand)_45%,transparent),0_0_22px_color-mix(in_srgb,var(--color-brand)_25%,transparent)]" />
-                          <div ref={scanLineRef} className="absolute inset-x-0 h-1/2 bg-gradient-to-b from-transparent via-brand/50 to-transparent" />
+                        <div ref={scanRef} className="pointer-events-none absolute inset-0 overflow-hidden rounded-[12px]">
+                          <span className="absolute inset-0 rounded-[12px] shadow-[inset_0_0_0_1.5px_rgb(255_180_72/0.6)]" />
+                          <div ref={scanLineRef} className="absolute inset-y-[-12%] left-0 w-24 -skew-x-[14deg] bg-[linear-gradient(90deg,transparent,rgb(255_180_72/0.18)_55%,rgb(255_180_72/0.55)_92%,rgb(255_226_170/0.95))] shadow-[6px_0_18px_2px_rgb(255_180_72/0.55)]" />
                         </div>
 
                         <div ref={upgradedRef} className="absolute inset-2.5 flex items-center gap-2">
@@ -590,7 +655,7 @@ export function HowItWorksPhone() {
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center justify-between gap-2">
                               <span className="truncate font-sans text-xs font-semibold text-ink">{tx.merchant}</span>
-                              <span className="shrink-0 font-mono text-xs font-semibold text-ink">{stripSign(tx.amount)}</span>
+                              <span className="shrink-0 font-sans tabular-nums text-xs font-semibold text-ink">{stripSign(tx.amount)}</span>
                             </div>
                             <div className="mt-0.5 truncate font-sans text-[10px] text-ink-subtle">
                               {tx.source} · {tx.category} · {bodyTime}
@@ -599,20 +664,29 @@ export function HowItWorksPhone() {
                         </div>
                       </div>
 
-                      <div ref={scanLabelRef} className="absolute inset-x-0 top-[8.5rem] flex flex-col items-center gap-2">
-                        <span className="flex h-8 w-8 items-center justify-center rounded-pill bg-brand-soft">
+                      <div ref={scanLabelRef} className="absolute inset-x-0 top-[8.25rem] flex flex-col items-center gap-2">
+                        <span className="flex items-center gap-2">
                           <SpinnerIcon />
+                          <span className="font-sans text-[11px] font-medium text-ink-muted">Parsing on-device…</span>
                         </span>
-                        <span className="font-sans text-[11px] font-medium text-ink-subtle">Parsing on-device…</span>
+                        <div className="flex flex-wrap justify-center gap-1.5 px-3 lg:hidden">
+                          {[
+                            ['Amount', '₹420.00'],
+                            ['Account', 'XX2461'],
+                            ['Merchant', 'Swiggy'],
+                          ].map(([k, v]) => (
+                            <span key={k} data-chip className="flex flex-col rounded-chip border border-line bg-surface px-2 py-1 shadow-1">
+                              <span className="font-sans text-[7px] uppercase tracking-wider text-ink-subtle">{k}</span>
+                              <span className="font-sans text-[10px] font-semibold tabular-nums text-ink">{v}</span>
+                            </span>
+                          ))}
+                        </div>
                       </div>
 
-                      <p className="pointer-events-none absolute bottom-4 left-0 right-0 px-6 text-center font-sans text-[9px] leading-snug text-ink-subtle/70">
-                        Notifications keep coming through as normal. Raqm just quietly upgrades them.
-                      </p>
                     </div>
 
                     {/* Screen B: transaction detail */}
-                    <div ref={detailRef} className="absolute inset-0 flex flex-col px-3 pt-1">
+                    <div ref={detailRef} className="absolute inset-0 flex flex-col px-3 pt-8">
                       <div className="flex items-center gap-2">
                         <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-pill bg-surface-sunken text-ink-subtle">
                           <svg viewBox="0 0 24 24" className="h-3 w-3" aria-hidden="true">
@@ -630,7 +704,7 @@ export function HowItWorksPhone() {
                             {tx.category}
                           </span>
                         </div>
-                        <span className="shrink-0 font-mono text-sm font-semibold text-ink">{tx.amount}</span>
+                        <span className="shrink-0 font-sans tabular-nums text-sm font-semibold text-ink">{tx.amount}</span>
                       </div>
 
                       <div className="my-3 h-px bg-line" />
@@ -677,7 +751,7 @@ export function HowItWorksPhone() {
                     />
 
                     {/* Screen C: dashboard glimpse */}
-                    <div ref={dashboardRef} className="absolute inset-0 flex flex-col px-3 pt-0.5">
+                    <div ref={dashboardRef} className="absolute inset-0 flex flex-col px-3 pt-8">
                       <div className="relative overflow-hidden rounded-cell border border-line bg-surface p-3 shadow-1">
                         <div
                           aria-hidden="true"
@@ -688,7 +762,7 @@ export function HowItWorksPhone() {
                         </div>
                         <div className="relative mt-1.5 flex items-center justify-between gap-2">
                           <div className="min-w-0">
-                            <div className="font-mono text-xl font-semibold leading-none tracking-tight text-ink">{d.spent}</div>
+                            <div className="font-sans tabular-nums text-xl font-semibold leading-none tracking-tight text-ink">{d.spent}</div>
                             <div className="mt-1 font-sans text-[10px] text-ink-subtle">spent this month</div>
                           </div>
                           <div className="relative h-10 w-10 shrink-0">
@@ -706,7 +780,7 @@ export function HowItWorksPhone() {
                                 strokeDashoffset={dashOffset}
                               />
                             </svg>
-                            <div className="absolute inset-0 flex items-center justify-center font-mono text-[9px] font-semibold text-ink">
+                            <div className="absolute inset-0 flex items-center justify-center font-sans tabular-nums text-[9px] font-semibold text-ink">
                               {d.usedPct}%
                             </div>
                           </div>
@@ -719,12 +793,12 @@ export function HowItWorksPhone() {
                         <div className="relative flex items-stretch gap-3">
                           <div>
                             <div className="font-sans text-[8px] uppercase tracking-wider text-ink-subtle">Safe to spend today</div>
-                            <div className="mt-0.5 font-mono text-xs font-semibold text-ink">{d.safeToSpendPerDay}</div>
+                            <div className="mt-0.5 font-sans tabular-nums text-xs font-semibold text-ink">{d.safeToSpendPerDay}</div>
                           </div>
                           <span className="w-px bg-line" />
                           <div>
                             <div className="font-sans text-[8px] uppercase tracking-wider text-ink-subtle">Earned</div>
-                            <div className="mt-0.5 font-mono text-xs font-semibold text-ink">{d.earned}</div>
+                            <div className="mt-0.5 font-sans tabular-nums text-xs font-semibold text-ink">{d.earned}</div>
                           </div>
                         </div>
                       </div>
@@ -741,7 +815,7 @@ export function HowItWorksPhone() {
                               <div className="truncate font-sans text-[11px] font-semibold text-ink">{row.merchant}</div>
                               <div className="truncate font-sans text-[9px] text-ink-subtle">{row.category}</div>
                             </div>
-                            <span className="shrink-0 font-mono text-[11px] font-semibold text-ink">{row.amount}</span>
+                            <span className="shrink-0 font-sans tabular-nums text-[11px] font-semibold text-ink">{row.amount}</span>
                           </div>
                         ))}
                       </div>
@@ -761,7 +835,7 @@ export function HowItWorksPhone() {
                               </div>
                             </div>
                             <div className="shrink-0 text-right">
-                              <div className="font-mono text-[11px] font-semibold text-ink">{cat.spent}</div>
+                              <div className="font-sans tabular-nums text-[11px] font-semibold text-ink">{cat.spent}</div>
                               <div className="font-sans text-[8px] text-ink-subtle">of {cat.budget}</div>
                             </div>
                           </div>
@@ -770,38 +844,29 @@ export function HowItWorksPhone() {
                     </div>
                   </div>
                 </div>
+                <img src="/images/hand-phone-2.webp" alt="" aria-hidden="true" draggable={false} className="pointer-events-none absolute inset-0 size-full max-w-none select-none" />
               </div>
 
+
               <div ref={calloutsRef} className="motion-reduce:hidden">
-                {STEPS.map((step) => {
-                  const left = step.side === 'left';
-                  const ink = (left ? step.x : FRAME_W - step.x) - CALLOUT_INK_PX;
-                  const dir = left ? 'to left' : 'to right';
-                  return (
-                    <div
-                      key={step.number}
-                      data-callout
-                      data-side={step.side}
-                      className={`pointer-events-none absolute hidden h-[18px] items-center lg:flex ${left ? 'flex-row-reverse' : ''}`}
-                      style={{ top: step.y - 9, ...(left ? { right: FRAME_W - step.x } : { left: step.x }) }}
-                    >
-                      <span className="h-1 w-1 shrink-0 rounded-pill bg-ink" />
-                      <span
-                        className="h-px shrink-0"
-                        style={{
-                          width: ink + CALLOUT_REACH_PX,
-                          background: `linear-gradient(${dir}, var(--color-ink) ${ink}px, var(--color-inverse-ink) ${ink}px)`,
-                        }}
-                      />
-                      <span className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap ${left ? 'mr-2.5' : 'ml-2.5'}`}>
-                        <span className="flex h-[19px] w-[19px] items-center justify-center rounded-pill border border-inverse-ink/85 font-mono text-[9px] font-bold text-inverse-ink">
-                          {step.number}
-                        </span>
-                        <span className="font-sans text-[11px] font-medium text-inverse-ink">{step.caption}</span>
+                <div className="absolute hidden flex-col items-end gap-4 lg:flex" style={{ right: 354, top: 142 }}>
+                  {[
+                    ['01', 'Amount', '₹420.00'],
+                    ['02', 'Account', 'XX2461'],
+                    ['03', 'Merchant', 'Swiggy'],
+                  ].map(([n, k, v]) => (
+                    <span key={k} data-chip className="relative flex w-[168px] flex-col items-start py-3 pl-4 pr-4">
+                      <span aria-hidden="true" className="absolute left-0 top-0 size-2.5 border-l border-t border-white/55" />
+                      <span aria-hidden="true" className="absolute right-0 top-0 size-2.5 border-r border-t border-white/55" />
+                      <span aria-hidden="true" className="absolute bottom-0 left-0 size-2.5 border-b border-l border-white/55" />
+                      <span aria-hidden="true" className="absolute bottom-0 right-0 size-2.5 border-b border-r border-white/55" />
+                      <span className="font-[family-name:var(--font-fira-mono)] text-[10px] uppercase tracking-[0.16em] text-accent">
+                        {n} / {k}
                       </span>
-                    </div>
-                  );
-                })}
+                      <span className="mt-1 font-sans text-[30px] font-light leading-none tracking-[0] tabular-nums text-white">{v}</span>
+                    </span>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -810,7 +875,7 @@ export function HowItWorksPhone() {
               <div className="relative mt-2 h-[24px] w-[260px]">
                 {STEPS.map((step) => (
                   <div key={step.number} data-pill className="absolute inset-0 flex items-center justify-center gap-2">
-                    <span className="flex h-[18px] w-[18px] items-center justify-center rounded-pill border border-inverse-ink/70 font-mono text-[9px] font-bold text-inverse-ink">
+                    <span className="flex h-[18px] w-[18px] items-center justify-center rounded-pill border border-inverse-ink/70 font-sans tabular-nums text-[9px] font-bold text-inverse-ink">
                       {step.number}
                     </span>
                     <span className="font-sans text-[12px] font-medium text-inverse-ink/90">{step.caption}</span>
@@ -822,7 +887,7 @@ export function HowItWorksPhone() {
             <ol className="mt-6 hidden w-[264px] flex-col gap-2 motion-reduce:flex">
               {STEPS.map((step) => (
                 <li key={step.number} className="flex items-center gap-2 font-sans text-xs font-medium text-ink">
-                  <span className="flex h-[18px] w-[18px] items-center justify-center rounded-pill border border-line font-mono text-[9px] font-bold">
+                  <span className="flex h-[18px] w-[18px] items-center justify-center rounded-pill border border-line font-sans tabular-nums text-[9px] font-bold">
                     {step.number}
                   </span>
                   {step.caption}

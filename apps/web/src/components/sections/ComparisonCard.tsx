@@ -5,7 +5,9 @@ import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { BinaryValue, OtherValue, RaqmValue, RowIcon, type CellValue, type IconName } from './comparison/marks';
+import Link from 'next/link';
 import { WaitlistButton } from './comparison/WaitlistButton';
+import { scrollToHash } from '../SmoothScrollProvider';
 import { ScrollHint } from './comparison/ScrollHint';
 import { HOME_ROWS } from '@/content/comparison';
 
@@ -171,16 +173,99 @@ export function ComparisonCard({ rows = HOME_ROWS, otherLabel = 'Other apps', ra
   );
 }
 
-export function ComparisonSection() {
+function Tick({ className = '' }: { className?: string }) {
   return (
-    <section id="compare" aria-labelledby="compare-heading" className="px-4 py-section sm:px-6">
-      <div className="mx-auto max-w-col">
-        <p className="mb-4 font-mono text-xs uppercase tracking-widest text-ink-subtle">Compared</p>
-        <h2 id="compare-heading" className="mb-4 max-w-xl text-balance text-h2">
-          Same clear picture, different home for your data
-        </h2>
-        <p className="mb-10 max-w-lg text-lead text-ink-muted">Side by side with how many cloud-first finance apps work.</p>
-        <ComparisonCard featureLabel="Features" otherLabel="Other apps" />
+    <svg aria-hidden viewBox="0 0 16 16" className={`size-4 shrink-0 ${className}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="m3.5 8.5 3 3 6-7" />
+    </svg>
+  );
+}
+
+export function ComparisonSection({ standalone = false }: { standalone?: boolean }) {
+  const last = HOME_ROWS.length - 1;
+  const cols = 'grid-cols-[minmax(0,1fr)_7rem_6rem] md:grid-cols-[minmax(0,1fr)_11rem_9rem]';
+  const root = useRef<HTMLElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add('(min-width: 1024px) and (prefers-reduced-motion: no-preference)', () => {
+        if (standalone) return;
+        const next = root.current?.nextElementSibling;
+        if (!next || !body.current) return;
+        gsap.to(body.current, {
+          opacity: 0,
+          scale: 0.94,
+          y: -40,
+          ease: 'none',
+          transformOrigin: '50% 40%',
+          scrollTrigger: { trigger: next, start: 'top 95%', end: 'top 25%', scrub: true },
+        });
+      });
+      return () => mm.revert();
+    },
+    { scope: root }
+  );
+
+  const c = standalone
+    ? { text: 'text-ink', line: 'border-line', row: 'text-ink', col: 'bg-surface', yes: 'text-ink', tick: 'text-brand', other: 'text-ink-muted', head: 'text-ink-subtle', btn: 'bg-ink text-white focus-visible:outline-ink', btn2: 'text-ink' }
+    : { text: 'text-brand-ink', line: 'border-brand-ink/15', row: 'text-brand-ink/80', col: 'bg-brand-ink/[0.1]', yes: 'text-brand-ink', tick: 'text-accent', other: 'text-brand-ink/50', head: 'text-brand-ink/50', btn: 'bg-white text-ink focus-visible:outline-white', btn2: '' };
+
+  return (
+    <section ref={root} id="compare" aria-label="Raqm compared with other apps" className={`relative flex ${c.text} ${standalone ? '' : 'bg-brand px-4 md:px-6'} ${standalone ? '' : 'py-20 lg:sticky lg:top-0 lg:z-0 lg:min-h-[100dvh] lg:items-center lg:py-8'}`}>
+      <div ref={body} className={`mx-auto flex w-full max-w-[var(--site-w)] flex-col items-center ${standalone ? 'px-4 pb-4 md:px-6' : ''}`}>
+        {!standalone && (
+        <div className="text-center">
+          <h2 id="compare-heading" className="text-[clamp(2.25rem,min(5.5vw,6.5dvh),4.75rem)] font-light leading-[1.02] tracking-[0] text-brand-ink">
+            Same clear picture,
+            <br />
+            different home for your data.
+          </h2>
+          <p className="mx-auto mt-4 max-w-[34rem] text-lead text-brand-ink/70">Side by side with how many cloud-first finance apps work.</p>
+        </div>
+        )}
+        <div role="table" aria-label="Raqm compared with other apps" className={`w-full ${standalone ? 'border-t border-line pt-10' : 'max-w-[920px] '}${standalone ? '' : 'mt-8 lg:mt-[clamp(1rem,3dvh,2.25rem)]'}`}>
+          <div role="row" className={`grid ${cols} items-end font-mono text-[12px] uppercase tracking-[0.14em]`}>
+            <span role="columnheader" className="sr-only">Feature</span>
+            <span />
+            <span role="columnheader" className={`rounded-t-[12px] px-5 pb-3 pt-4 ${c.col} ${c.yes}`}>Raqm</span>
+            <span role="columnheader" className={`px-5 pb-3 ${c.head}`}>Other apps</span>
+          </div>
+          {HOME_ROWS.map((r, i) => (
+            <div key={r.feature} role="row" className={`grid ${cols} items-stretch`}>
+              <span role="rowheader" className={`flex items-center border-t ${c.line} py-[clamp(0.5rem,1.45dvh,0.9rem)] text-[15px] leading-snug ${c.row} md:text-[17px]`}>{r.feature}</span>
+              <span role="cell" className={`flex items-center gap-2.5 border-t ${c.line} ${c.col} px-5 py-[clamp(0.5rem,1.45dvh,0.9rem)] text-[15px] ${c.yes} md:text-[17px] ${i === last ? 'rounded-b-[12px]' : ''}`}>
+                <Tick className={c.tick} />
+                Yes
+              </span>
+              <span role="cell" className={`flex items-center gap-2.5 border-t ${c.line} px-5 py-[clamp(0.5rem,1.45dvh,0.9rem)] text-[15px] ${c.other} md:text-[17px]`}>
+                {r.other === 'yes' ? (
+                  <>
+                    <Tick />
+                    Yes
+                  </>
+                ) : (
+                  'Varies'
+                )}
+              </span>
+            </div>
+          ))}
+        </div>
+        <Link
+          href="/#waitlist"
+          onClick={(event) => {
+            event.preventDefault();
+            scrollToHash('#waitlist');
+          }}
+          className={`group relative mt-8 flex h-12 items-center overflow-hidden rounded-[4px] px-8 font-[family-name:var(--font-fira-mono)] text-[13px] font-medium uppercase tracking-[0.04em] shadow-3 focus-visible:outline-2 focus-visible:outline-offset-4 lg:mt-[clamp(1rem,3.5dvh,2.5rem)] ${c.btn}`}
+        >
+          <span aria-hidden="true" className="absolute inset-0 origin-left scale-x-0 bg-accent transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-x-100" />
+          <span className="relative block h-[1.25em] overflow-hidden leading-[1.25em]">
+            <span className="block transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-full">Join waitlist</span>
+            <span aria-hidden="true" className={`absolute inset-x-0 top-full block transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-full ${c.btn2}`}>Join waitlist</span>
+          </span>
+        </Link>
       </div>
     </section>
   );

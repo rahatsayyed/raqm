@@ -254,7 +254,7 @@ export const POSTS_BATCH_A: Post[] = [
       { type: 'cta' },
       {
         type: 'p',
-        text: 'Raqm is not on any store yet. The [FAQ](/faq) answers permission questions in short form, and the [comparison with the usual bank-linking approach](/free) shows the differences side by side.',
+        text: 'Raqm is not on any store yet. The [FAQ](/faq) answers permission questions in short form, and the [comparison with the usual bank-linking approach](/compare) shows the differences side by side.',
       },
     ],
     faq: [

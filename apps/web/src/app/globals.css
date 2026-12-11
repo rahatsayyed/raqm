@@ -17,6 +17,7 @@
   --color-brand: var(--brand);
   --color-brand-ink: var(--brand-ink);
   --color-brand-soft: var(--brand-soft);
+  --color-accent: var(--accent, #FFB448);
   --color-inverse: var(--inverse);
   --color-inverse-ink: var(--inverse-ink);
   --color-inverse-line: var(--inverse-line);
@@ -58,7 +59,7 @@
   --container-col: 964px;
   --container-wide: 1200px;
 
-  --font-sans: var(--font-sans-src), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Helvetica Neue', Helvetica, Arial, ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
   --font-display: var(--font-sans);
   --font-body: var(--font-sans);
@@ -76,7 +77,7 @@
   --text-h3--letter-spacing: -0.01em;
   --text-h3--font-weight: 600;
   --text-lead: 1.25rem;
-  --text-lead--line-height: 1.2;
+  --text-lead--line-height: 1.45;
   --text-lead--letter-spacing: -0.01em;
 }
 
@@ -143,82 +144,73 @@ html.lenis, html.lenis body {
   }
 }
 
+@keyframes line-in {
+  from {
+    transform: translateY(105%) rotate(2.5deg);
+    transform-origin: left bottom;
+  }
+}
+
+@keyframes soft-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+    filter: blur(6px);
+  }
+}
+
+@keyframes btn-sheen {
+  0% {
+    left: -35%;
+    opacity: 0.9;
+  }
+  100% {
+    left: 115%;
+    opacity: 0;
+  }
+}
+
+@keyframes phone-in {
+  from {
+    opacity: 0;
+    transform: translateY(80px);
+  }
+}
+
+@keyframes fade-only {
+  from {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .line-in {
+    animation: line-in 800ms var(--ease-out) backwards;
+    animation-delay: 100ms;
+  }
+
+  .bracket-in {
+    animation: fade-only 600ms var(--ease-out) backwards;
+    animation-delay: 100ms;
+  }
+
+  .sub-in {
+    animation: soft-in 800ms var(--ease-out) backwards;
+    animation-delay: 100ms;
+  }
+
+
+
+
+  .phone-in {
+    animation: phone-in 1200ms var(--ease-out) 1500ms backwards;
+  }
+
   .hero-rise {
     animation: hero-rise 800ms var(--ease-out) backwards;
     animation-delay: calc(100ms + var(--hi, 0) * 80ms);
   }
 
-  html[data-intro='play'] .hero-rise {
-    animation-delay: calc(1000ms + var(--hi, 0) * 80ms);
-  }
-}
-
-.intro-overlay {
-  z-index: 60;
-  animation: intro-failsafe 0s linear 1.6s forwards;
-}
-
-html[data-intro='skip'] .intro-overlay,
-html[data-intro='done'] .intro-overlay {
-  display: none;
-}
-
-html[data-intro='play'] .intro-top {
-  animation: intro-top 600ms cubic-bezier(0.76, 0, 0.24, 1) 900ms forwards;
-}
-
-html[data-intro='play'] .intro-bottom {
-  animation: intro-bottom 600ms cubic-bezier(0.76, 0, 0.24, 1) 900ms forwards;
-}
-
-html[data-intro='play'] .intro-word {
-  animation: intro-word 700ms var(--ease-out) 100ms backwards;
-}
-
-html[data-intro='play'] .intro-line {
-  animation: intro-line 1000ms var(--ease-out) forwards;
-}
-
-@keyframes intro-top {
-  to {
-    transform: translateY(-100%);
-  }
-}
-
-@keyframes intro-bottom {
-  to {
-    transform: translateY(100%);
-  }
-}
-
-@keyframes intro-word {
-  from {
-    transform: translateY(135%);
-    opacity: 0;
-  }
-}
-
-@keyframes intro-line {
-  0% {
-    transform: scaleX(0);
-    opacity: 1;
-  }
-  50%,
-  80% {
-    transform: scaleX(1);
-    opacity: 1;
-  }
-  100% {
-    transform: scaleX(1);
-    opacity: 0;
-  }
-}
-
-@keyframes intro-failsafe {
-  to {
-    visibility: hidden;
-  }
 }
 
 @keyframes tx-ticker-scroll {
@@ -265,5 +257,40 @@ html[data-intro='play'] .intro-line {
   ::view-transition-group(*) {
     animation-duration: 0s !important;
     animation-delay: 0s !important;
+  }
+}
+
+:root {
+  --site-w: 1200px;
+  --showcase-w: 1200px;
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --site-w: calc(100vw - 280px);
+    --showcase-w: calc(100vw - 200px);
+  }
+}
+
+@keyframes footer-marquee {
+  to {
+    transform: translateX(-25%);
+  }
+}
+
+@layer base {
+  button:not(:disabled),
+  [role='button'],
+  summary,
+  select,
+  label[for],
+  input[type='checkbox'],
+  input[type='radio'],
+  input[type='submit'] {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
   }
 }

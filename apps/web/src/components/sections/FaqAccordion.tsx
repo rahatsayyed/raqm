@@ -1,9 +1,14 @@
 'use client';
 
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useGSAP } from '@gsap/react';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Link from 'next/link';
 import { FAQ_GROUPS, type FaqGroup } from '@/content/faq';
 import { FEATURED_FAQS } from '@/lib/faq-data';
+
+gsap.registerPlugin(ScrollTrigger);
 
 type Variant = 'inverse' | 'light';
 
@@ -36,9 +41,9 @@ const V = {
     open: 'text-ink',
     closed: 'text-ink-muted',
     body: 'text-ink-muted',
-    chipOn: 'bg-ink text-canvas',
-    chipOff: 'text-ink-muted hover:text-ink shadow-ring',
-    input: 'bg-surface text-ink placeholder:text-ink-subtle shadow-ring',
+    chipOn: 'bg-brand text-brand-ink',
+    chipOff: 'text-ink-muted hover:text-ink border border-line hover:border-brand',
+    input: 'bg-transparent text-ink placeholder:text-ink-subtle border border-line/70 focus:bg-surface',
     empty: 'text-ink-muted',
     focus: 'focus-visible:outline-ring',
   },
@@ -54,10 +59,10 @@ function Item({ id, q, a, open, onToggle, v, compact }: { id: string; q: string;
           aria-expanded={open}
           aria-controls={`${id}-p`}
           onClick={onToggle}
-          style={compact ? { paddingBottom: open ? 12 : 20, transition: `padding-bottom 350ms ${EASE}, color 250ms ${EASE}` } : undefined}
-          className={`group flex w-full items-center ${compact ? 'gap-3.5 text-base font-semibold leading-5' : 'gap-3 text-lead'} rounded-tag ${compact ? 'pt-5' : 'py-5'} text-left transition-colors duration-250 motion-reduce:transition-none! focus-visible:outline-2 focus-visible:outline-offset-2 ${v.focus} ${open ? v.open : v.closed}`}
+          style={compact ? { paddingBottom: open ? 12 : 'clamp(0.75rem,2.2dvh,1.5rem)', transition: `padding-bottom 350ms ${EASE}, color 250ms ${EASE}` } : undefined}
+          className={`group flex w-full items-center ${compact ? 'gap-5 text-[clamp(1.125rem,min(1.9vw,3.1dvh),1.75rem)] font-light leading-[1.2] tracking-[0]' : 'gap-3 text-lead'} rounded-tag ${compact ? 'pt-[clamp(0.75rem,2.2dvh,1.5rem)]' : 'py-5'} text-left transition-colors duration-250 motion-reduce:transition-none! focus-visible:outline-2 focus-visible:outline-offset-2 ${v.focus} ${open ? v.open : v.closed}`}
         >
-          <span className="relative size-3.5 shrink-0" aria-hidden="true">
+          <span className={`relative size-3.5 shrink-0 ${compact ? (v === V.light ? 'text-brand' : 'text-accent') : ''}`} aria-hidden="true">
             <svg viewBox="0 0 14 14" className="absolute inset-0 transition-[opacity,transform] duration-150 motion-reduce:transition-none" style={{ opacity: open ? 0 : 1, transform: open ? 'scale(.85)' : 'scale(1)' }}>
               <path d="M7 1v12M1 7h12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
             </svg>
@@ -77,7 +82,7 @@ function Item({ id, q, a, open, onToggle, v, compact }: { id: string; q: string;
       >
         <div className="min-h-0 overflow-hidden" inert={!open}>
           <p
-            className={`${compact ? 'pb-5 pl-7 pt-0 font-medium leading-5' : 'pb-6 pl-[26px] pr-2 leading-6'} text-base motion-reduce:transition-none! ${v.body}`}
+            className={`${compact ? 'pb-[clamp(0.75rem,2.2dvh,1.5rem)] pl-[2.375rem] pr-8 pt-0 text-[16px] leading-6' : 'pb-6 pl-[26px] pr-2 leading-6'} text-base motion-reduce:transition-none! ${v.body}`}
             style={{ opacity: open ? 1 : 0, transform: open ? 'none' : 'translateY(-6px)', transition: `opacity 300ms ${EASE} 50ms, transform 300ms ${EASE} 50ms` }}
           >
             {a}
@@ -118,7 +123,7 @@ export function FaqAccordion({ categories = FAQ_GROUPS, variant = 'inverse', sho
                   type="button"
                   aria-pressed={cat === c.id}
                   onClick={() => setCat(c.id)}
-                  className={`shrink-0 rounded-pill px-4 py-2 text-sm font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 ${v.focus} ${cat === c.id ? v.chipOn : v.chipOff}`}
+                  className={`shrink-0 rounded-[4px] px-4 py-2 font-[family-name:var(--font-fira-mono)] text-[12px] uppercase tracking-[0.1em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 ${v.focus} ${cat === c.id ? v.chipOn : v.chipOff}`}
                 >
                   {c.label}
                 </button>
@@ -132,7 +137,7 @@ export function FaqAccordion({ categories = FAQ_GROUPS, variant = 'inverse', sho
               placeholder="Search questions"
               value={raw}
               onChange={(e) => setRaw(e.target.value)}
-              className={`h-10 w-full rounded-pill px-4 text-sm outline-none transition-shadow duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 sm:w-64 ${v.focus} ${v.input}`}
+              className={`h-10 w-full rounded-[4px] px-4 text-sm outline-none transition-shadow duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 sm:w-64 ${v.focus} ${v.input}`}
             />
           )}
         </div>
@@ -155,22 +160,45 @@ export function FaqAccordion({ categories = FAQ_GROUPS, variant = 'inverse', sho
 }
 
 export function FaqSection() {
+  const root = useRef<HTMLElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add('(min-width: 1024px) and (prefers-reduced-motion: no-preference)', () => {
+        gsap.to(body.current, {
+          opacity: 0,
+          scale: 0.94,
+          y: -50,
+          ease: 'none',
+          transformOrigin: '50% 40%',
+          scrollTrigger: { trigger: root.current, start: 'bottom 90%', end: 'bottom 20%', scrub: true },
+        });
+      });
+      return () => mm.revert();
+    },
+    { scope: root }
+  );
+
   return (
-    <section id="faq" aria-labelledby="faq-heading" className="bg-inverse px-4 py-section sm:px-6">
-      <div className="mx-auto grid max-w-col gap-[18px] lg:grid-cols-[430px_minmax(0,1fr)] lg:gap-10">
-        <div className="pt-3.5">
-          <p className="mb-4 text-lg font-semibold leading-[22px] text-inverse-ink/60">FAQ</p>
-          <h2 id="faq-heading" className="text-balance text-[2.125rem] font-medium leading-[2.375rem] tracking-[-0.01em] text-inverse-ink lg:text-4xl lg:leading-10">
+    <section ref={root} id="faq" aria-labelledby="faq-heading" className="flex bg-inverse px-4 py-20 md:px-6 lg:min-h-[100dvh] lg:items-center lg:py-10">
+      <div ref={body} className="mx-auto grid w-full max-w-[var(--site-w)] gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-20">
+        <div>
+          <h2 id="faq-heading" className="text-balance text-[clamp(2.25rem,4.6vw,4rem)] font-light leading-[1.02] tracking-[0] text-inverse-ink">
             Some frequently asked questions.
           </h2>
+          <p className="mt-5 max-w-[34rem] text-lead text-inverse-ink/60">The short answers about your data, your phone and what Raqm reads.</p>
         </div>
-        <div className="-mt-1.5">
+        <div className="border-t border-inverse-line">
           <FaqAccordion variant="inverse" categories={[{ id: 'featured', label: 'Featured', items: FEATURED_FAQS }]} compact defaultOpenFirst />
           <Link
             href="/faq"
-            className="mt-5 inline-block text-sm font-semibold leading-[18px] tracking-[-0.01em] text-inverse-ink underline decoration-inverse-ink/30 decoration-2 underline-offset-4 transition-colors duration-150 hover:decoration-inverse-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-inverse-ink motion-reduce:transition-none"
+            className="group mt-[clamp(1rem,3dvh,2rem)] inline-flex items-center gap-2.5 font-[family-name:var(--font-fira-mono)] text-[12px] uppercase tracking-[0.14em] text-inverse-ink transition-colors duration-200 hover:text-accent"
           >
+            <span className="size-1.5 rounded-[1px] bg-accent" aria-hidden />
             See all questions
+            <span aria-hidden className="transition-transform duration-300 group-hover:translate-x-1">→</span>
           </Link>
         </div>
       </div>

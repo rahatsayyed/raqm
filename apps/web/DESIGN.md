@@ -43,7 +43,7 @@ Every palette must pass WCAG AA: ink, ink-muted and ink-subtle on canvas, surfac
 
 ## Type
 
-Geist (400/500/600) for display and body, JetBrains Mono for numerals and code. Utilities: `text-h1` 62/66, `text-h2` 42/48, `text-h3` 18/22, `text-lead` 20/24; tracking -1%; h1 and h2 are fluid on mobile. Hierarchy by size and ink value, not weight jumps. No forced italics.
+Helvetica Neue (400/500/600, system font with Helvetica/Arial fallback) for display and body, JetBrains Mono for numerals and code. Utilities: `text-h1` 62/66, `text-h2` 42/48, `text-h3` 18/22, `text-lead` 20/24; tracking -1%; h1 and h2 are fluid on mobile. Hierarchy by size and ink value, not weight jumps. No forced italics.
 
 ## Motion
 

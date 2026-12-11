@@ -21,10 +21,10 @@ export function Chips({
           type="button"
           aria-pressed={active === c.id}
           onClick={() => onPick(c.id)}
-          className={`shrink-0 rounded-pill px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+          className={`shrink-0 rounded-[4px] px-4 py-2 font-[family-name:var(--font-fira-mono)] text-[12px] uppercase tracking-[0.1em] whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
             active === c.id
-              ? 'bg-inverse text-inverse-ink'
-              : 'bg-surface-sunken text-ink-muted [@media(hover:hover)]:hover:bg-line [@media(hover:hover)]:hover:text-ink'
+              ? 'bg-brand text-brand-ink'
+              : 'border border-line text-ink-muted [@media(hover:hover)]:hover:border-brand [@media(hover:hover)]:hover:text-ink'
           }`}
         >
           {c.label}
@@ -45,7 +45,7 @@ export function SearchPill({
 }) {
   const ref = useRef<HTMLInputElement>(null);
   return (
-    <label className="group relative flex h-10 w-full shrink-0 cursor-text items-center gap-2 rounded-pill bg-surface px-4 shadow-ring transition-[width] duration-300 ease-standard focus-within:shadow-[0_0_0_2px_var(--ring)] sm:w-32 sm:focus-within:w-80 sm:has-[input:not(:placeholder-shown)]:w-80">
+    <label className="group relative flex h-10 w-full shrink-0 cursor-text items-center gap-2 rounded-[4px] border border-line/70 bg-transparent px-4 transition-[width] duration-300 ease-standard focus-within:border-ink-subtle focus-within:bg-surface sm:w-64 sm:focus-within:w-96 sm:has-[input:not(:placeholder-shown)]:w-96">
       <svg viewBox="0 0 20 20" className="size-4 shrink-0 text-ink-subtle" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
         <circle cx="9" cy="9" r="5.5" />
         <path d="m13.5 13.5 3.5 3.5" />

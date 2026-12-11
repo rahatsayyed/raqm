@@ -1,37 +1,51 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { lenisInstance, scrollToHash } from './SmoothScrollProvider';
-import { buttonClasses } from './ui/Button';
 import { cx } from './ui/cx';
 
 const LINKS = [
   { label: 'Home', href: '/' },
   { label: 'Features', href: '/features' },
-  { label: 'Compare', href: '/free' },
+  { label: 'Compare', href: '/compare' },
   { label: 'Blog', href: '/blog' },
   { label: 'FAQ', href: '/faq' },
 ] as const;
 
 const CTA = { label: 'Join waitlist', href: '/#waitlist' };
 
+const tile = 'relative flex h-11 items-center rounded-[4px] bg-surface/85 p-1 shadow-3 backdrop-blur-md';
+const item =
+  'flex h-9 w-max items-center gap-2 rounded-[2px] px-5 font-[family-name:var(--font-fira-mono)] text-[13px] font-medium uppercase tracking-[0.04em] text-ink transition-[color,background-color] duration-[400ms] ease-[cubic-bezier(0.4,0,0.2,1)]';
+const itemHover = 'group relative overflow-hidden';
+const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+
+function Roll({ children }: { children: string }) {
+  const ease = 'duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]';
+  return (
+    <>
+      <span aria-hidden="true" className={`absolute inset-0 origin-left scale-x-0 bg-accent transition-transform ${ease} group-hover:scale-x-100`} />
+      <span className="relative block h-[1.25em] overflow-hidden leading-[1.25em] group-hover:text-ink">
+        <span className={`block transition-transform ${ease} group-hover:-translate-y-full`}>{children}</span>
+        <span aria-hidden="true" className={`absolute inset-x-0 top-full block transition-transform ${ease} group-hover:-translate-y-full`}>{children}</span>
+      </span>
+    </>
+  );
+}
+
 function isActive(href: string, pathname: string) {
   if (href === '/') return pathname === '/';
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-function Wordmark() {
+function Logo() {
   return (
-    <span className="flex items-center gap-2 font-sans text-[17px] font-semibold tracking-[-0.02em] text-ink">
-      <span aria-hidden="true" className="grid size-6 place-items-center rounded-tag bg-brand font-mono text-[13px] leading-none text-brand-ink">
-        R
-      </span>
-      Raqm
-    </span>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src="/raqm-logo-green.svg" alt="Raqm" width={67} height={22} className="h-[22px] w-auto" />
   );
 }
 
@@ -42,61 +56,20 @@ export function SiteHeader() {
   const lastY = useRef(0);
   const upDist = useRef(0);
   const rootRef = useRef<HTMLElement>(null);
-  const listRef = useRef<HTMLUListElement>(null);
-  const barRef = useRef<HTMLSpanElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
-  const linkRefs = useRef<Array<HTMLAnchorElement | null>>([]);
-  const hoverIndex = useRef<number | null>(null);
-  const placed = useRef(false);
 
   const activeIndex = LINKS.findIndex((link) => isActive(link.href, pathname));
-
-  const moveBar = useCallback(
-    (index: number, immediate = false) => {
-      const bar = barRef.current;
-      const list = listRef.current;
-      const link = linkRefs.current[index];
-      if (!bar || !list) return;
-      if (!link) {
-        gsap.to(bar, { opacity: 0, duration: immediate ? 0 : 0.15 });
-        return;
-      }
-      const listBox = list.getBoundingClientRect();
-      const box = link.getBoundingClientRect();
-      const x = box.left - listBox.left + box.width / 2 - bar.offsetWidth / 2;
-      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const snap = immediate || reduce || !placed.current;
-      gsap.to(bar, { x, opacity: 1, duration: snap ? 0 : 0.35, ease: 'power3.out', overwrite: true });
-      placed.current = true;
-    },
-    [],
-  );
 
   useGSAP(
     () => {
       const mm = gsap.matchMedia();
-      mm.add(
-        { motion: '(prefers-reduced-motion: no-preference)', reduce: '(prefers-reduced-motion: reduce)' },
-        (ctx) => {
-          if (ctx.conditions?.motion) {
-            gsap.from(rootRef.current, { y: -24, opacity: 0, duration: 0.8, ease: 'power3.out', delay: 0.1, clearProps: 'transform,opacity' });
-          }
-        },
-      );
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        const delay = 0.15;
+        gsap.from(rootRef.current, { y: -64, opacity: 0, duration: 1, ease: 'power3.out', delay, clearProps: 'transform,opacity' });
+      });
     },
     { scope: rootRef },
   );
-
-  useLayoutEffect(() => {
-    moveBar(activeIndex);
-    const onResize = () => moveBar(hoverIndex.current ?? activeIndex, true);
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, [activeIndex, moveBar]);
-
-  useEffect(() => {
-    document.fonts?.ready.then(() => moveBar(hoverIndex.current ?? activeIndex, true));
-  }, [activeIndex, moveBar]);
 
   useEffect(() => {
     lastY.current = window.scrollY;
@@ -159,113 +132,85 @@ export function SiteHeader() {
     }
   };
 
-  const hover = (index: number | null) => {
-    hoverIndex.current = index;
-    moveBar(index ?? activeIndex);
-  };
-
   return (
-    <header
-      ref={rootRef}
-      onFocusCapture={() => setHidden(false)}
-      className="fixed inset-x-0 top-4 z-40 px-4 md:top-6"
-    >
+    <header ref={rootRef} onFocusCapture={() => setHidden(false)} className="fixed inset-x-0 top-4 z-40 px-4 md:top-6">
       <div
         className={cx(
-          'relative mx-auto max-w-col transition-[transform,opacity] duration-250 ease-out motion-reduce:transition-none',
+          'relative mx-auto w-fit max-w-full transition-[transform,opacity] duration-250 ease-out max-md:w-full motion-reduce:transition-none',
           hidden && !open && '-translate-y-[calc(100%+2rem)] opacity-0 motion-reduce:translate-y-0 motion-reduce:opacity-100',
         )}
       >
-        <nav
-          aria-label="Primary"
-          className="flex h-[54px] items-center justify-between rounded-pill bg-surface/85 pl-4 pr-2 shadow-ring backdrop-blur-xl [box-shadow:var(--shadow-ring),var(--shadow-1)] md:pl-5"
-        >
-          <Link
-            href="/"
-            aria-label="Raqm home"
-            onClick={(event) => onNavigate(event, '/')}
-            className="rounded-pill focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
-          >
-            <Wordmark />
-          </Link>
+        <nav aria-label="Primary" className="flex items-stretch justify-between gap-[2px]">
+          <div className={tile}>
+            <Link href="/" aria-label="Raqm home" onClick={(event) => onNavigate(event, '/')} className={cx(item, '!px-3', focusRing)}>
+              <Logo />
+            </Link>
+          </div>
 
-          <ul ref={listRef} onMouseLeave={() => hover(null)} className="relative hidden items-center md:flex">
+          <ul className={cx(tile, 'hidden gap-1 md:flex')}>
             {LINKS.map((link, index) => (
               <li key={link.label}>
                 <Link
-                  ref={(node) => {
-                    linkRefs.current[index] = node;
-                  }}
                   href={link.href}
                   aria-current={index === activeIndex ? 'page' : undefined}
                   onClick={(event) => onNavigate(event, link.href)}
-                  onMouseEnter={() => hover(index)}
-                  onFocus={() => hover(index)}
-                  onBlur={() => hover(null)}
-                  className={cx(
-                    'block rounded-pill px-3.5 py-2 font-sans text-sm font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring lg:px-4',
-                    index === activeIndex ? 'text-ink' : 'text-ink-muted hover:text-ink',
-                  )}
+                  className={cx(item, itemHover, focusRing, index === activeIndex && 'bg-brand !text-brand-ink')}
                 >
-                  {link.label}
+                  <Roll>{link.label}</Roll>
                 </Link>
               </li>
             ))}
-            <span ref={barRef} aria-hidden="true" className="pointer-events-none absolute -bottom-px left-0 h-0.5 w-7 rounded-pill bg-ink opacity-0" />
           </ul>
 
-          <div className="flex items-center gap-1">
-            <Link
-              href={CTA.href}
-              onClick={(event) => onNavigate(event, CTA.href)}
-              className={buttonClasses('primary', 'sm', 'hidden sm:inline-flex')}
-            >
-              {CTA.label}
-            </Link>
-            <button
-              type="button"
-              aria-expanded={open}
-              aria-controls="mobile-menu"
-              aria-label={open ? 'Close menu' : 'Open menu'}
-              onClick={() => setOpen((value) => !value)}
-              className="grid size-[38px] place-items-center rounded-pill text-ink transition-colors duration-150 hover:bg-surface-sunken focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring md:hidden"
-            >
-              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
-                {open ? <path d="M4 4l10 10M14 4L4 14" /> : <path d="M3 6h12M3 12h12" />}
-              </svg>
-            </button>
-          </div>
+          <ul className={cx(tile, 'hidden md:flex')}>
+            <li>
+              <Link href={CTA.href} onClick={(event) => onNavigate(event, CTA.href)} className={cx(item, itemHover, focusRing)}>
+                <Roll>{CTA.label}</Roll>
+              </Link>
+            </li>
+          </ul>
+
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls="mobile-menu"
+            aria-label={open ? 'Close menu' : 'Open menu'}
+            onClick={() => setOpen((value) => !value)}
+            className={cx(tile, 'w-11 justify-center text-ink md:hidden', focusRing)}
+          >
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
+              {open ? <path d="M4 4l10 10M14 4L4 14" /> : <path d="M3 6h12M3 12h12" />}
+            </svg>
+          </button>
         </nav>
 
         {open && (
           <div
             ref={sheetRef}
             id="mobile-menu"
-            className="absolute inset-x-0 top-full mt-2 rounded-container bg-surface p-2 shadow-ring backdrop-blur-xl [box-shadow:var(--shadow-ring),var(--shadow-3)] md:hidden"
+            className="absolute inset-x-0 top-full mt-[2px] rounded-[4px] bg-surface/90 p-1 shadow-3 backdrop-blur-md md:hidden"
           >
             <ul className="flex flex-col">
-              {LINKS.map((link, index) => (
+              {[...LINKS, { label: CTA.label, href: CTA.href }].map((link, index) => (
                 <li key={link.label} data-sheet-item>
                   <Link
                     href={link.href}
                     aria-current={index === activeIndex ? 'page' : undefined}
                     onClick={(event) => onNavigate(event, link.href)}
                     className={cx(
-                      'flex h-12 items-center justify-between rounded-cell px-4 font-sans text-lg font-medium tracking-[-0.01em] transition-colors duration-150 hover:bg-surface-sunken focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring',
-                      index === activeIndex ? 'text-ink' : 'text-ink-muted',
+                      'flex h-12 items-center justify-between rounded-[2px] px-3 font-[family-name:var(--font-fira-mono)] text-sm uppercase tracking-[0.04em] text-ink transition-colors duration-[400ms] hover:bg-brand hover:text-brand-ink',
+                      focusRing,
+                      index === activeIndex && 'bg-brand !text-brand-ink',
                     )}
                   >
                     {link.label}
-                    {index === activeIndex && <span aria-hidden="true" className="size-1.5 rounded-pill bg-brand" />}
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="text-ink-muted">
+                      <path d="M9 6l6 6-6 6" />
+                    </svg>
                   </Link>
                 </li>
               ))}
             </ul>
-            <div data-sheet-item className="p-2 pt-3">
-              <Link href={CTA.href} onClick={(event) => onNavigate(event, CTA.href)} className={buttonClasses('primary', 'md', 'w-full')}>
-                {CTA.label}
-              </Link>
-            </div>
           </div>
         )}
       </div>

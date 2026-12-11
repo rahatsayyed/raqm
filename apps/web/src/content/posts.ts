@@ -65,7 +65,7 @@ const LAUNCH_POSTS: Post[] = [
       { type: 'h2', text: 'The usual way: link your bank' },
       {
         type: 'p',
-        text: 'Many finance apps ask you to link a bank account or upload your messages so a server can process them. That can work well, but it means a company holds a copy of your financial activity, and you are trusting its security and its policies for as long as it exists. See how that compares on our [no bank login comparison](/free).',
+        text: 'Many finance apps ask you to link a bank account or upload your messages so a server can process them. That can work well, but it means a company holds a copy of your financial activity, and you are trusting its security and its policies for as long as it exists. See how that compares on our [no bank login comparison](/compare).',
       },
       { type: 'h2', text: 'How Raqm does it instead' },
       {

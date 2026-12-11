@@ -14,6 +14,9 @@ const staticCache = { key: 'Cache-Control', value: 'public, max-age=86400, stale
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  async redirects() {
+    return [{ source: '/free', destination: '/compare', permanent: true }];
+  },
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },

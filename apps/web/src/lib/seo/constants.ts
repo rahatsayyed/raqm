@@ -1,7 +1,7 @@
 // Hex copies of src/styles/palettes/moss.css tokens: ImageResponse cannot read CSS variables.
 export const MOSS = {
   canvas: '#F6F5F0',
-  brand: '#2E5D4E',
+  brand: '#1F4A3B',
   brandInk: '#FFFFFF',
   brandSoft: '#DCE9E3',
   inverse: '#101A15',

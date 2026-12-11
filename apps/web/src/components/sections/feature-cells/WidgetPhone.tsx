@@ -1,3 +1,5 @@
+import { Count } from '../showcase/Live';
+
 const BUDGETS = [
   { name: 'Food', spent: '₹8,240', pct: 'w-[72%]' },
   { name: 'Travel', spent: '₹3,100', pct: 'w-[41%]' },
@@ -18,20 +20,23 @@ export function WidgetPhone() {
         <div className="mt-4 space-y-2">
           <div data-widget className={`rounded-cell p-3.5 ${WIDGET}`}>
             <p className="text-[10px] text-inverse-ink/70">Safe to spend today</p>
-            <p className="mt-1 font-mono text-2xl tracking-tight">₹1,420</p>
-            <p className="mt-0.5 text-[10px] text-inverse-ink/70">of ₹22,000 left this month</p>
+            <p className="mt-1 font-mono text-2xl tracking-tight"><Count text="₹1,420" duration={1100} delay={150} /></p>
+            <p className="mt-0.5 text-[10px] text-inverse-ink/70"><Count text="of ₹22,000 left this month" duration={1100} delay={250} /></p>
           </div>
           <div data-widget className={`rounded-cell p-3.5 ${WIDGET}`}>
             <p className="text-[10px] text-inverse-ink/70">Budgets</p>
             <ul className="mt-2 space-y-2">
-              {BUDGETS.map((b) => (
+              {BUDGETS.map((b, i) => (
                 <li key={b.name} className="text-[11px]">
                   <div className="flex justify-between">
                     <span>{b.name}</span>
-                    <span className="font-mono text-inverse-ink/80">{b.spent}</span>
+                    <span className="font-mono text-inverse-ink/80"><Count text={b.spent} delay={300 + i * 140} duration={1000} /></span>
                   </div>
                   <div className="mt-1 h-1 rounded-pill bg-inverse-line">
-                    <div className={`h-full rounded-pill bg-positive ${b.pct}`} />
+                    <div
+                      className={`h-full origin-left scale-x-0 rounded-pill bg-positive transition-transform duration-[1100ms] ease-out group-data-[live=true]/live:scale-x-100 ${b.pct}`}
+                      style={{ transitionDelay: `${300 + i * 140}ms` }}
+                    />
                   </div>
                 </li>
               ))}
