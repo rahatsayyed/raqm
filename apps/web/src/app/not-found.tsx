@@ -10,7 +10,7 @@ const LINKS = [
   { label: 'Features', href: '/features' },
   { label: 'Blog', href: '/blog' },
   { label: 'FAQ', href: '/faq' },
-  { label: 'Compare', href: '/free' },
+  { label: 'Compare', href: '/compare' },
 ];
 
 export default function NotFound() {

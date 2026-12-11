@@ -42,7 +42,7 @@ const SECTIONS: { h: string; p: string[] }[] = [
   },
   {
     h: 'Cookies and tracking',
-    p: ['This site does not use advertising trackers. It only keeps small items in your browser that it needs to work, such as remembering that you already saw the intro animation.'],
+    p: ['This site does not use advertising trackers. It only keeps small items in your browser that it needs to work.'],
   },
   {
     h: 'Your choices',

@@ -148,7 +148,7 @@ export const POSTS_BATCH_B: Post[] = [
       { type: 'h2', text: '2. Does it need a bank login or an account?' },
       {
         type: 'p',
-        text: 'Linking a bank often means a third party holds your financial data. An SMS-based tracker does not need that. **If you can get the same result without handing over a login, you probably should.** Raqm needs no account and no bank login. See the [comparison](/free) for how that differs from the usual approach.',
+        text: 'Linking a bank often means a third party holds your financial data. An SMS-based tracker does not need that. **If you can get the same result without handing over a login, you probably should.** Raqm needs no account and no bank login. See the [comparison](/compare) for how that differs from the usual approach.',
       },
       { type: 'h2', text: '3. Where does the processing happen?' },
       {

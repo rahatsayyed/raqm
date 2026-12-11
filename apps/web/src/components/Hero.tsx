@@ -1,39 +1,44 @@
-import { AppStoreBadges } from './AppStoreBadges';
-import { HeroParallax } from './HeroParallax';
-import { TxTicker } from './TxTicker';
-import { HERO_PEEK_PAD } from './heroPeek';
+import { HeroCards } from './HeroCards';
+import { HeroDots } from './HeroDots';
+import { HeroFade } from './HeroFade';
+import { HeroTitle } from './HeroTitle';
 
 export function Hero() {
   return (
-    <section
-      id="hero"
-      className={`relative flex min-h-[100dvh] flex-col items-center overflow-hidden px-4 pt-32 sm:px-6 sm:pt-40 ${HERO_PEEK_PAD}`}
-    >
-      <HeroParallax />
-      <div className="relative mx-auto flex max-w-[640px] flex-col items-center text-center">
-        <span
-          style={{ '--hi': 0 } as React.CSSProperties}
-          className="hero-rise mb-6 inline-flex items-center gap-2 rounded-pill bg-surface px-4 py-2 text-sm text-ink-muted shadow-ring"
-        >
-          <span className="h-1.5 w-1.5 rounded-pill bg-brand" aria-hidden="true" />
-          Waitlist is open
-        </span>
-        <h1 className="text-balance text-h1 text-ink">
-          Every spend.
-          <br />
-          Zero typing.
-        </h1>
-        <p className="mt-6 max-w-[34rem] text-lead text-ink-muted">
-          Type it, say it, snap a statement, or just do nothing. Raqm logs it for you. Your SMS and transactions never leave your phone.
-        </p>
-        <div style={{ '--hi': 1 } as React.CSSProperties} className="hero-rise mt-8">
-          <AppStoreBadges />
-        </div>
-        <p style={{ '--hi': 2 } as React.CSSProperties} className="hero-rise mt-8 text-sm text-ink-subtle">
-          <span className="font-mono font-medium text-ink">120+</span> Indian and international banks supported
-        </p>
+    <section id="hero" className="relative min-h-[100dvh] overflow-hidden">
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 overflow-hidden"
+        style={{
+          background:
+            'linear-gradient(180deg, color-mix(in srgb, var(--brand) 82%, white) 0%, var(--brand) 55%, color-mix(in srgb, var(--brand) 70%, black) 100%)',
+        }}
+      >
+        <HeroDots />
+        <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent to-[color-mix(in_srgb,var(--brand)_70%,black)]" />
       </div>
-      <TxTicker className="absolute inset-x-0 bottom-[calc(min(36dvh,340px)-1rem)]" />
+
+      <div className="relative mx-auto flex min-h-[100dvh] max-w-[1400px] flex-col items-center justify-center px-4 pb-28 pt-28 text-center text-white sm:px-6">
+        <div data-hero-fade className="flex flex-col items-center will-change-[opacity,transform]">
+          <HeroTitle />
+          <p className="sub-in mt-4 w-0 min-w-full text-balance px-6 text-[20px] font-normal leading-[1.3] tracking-[-0.01em] text-white/75 sm:px-10">
+            Type it, say it, snap a statement, or just do nothing. Raqm logs it for you. Your SMS and transactions never leave your phone.
+          </p>
+          <a
+            href="/#waitlist"
+            style={{ animationDelay: '100ms' }}
+            className="sub-in group relative mt-8 flex h-12 items-center overflow-hidden rounded-[4px] bg-white px-8 font-[family-name:var(--font-fira-mono)] text-[13px] font-medium uppercase tracking-[0.04em] text-ink shadow-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+          >
+            <span aria-hidden="true" className="absolute inset-0 origin-left scale-x-0 bg-accent transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-x-100" />
+            <span className="relative block h-[1.25em] overflow-hidden leading-[1.25em]">
+              <span className="block transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-full">Join waitlist</span>
+              <span aria-hidden="true" className="absolute inset-x-0 top-full block transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-full">Join waitlist</span>
+            </span>
+          </a>
+        </div>
+      </div>
+      <HeroFade />
+      <HeroCards />
     </section>
   );
 }

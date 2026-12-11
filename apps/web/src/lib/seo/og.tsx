@@ -1,23 +1,15 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
 import { MOSS, OG_SIZE } from './constants';
 
+const ICON_URI = `data:image/svg+xml;base64,${readFileSync(join(process.cwd(), 'src/app/icon.svg')).toString('base64')}`;
+
 export function logoTile(size: number, radius: number) {
   return (
-    <div
-      style={{
-        width: size,
-        height: size,
-        borderRadius: radius,
-        background: MOSS.brand,
-        color: MOSS.brandInk,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        fontSize: size * 0.6,
-        fontWeight: 700,
-      }}
-    >
-      R
+    <div style={{ width: size, height: size, borderRadius: radius, overflow: 'hidden', display: 'flex' }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={ICON_URI} width={size} height={size} alt="" />
     </div>
   );
 }

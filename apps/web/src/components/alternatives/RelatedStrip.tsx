@@ -23,7 +23,7 @@ export function RelatedStrip({ currentSlug }: { currentSlug: string }) {
           </li>
         ))}
         <li>
-          <Link href="/free" className={LINK}>
+          <Link href="/compare" className={LINK}>
             How Raqm differs
           </Link>
         </li>

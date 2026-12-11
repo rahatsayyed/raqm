@@ -31,7 +31,7 @@ Key facts:
 ## Pages
 - [Home](${absoluteUrl('/')}): what Raqm does and the waitlist
 - [All features](${absoluteUrl('/features')}): every capability
-- [How Raqm differs](${absoluteUrl('/free')}): no bank login, no account, data on your phone
+- [How Raqm differs](${absoluteUrl('/compare')}): no bank login, no account, data on your phone
 - [Download status](${absoluteUrl('/download')}): not on the stores yet
 - [FAQ](${absoluteUrl('/faq')}): ${faqCount} short answers on privacy, banks, budgets and data
 - [About](${absoluteUrl('/about')}): founder note

@@ -60,6 +60,7 @@ function Odometer({ value }: { value: number }) {
 
 export function BillSection() {
   const root = useRef<HTMLElement>(null);
+  const body = useRef<HTMLDivElement>(null);
 
   useGSAP(
     () => {
@@ -100,7 +101,7 @@ export function BillSection() {
           ease: 'none',
           onUpdate: () => render(state.p),
           scrollTrigger: desktop
-            ? { trigger: card, start: 'center center', end: '+=1000', pin: true, scrub: 0.4 }
+            ? { trigger: el, start: 'top top', end: '+=1000', pin: true, scrub: 0.4, anticipatePin: 1 }
             : { trigger: card, start: 'top 70%', end: 'bottom 45%', scrub: 0.4 },
         });
         return () => {
@@ -109,6 +110,19 @@ export function BillSection() {
           odo.style.transform = `translateY(-${ITEM_COUNT * 10}%)`;
           total.textContent = String(ITEM_COUNT);
         };
+      });
+
+      mm.add('(min-width: 1024px) and (prefers-reduced-motion: no-preference)', () => {
+        const faq = document.getElementById('faq');
+        if (!faq || !body.current) return;
+        gsap.to(body.current, {
+          scale: 0.8,
+          opacity: 0.25,
+          y: -40,
+          ease: 'none',
+          transformOrigin: '50% 45%',
+          scrollTrigger: { trigger: faq, start: 'top bottom', end: 'top 30%', scrub: true },
+        });
       });
 
       mm.add('(prefers-reduced-motion: reduce)', () => {
@@ -121,22 +135,21 @@ export function BillSection() {
   );
 
   return (
-    <section ref={root} id="bill" aria-labelledby="bill-heading" className="px-4 py-section sm:px-6">
-      <div className="mx-auto max-w-wide">
-        <div data-card className="rounded-container bg-surface p-1.5 shadow-ring shadow-2">
-          <div className="grid grid-cols-1 gap-2 lg:grid-cols-12">
-            <div className="flex min-w-0 flex-col justify-between gap-10 rounded-cell p-6 sm:p-10 lg:col-span-5">
+    <section ref={root} id="bill" aria-labelledby="bill-heading" className="flex px-4 py-20 md:px-6 lg:min-h-[100dvh] lg:items-center lg:py-12">
+      <div ref={body} className="mx-auto w-full max-w-[var(--site-w)]">
+        <div data-card>
+          <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-20">
+            <div className="flex min-w-0 flex-col justify-between gap-10 lg:col-span-5">
               <div>
-                <p className="mb-4 font-mono text-xs uppercase tracking-widest text-ink-subtle">The bill</p>
-                <h2 id="bill-heading" className="mb-4 text-balance text-h2">
+                <h2 id="bill-heading" className="text-balance text-[clamp(2.25rem,4.6vw,4rem)] font-light leading-[1.02] tracking-[0] text-ink">
                   What typical finance apps ask of you
                 </h2>
-                <p className="max-w-md text-base leading-6 text-ink-muted">
+                <p className="mt-5 max-w-[34rem] text-lead text-ink-muted">
                   Many cloud-first apps want a login, a server copy and a subscription. Raqm needs none of them, so the count stays at zero.
                 </p>
               </div>
               <div>
-                <div className="font-mono text-[clamp(7rem,14vw,11rem)] font-medium leading-none tracking-tight text-ink">
+                <div className="font-mono text-[clamp(6rem,min(14vw,22dvh),11rem)] font-light leading-none tracking-tight text-ink">
                   <Odometer value={ITEM_COUNT} />
                 </div>
                 <div className="mt-4 flex flex-wrap items-center gap-3 font-mono text-xs uppercase tracking-wide text-ink-subtle">
@@ -146,7 +159,7 @@ export function BillSection() {
               </div>
             </div>
 
-            <div className="min-w-0 rounded-cell bg-surface-sunken p-4 sm:p-8 lg:col-span-7">
+            <div className="min-w-0 rounded-[8px] border border-brand/25 bg-surface p-5 shadow-[0_12px_32px_-16px_rgba(31,74,59,0.25)] sm:p-8 lg:col-span-7">
               <div className="relative mx-auto max-w-[56ch] font-mono text-[11.5px] uppercase leading-[1.7] text-ink sm:text-sm">
                 <div data-paper className="relative">
                   <Rule />

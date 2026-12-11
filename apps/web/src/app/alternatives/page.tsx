@@ -119,7 +119,7 @@ export default function AlternativesHubPage() {
         <Rise className="mt-12 text-center">
           <p className="text-base text-ink-muted">
             Want the short version of how Raqm differs from most apps? Read{' '}
-            <Link href="/free" className={`rounded-tag font-semibold text-ink underline decoration-line underline-offset-4 hover:decoration-ink ${FOCUS}`}>
+            <Link href="/compare" className={`rounded-tag font-semibold text-ink underline decoration-line underline-offset-4 hover:decoration-ink ${FOCUS}`}>
               how Raqm compares
             </Link>
             .

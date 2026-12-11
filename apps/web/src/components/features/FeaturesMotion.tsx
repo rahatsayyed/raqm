@@ -3,6 +3,9 @@
 import { useRef, type ReactNode } from 'react';
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+
+gsap.registerPlugin(ScrollTrigger);
 
 export function FeaturesMotion({ children, className }: { children: ReactNode; className?: string }) {
   const root = useRef<HTMLDivElement>(null);
@@ -10,10 +13,12 @@ export function FeaturesMotion({ children, className }: { children: ReactNode; c
     () => {
       const mm = gsap.matchMedia();
       mm.add('(prefers-reduced-motion: no-preference)', () => {
-        gsap.from('[data-reveal]', { y: 14, opacity: 0, duration: 0.65, ease: 'expo.out', stagger: 0.07, clearProps: 'transform,opacity' });
-      });
-      mm.add('(prefers-reduced-motion: reduce)', () => {
-        gsap.set('[data-reveal]', { clearProps: 'all' });
+        gsap.set('[data-reveal]', { y: 48, opacity: 0 });
+        ScrollTrigger.batch('[data-reveal]', {
+          start: 'top 90%',
+          once: true,
+          onEnter: (els) => gsap.to(els, { y: 0, opacity: 1, duration: 1, ease: 'expo.out', stagger: 0.1, clearProps: 'transform,opacity' }),
+        });
       });
       return () => mm.revert();
     },

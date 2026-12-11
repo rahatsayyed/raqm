@@ -2,13 +2,8 @@ import { Hero } from '@/components/Hero';
 import { HowItWorks } from '@/components/HowItWorks';
 import { DesktopMobileShowcase } from '@/components/sections/DesktopMobileShowcase';
 import { FeatureCurtain } from '@/components/sections/FeatureCurtain';
-import { ProcessSteps } from '@/components/sections/ProcessSteps';
-import { AppTabsShowcase } from '@/components/sections/AppTabsShowcase';
-import { FeatureCells } from '@/components/sections/FeatureCells';
 import { BillSection } from '@/components/sections/BillSection';
-import { ComparisonSection } from '@/components/sections/ComparisonCard';
 import { FaqSection } from '@/components/sections/FaqAccordion';
-import { WaitlistSection } from '@/components/WaitlistSection';
 import { JsonLd } from '@/components/content/JsonLd';
 import { pageMeta } from '@/lib/seo/meta';
 import { HOME_SEO } from '@/lib/seo/pages';
@@ -29,14 +24,11 @@ export default function HomePage() {
       <Hero />
       <HowItWorks />
       <DesktopMobileShowcase />
+      <div className="relative z-10 bg-canvas">
       <FeatureCurtain />
-      <ProcessSteps />
-      <AppTabsShowcase />
-      <FeatureCells />
       <BillSection />
-      <ComparisonSection />
-      <WaitlistSection />
       <FaqSection />
+      </div>
     </main>
   );
 }

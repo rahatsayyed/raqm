@@ -30,14 +30,16 @@ export default function FaqPage() {
         )}
       />
       <PageHeader eyebrow="FAQ" title="Frequently asked questions" sub="Short, honest answers. If something is missing, tell us.">
-        <p className="mx-auto mt-6 inline-flex items-center gap-2 rounded-pill bg-surface-sunken px-4 py-1.5 text-[13px] text-ink-muted">
-          <span className="size-1.5 rounded-pill bg-brand" aria-hidden="true" />
+        <p className="mt-6 flex items-center gap-2.5 font-[family-name:var(--font-fira-mono)] text-[12px] uppercase tracking-[0.12em] text-ink-subtle">
+          <span className="size-1.5 rounded-[1px] bg-accent" aria-hidden="true" />
           Last updated {formatDate(FAQ_UPDATED)}
         </p>
       </PageHeader>
-      <div className="mx-auto max-w-col px-4 pb-section-lg sm:px-6">
-        <div className="rounded-container bg-surface px-5 pb-2 pt-5 shadow-ring sm:px-8">
-          <FaqAccordion variant="light" categories={FAQ_GROUPS} showChips showSearch />
+      <div className="px-4 pb-28 md:px-6 lg:pb-48">
+        <div className="mx-auto w-full max-w-[var(--site-w)] border-t border-line pt-12">
+          <div className="lg:px-[140px]">
+          <FaqAccordion variant="light" categories={FAQ_GROUPS} showChips showSearch compact />
+          </div>
         </div>
       </div>
     </main>

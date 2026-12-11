@@ -15,7 +15,6 @@ type Props = {
   mobileSrc?: string;
   desktopAlt?: string;
   mobileAlt?: string;
-  eyebrow?: string;
   title?: string;
   body?: string;
 };
@@ -30,21 +29,34 @@ export function DesktopMobileShowcase({
   mobileSrc,
   desktopAlt = 'Raqm dashboard on a large screen',
   mobileAlt = 'Raqm home screen on a phone',
-  eyebrow = 'On-device by design',
   title = 'Your data stays on your phone.',
   body = 'Raqm reads your bank messages and sorts them right on your device. No bank login, no cloud account, just a calm view of what already happened.',
 }: Props) {
   const root = useRef<HTMLElement>(null);
   const phone = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
+  const inner = useRef<HTMLDivElement>(null);
 
   useGSAP(
     () => {
       const mm = gsap.matchMedia();
       mm.add('(prefers-reduced-motion: no-preference)', () => {
-        const st = { trigger: frame.current, start: 'top 80%', once: true };
-        gsap.from(frame.current, { y: 40, opacity: 0, duration: 0.9, ease: 'power3.out', scrollTrigger: st });
-        gsap.from(phone.current, { y: 70, x: 20, opacity: 0, duration: 1, delay: 0.25, ease: 'power3.out', scrollTrigger: st });
+        gsap.from([frame.current, phone.current], {
+          y: 80,
+          opacity: 0,
+          duration: 1.1,
+          ease: 'power3.out',
+          scrollTrigger: { trigger: frame.current, start: 'top 85%', once: true },
+        });
+      });
+      mm.add('(min-width: 1024px) and (prefers-reduced-motion: no-preference)', () => {
+        const next = root.current?.nextElementSibling;
+        if (!next || !inner.current) return;
+        gsap.fromTo(
+          inner.current,
+          { scale: 1, opacity: 1 },
+          { scale: 0.7, opacity: 0.25, ease: 'none', transformOrigin: '50% 35%', scrollTrigger: { trigger: next, start: 'top bottom', end: 'top top', scrub: true } }
+        );
       });
       mm.add('(prefers-reduced-motion: reduce)', () => {
         gsap.set([frame.current, phone.current], { opacity: 1, x: 0, y: 0 });
@@ -55,22 +67,21 @@ export function DesktopMobileShowcase({
   );
 
   return (
-    <section ref={root} className="overflow-x-clip bg-canvas py-section lg:py-section-lg">
-      <div className="mx-auto max-w-wide px-4 md:px-6">
-        <div className="mx-auto mb-12 max-w-col text-center md:mb-16">
-          <span className="inline-flex rounded-pill border border-line bg-surface px-3 py-1 text-[13px] text-ink-muted">{eyebrow}</span>
-          <h2 className="mt-5 text-h2 text-ink">{title}</h2>
-          <p className="mx-auto mt-4 max-w-[560px] text-lead text-ink-muted">{body}</p>
+    <section ref={root} className="overflow-x-clip bg-canvas py-section lg:sticky lg:top-0 lg:z-0 lg:flex lg:min-h-[100dvh] lg:items-center lg:py-24">
+      <div ref={inner} className="mx-auto w-full max-w-[var(--showcase-w)] px-4 md:px-6">
+        <div className="mx-auto mb-10 max-w-[1100px] text-center md:mb-14 lg:mb-8">
+          <h2 className="text-[clamp(2.25rem,min(5.5vw,6.5dvh),4.75rem)] font-light leading-[1] tracking-[0] text-ink">{title}</h2>
+          <p className="mx-auto mt-5 max-w-[34rem] text-lead text-ink-muted">{body}</p>
         </div>
 
-        <div className="group relative mx-auto max-w-[1080px] pb-[14%] md:pb-[9%]">
-          <div ref={frame} className="rounded-container bg-surface-sunken p-2 shadow-ring transition-transform duration-[650ms] ease-out group-hover:-translate-y-1.5 md:p-3">
-            <div className="overflow-hidden rounded-cell border border-line bg-surface shadow-3">
+        <div className="group relative mx-auto max-w-[1180px] pb-[14%] md:pb-[3%] lg:flex lg:items-end lg:gap-6 lg:pb-0 lg:w-[min(100%,max(560px,calc((100dvh-380px)*2)))]">
+          <div ref={frame} className="lg:min-w-0 lg:flex-1 rounded-[12px] bg-surface-sunken p-2 shadow-ring transition-transform duration-[650ms] ease-out group-hover:-translate-y-1.5 md:p-3">
+            <div className="overflow-hidden rounded-[6px] border border-line bg-surface shadow-3">
               <div className="flex items-center gap-2 border-b border-line bg-surface-sunken px-4 py-2.5">
-                <span className="size-2.5 rounded-pill bg-line" />
-                <span className="size-2.5 rounded-pill bg-line" />
-                <span className="size-2.5 rounded-pill bg-line" />
-                <span className="mx-auto rounded-pill bg-surface px-10 py-0.5 text-[11px] text-ink-subtle shadow-ring">Raqm</span>
+                <span className="size-2.5 rounded-[2px] bg-line" />
+                <span className="size-2.5 rounded-[2px] bg-line" />
+                <span className="size-2.5 rounded-[2px] bg-line" />
+                <span className="mx-auto rounded-[4px] bg-surface px-10 py-0.5 text-[11px] text-ink-subtle shadow-ring">Raqm</span>
               </div>
               {desktopSrc ? (
                 <div className="relative" style={{ aspectRatio: `${DW} / ${DH}` }}>
@@ -86,10 +97,10 @@ export function DesktopMobileShowcase({
 
           <div
             ref={phone}
-            className="absolute bottom-0 right-[3%] w-[30%] max-w-[300px] transition-transform duration-[650ms] ease-out group-hover:-translate-y-3 md:right-[-1%] md:w-[27%]"
+            className="absolute bottom-0 right-[3%] w-[30%] max-w-[300px] transition-transform duration-[650ms] ease-out group-hover:-translate-y-3 md:right-[-1%] md:w-[27%] lg:static lg:w-[24.4%] lg:shrink-0"
           >
-            <div className="rounded-[2.2rem] bg-surface-sunken p-1.5 shadow-4 ring-1 ring-ring">
-              <div className="overflow-hidden rounded-[1.8rem] border border-line bg-surface">
+            <div className="rounded-[12px] bg-surface-sunken p-2 shadow-ring md:p-3">
+              <div className="overflow-hidden rounded-[6px] border border-line bg-surface shadow-3">
                 {mobileSrc ? (
                   <div className="relative" style={{ aspectRatio: `${MW} / ${MH}` }}>
                     <Image src={mobileSrc} alt={mobileAlt} fill sizes="300px" className="object-cover object-top" />
@@ -104,7 +115,6 @@ export function DesktopMobileShowcase({
           </div>
         </div>
 
-        <p className="mx-auto mt-6 max-w-col text-center text-[13px] text-ink-subtle">Sample data shown. Numbers are illustrative.</p>
       </div>
     </section>
   );

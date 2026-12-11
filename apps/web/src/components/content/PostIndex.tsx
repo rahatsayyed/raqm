@@ -67,8 +67,8 @@ export function PostIndex({ entries }: { entries: PostEntry[] }) {
   const chipItems = [{ id: 'all', label: 'All' }, ...tags.map((t) => ({ id: slugTag(t), label: t }))];
 
   return (
-    <div className="mx-auto max-w-wide px-6 pb-section-lg">
-      <div className="relative mb-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+    <div className="mx-auto w-full max-w-[var(--site-w)] px-4 pb-28 md:px-6 lg:pb-48">
+      <div className="relative mb-10 flex flex-col gap-3 border-t border-line pt-6 sm:flex-row sm:items-center">
         <div className="relative flex min-w-0 flex-1">
           <Chips items={chipItems} active={tag} onPick={pick} label="Filter posts by topic" />
           <div className="pointer-events-none absolute inset-y-0 right-0 hidden w-16 bg-linear-to-l from-canvas to-transparent sm:block" />
@@ -80,11 +80,11 @@ export function PostIndex({ entries }: { entries: PostEntry[] }) {
         className={`transition-[opacity,transform] duration-[180ms] ease-standard ${fading ? 'translate-y-2 opacity-0' : ''}`}
       >
         {shown.length === 0 ? (
-          <p className="rounded-container bg-surface p-12 text-center text-ink-muted shadow-ring">
+          <p className="rounded-[12px] border border-line bg-surface p-12 text-center text-ink-muted">
             No posts match that. Try another word or clear the filter.
           </p>
         ) : (
-          <ul className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {shown.map((p, i) => (
               <PostCard key={p.slug} p={p} featured={!flat && i === 0} />
             ))}
@@ -97,28 +97,31 @@ export function PostIndex({ entries }: { entries: PostEntry[] }) {
 
 function PostCard({ p, featured }: { p: PostEntry; featured: boolean }) {
   return (
-    <li className={featured ? 'sm:col-span-2' : ''}>
+    <li className={featured ? 'sm:col-span-2 lg:col-span-3' : ''}>
       <Link
         href={`/blog/${p.slug}`}
-        className="group flex h-full flex-col rounded-container bg-surface p-2 shadow-ring transition-shadow duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [@media(hover:hover)]:hover:shadow-3"
+        className={`group flex h-full overflow-hidden rounded-[12px] border border-line bg-surface p-3 transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [@media(hover:hover)]:hover:border-brand ${featured ? 'flex-col lg:flex-row lg:gap-3' : 'flex-col'}`}
       >
-        <div className="relative overflow-hidden rounded-cell">
+        <div className={`relative overflow-hidden rounded-[8px] ${featured ? 'lg:w-[58%]' : ''}`}>
           <PostCover
             variant={p.cover}
-            className={`transition-transform duration-[600ms] ease-out [@media(hover:hover)]:group-hover:scale-[1.04] motion-reduce:transition-none ${featured ? 'aspect-[16/10]' : 'aspect-[340/222]'}`}
+            className={`transition-transform duration-[600ms] ease-out [@media(hover:hover)]:group-hover:scale-[1.03] motion-reduce:transition-none ${featured ? 'aspect-[16/10] lg:aspect-auto lg:h-full lg:min-h-[22rem]' : 'aspect-[340/222]'}`}
           />
-          <span className="absolute top-3 left-3 rounded-pill bg-surface px-3 py-1 text-xs font-medium text-ink shadow-1">
-            {p.tag}
-          </span>
         </div>
-        <div className="flex flex-1 flex-col gap-2 px-4 pt-4 pb-4">
-          <p className="font-mono text-xs text-ink-subtle">
+        <div className={`flex flex-1 flex-col justify-between gap-10 ${featured ? 'p-4 sm:p-6 lg:p-8' : 'px-3 pb-3 pt-5'}`}>
+          <div>
+            <p className="flex items-center gap-2.5 font-[family-name:var(--font-fira-mono)] text-[11px] uppercase tracking-[0.12em] text-ink-subtle">
+              <span className="size-1.5 rounded-[1px] bg-accent" aria-hidden />
+              {p.tag}
+            </p>
+            <h2 className={`mt-4 text-balance font-light leading-[1.08] tracking-[0] text-ink ${featured ? 'text-[clamp(1.75rem,2.6vw,2.5rem)]' : 'text-[clamp(1.25rem,1.7vw,1.5rem)]'}`}>
+              {p.title}
+            </h2>
+            {featured && <p className="mt-4 max-w-[44ch] text-[16px] leading-6 text-ink-muted">{p.description}</p>}
+          </div>
+          <p className="font-[family-name:var(--font-fira-mono)] text-[12px] tracking-[0.04em] text-ink-subtle">
             {p.date} · {p.minutes} min read
           </p>
-          <h2 className={`font-medium text-ink text-balance ${featured ? 'text-2xl sm:text-[28px] sm:leading-9' : 'text-h3'}`}>
-            {p.title}
-          </h2>
-          {featured && <p className="max-w-xl text-ink-muted">{p.description}</p>}
         </div>
       </Link>
     </li>

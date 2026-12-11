@@ -17,7 +17,7 @@ export const PAGE_SEO: Record<string, PageSeo> = {
     description:
       'Bank SMS capture, auto categories, safe-to-spend budgets, bill splits with UPI links, 7 Android widgets and CSV export, all processed on your phone.',
   },
-  '/free': {
+  '/compare': {
     title: 'Expense Tracker Without Bank Login or Sign-up | Raqm',
     description:
       'No bank login, no account, no server holding your transactions. See how Raqm tracks spending from the SMS on your phone, compared with the usual approach.',
