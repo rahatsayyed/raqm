@@ -58,6 +58,32 @@ export function DesktopMobileShowcase({
           { scale: 0.7, opacity: 0.25, ease: 'none', transformOrigin: '50% 35%', scrollTrigger: { trigger: next, start: 'top bottom', end: 'top top', scrub: true } }
         );
       });
+      mm.add('(max-width: 1023px) and (prefers-reduced-motion: no-preference)', () => {
+        const el = root.current;
+        const next = el?.nextElementSibling;
+        if (!el || !next || !inner.current) return;
+        const place = () => {
+          el.style.position = 'sticky';
+          el.style.top = `${Math.min(0, window.innerHeight - el.offsetHeight)}px`;
+          el.style.zIndex = '0';
+        };
+        place();
+        const ro = new ResizeObserver(place);
+        ro.observe(el);
+        window.addEventListener('resize', place);
+        gsap.fromTo(
+          inner.current,
+          { scale: 1, opacity: 1 },
+          { scale: 0.8, opacity: 0.25, ease: 'none', transformOrigin: '50% 35%', scrollTrigger: { trigger: next, start: 'top bottom', end: 'top 30%', scrub: true } }
+        );
+        return () => {
+          ro.disconnect();
+          window.removeEventListener('resize', place);
+          el.style.position = '';
+          el.style.top = '';
+          el.style.zIndex = '';
+        };
+      });
       mm.add('(prefers-reduced-motion: reduce)', () => {
         gsap.set([frame.current, phone.current], { opacity: 1, x: 0, y: 0 });
       });
@@ -70,8 +96,8 @@ export function DesktopMobileShowcase({
     <section ref={root} className="overflow-x-clip bg-canvas py-section lg:sticky lg:top-0 lg:z-0 lg:flex lg:min-h-[100dvh] lg:items-center lg:py-24">
       <div ref={inner} className="mx-auto w-full max-w-[var(--showcase-w)] px-4 md:px-6">
         <div className="mx-auto mb-10 max-w-[1100px] text-center md:mb-14 lg:mb-8">
-          <h2 className="text-[clamp(2.25rem,min(5.5vw,6.5dvh),4.75rem)] font-light leading-[1] tracking-[0] text-ink">{title}</h2>
-          <p className="mx-auto mt-5 max-w-[34rem] text-lead text-ink-muted">{body}</p>
+          <h2 className="text-[clamp(2rem,9vw,2.75rem)] font-light sm:text-[clamp(2.25rem,min(5.5vw,6.5dvh),4.75rem)] leading-[1] tracking-[0] text-ink">{title}</h2>
+          <p className="mx-auto mt-5 max-w-[34rem] text-[16px] leading-[1.45] sm:text-lead text-ink-muted">{body}</p>
         </div>
 
         <div className="group relative mx-auto max-w-[1180px] pb-[14%] md:pb-[3%] lg:flex lg:items-end lg:gap-6 lg:pb-0 lg:w-[min(100%,max(560px,calc((100dvh-380px)*2)))]">

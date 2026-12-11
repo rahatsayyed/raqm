@@ -21,7 +21,7 @@ export function Hero() {
       <div className="relative mx-auto flex min-h-[100dvh] max-w-[1400px] flex-col items-center justify-center px-4 pb-28 pt-28 text-center text-white sm:px-6">
         <div data-hero-fade className="flex flex-col items-center will-change-[opacity,transform]">
           <HeroTitle />
-          <p className="sub-in mt-4 w-0 min-w-full text-balance px-6 text-[20px] font-normal leading-[1.3] tracking-[-0.01em] text-white/75 sm:px-10">
+          <p className="sub-in mt-4 w-0 min-w-full text-balance px-6 text-[18px] font-normal sm:text-[20px] leading-[1.3] tracking-[-0.01em] text-white/75 sm:px-10">
             Type it, say it, snap a statement, or just do nothing. Raqm logs it for you. Your SMS and transactions never leave your phone.
           </p>
           <a

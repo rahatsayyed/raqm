@@ -66,7 +66,6 @@ export function BillSection() {
     () => {
       const el = root.current;
       if (!el) return;
-      const card = el.querySelector<HTMLElement>('[data-card]')!;
       const paper = el.querySelector<HTMLElement>('[data-paper]')!;
       const head = el.querySelector<HTMLElement>('[data-head]')!;
       const block = el.querySelector<HTMLElement>('[data-block]')!;
@@ -93,16 +92,13 @@ export function BillSection() {
       const mm = gsap.matchMedia();
 
       mm.add('(prefers-reduced-motion: no-preference)', () => {
-        const desktop = window.matchMedia('(min-width: 1024px)').matches;
         state.p = 0;
         render(0);
         gsap.to(state, {
           p: 1,
           ease: 'none',
           onUpdate: () => render(state.p),
-          scrollTrigger: desktop
-            ? { trigger: el, start: 'top top', end: '+=1000', pin: true, scrub: 0.4, anticipatePin: 1 }
-            : { trigger: card, start: 'top 70%', end: 'bottom 45%', scrub: 0.4 },
+          scrollTrigger: { trigger: el, start: 'top top', end: '+=1000', pin: true, scrub: 0.4, anticipatePin: 1 },
         });
         return () => {
           paper.style.clipPath = '';
@@ -112,7 +108,7 @@ export function BillSection() {
         };
       });
 
-      mm.add('(min-width: 1024px) and (prefers-reduced-motion: no-preference)', () => {
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
         const faq = document.getElementById('faq');
         if (!faq || !body.current) return;
         gsap.to(body.current, {
@@ -135,32 +131,32 @@ export function BillSection() {
   );
 
   return (
-    <section ref={root} id="bill" aria-labelledby="bill-heading" className="flex px-4 py-20 md:px-6 lg:min-h-[100dvh] lg:items-center lg:py-12">
+    <section ref={root} id="bill" aria-labelledby="bill-heading" className="flex min-h-[100svh] items-start px-4 pb-6 pt-20 lg:items-center md:px-6 lg:min-h-[100dvh] lg:py-12">
       <div ref={body} className="mx-auto w-full max-w-[var(--site-w)]">
         <div data-card>
-          <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-20">
-            <div className="flex min-w-0 flex-col justify-between gap-10 lg:col-span-5">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:gap-20">
+            <div className="flex min-w-0 flex-col justify-between gap-4 lg:col-span-5 lg:gap-10">
               <div>
-                <h2 id="bill-heading" className="text-balance text-[clamp(2.25rem,4.6vw,4rem)] font-light leading-[1.02] tracking-[0] text-ink">
+                <h2 id="bill-heading" className="text-balance text-[clamp(2rem,9vw,2.75rem)] font-light leading-[1.05] tracking-[0] text-ink sm:text-[clamp(2.25rem,4.6vw,4rem)] sm:leading-[1.02]">
                   What typical finance apps ask of you
                 </h2>
-                <p className="mt-5 max-w-[34rem] text-lead text-ink-muted">
+                <p className="mt-3 max-w-[34rem] text-[16px] leading-[1.45] text-ink-muted lg:mt-5 lg:text-lead">
                   Many cloud-first apps want a login, a server copy and a subscription. Raqm needs none of them, so the count stays at zero.
                 </p>
               </div>
-              <div>
-                <div className="font-mono text-[clamp(6rem,min(14vw,22dvh),11rem)] font-light leading-none tracking-tight text-ink">
+              <div className="flex items-center gap-4 lg:block">
+                <div className="font-mono text-[56px] font-light leading-none tracking-tight text-ink lg:text-[clamp(6rem,min(14vw,22dvh),11rem)]">
                   <Odometer value={ITEM_COUNT} />
                 </div>
-                <div className="mt-4 flex flex-wrap items-center gap-3 font-mono text-xs uppercase tracking-wide text-ink-subtle">
+                <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] lg:mt-4 lg:gap-3 lg:text-xs uppercase tracking-wide text-ink-subtle">
                   <span>Things typical apps ask of you</span>
                   <span className="rounded-tag bg-brand-soft px-2 py-1 text-brand">Raqm: 0</span>
                 </div>
               </div>
             </div>
 
-            <div className="min-w-0 rounded-[8px] border border-brand/25 bg-surface p-5 shadow-[0_12px_32px_-16px_rgba(31,74,59,0.25)] sm:p-8 lg:col-span-7">
-              <div className="relative mx-auto max-w-[56ch] font-mono text-[11.5px] uppercase leading-[1.7] text-ink sm:text-sm">
+            <div className="min-w-0 max-w-full rounded-[8px] border border-brand/25 max-lg:w-fit max-lg:justify-self-center bg-surface px-3 py-5 shadow-[0_12px_32px_-16px_rgba(31,74,59,0.25)] sm:p-8 lg:col-span-7">
+              <div className="relative mx-auto max-w-[56ch] font-mono text-[9.5px] uppercase leading-[2] text-ink sm:text-sm sm:leading-[1.7]">
                 <div data-paper className="relative">
                   <Rule />
                   <Frame>

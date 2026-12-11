@@ -22,12 +22,15 @@ function Panel({ side }: { side: 'l' | 'r' }) {
   return (
     <div
       data-panel={side}
-      className={`absolute inset-y-0 w-1/2 bg-brand will-change-transform ${left ? 'left-0' : 'right-0'}`}
+      className={`absolute inset-y-0 w-1/2 bg-brand will-change-transform max-md:overflow-hidden ${left ? 'left-0' : 'right-0'}`}
     >
-      <div data-seam className={`absolute inset-y-0 flex items-center ${left ? 'right-0' : 'left-0'}`}>
+      <div data-seam className={`absolute inset-y-0 flex items-center max-md:hidden ${left ? 'right-0' : 'left-0'}`}>
         <p className={`text-[clamp(1.75rem,4.4vw,4.25rem)] font-light leading-[1.02] tracking-[0] text-brand-ink ${left ? 'pr-[0.14em] text-right' : 'pl-[0.14em] text-left'}`}>
           {left ? 'Every SMS, read' : 'right where it lands.'}
         </p>
+      </div>
+      <div data-seam className={`absolute inset-y-0 flex w-[200%] items-center justify-center px-6 text-center md:hidden ${left ? 'left-0' : 'right-0'}`}>
+        <p className="text-balance text-[clamp(2rem,9vw,2.75rem)] font-light leading-[1.05] tracking-[0] text-brand-ink">Every SMS, read<br />right where it lands.</p>
       </div>
     </div>
   );
@@ -74,8 +77,29 @@ export function FeatureCurtain() {
         gsap.set(bento.current, { opacity: 1 });
         setRevealed(true);
       });
-      mm.add('(max-width: 767px)', () => {
+      mm.add('(max-width: 767px) and (prefers-reduced-motion: no-preference)', () => {
         gsap.set(bento.current, { opacity: 1 });
+        const tl = gsap.timeline({
+          defaults: { ease: 'none' },
+          scrollTrigger: { trigger: stage.current, start: 'top top', end: '+=130%', pin: true, anticipatePin: 1, scrub: 0.4, invalidateOnRefresh: true },
+        });
+        tl.to({}, { duration: 2 }, 0)
+          .to('[data-seam]', { opacity: 0, duration: 1.2 }, 2)
+          .to('[data-panel="l"]', { x: () => -open(), duration: 4, ease: 'power2.inOut' }, 2)
+          .to('[data-panel="r"]', { x: () => open(), duration: 4, ease: 'power2.inOut' }, 2)
+          .call(() => setRevealed(true), undefined, 4.2);
+        gsap.to(body.current, {
+          opacity: 0,
+          scale: 0.94,
+          y: -40,
+          ease: 'none',
+          transformOrigin: '50% 40%',
+          scrollTrigger: { trigger: root.current, start: 'bottom 95%', end: 'bottom 25%', scrub: true },
+        });
+      });
+      mm.add('(max-width: 767px) and (prefers-reduced-motion: reduce)', () => {
+        gsap.set(bento.current, { opacity: 1 });
+        gsap.set('[data-panel]', { display: 'none' });
         setRevealed(true);
       });
       return () => mm.revert();
@@ -85,15 +109,15 @@ export function FeatureCurtain() {
 
   return (
     <section ref={root} className="relative z-10 bg-canvas">
-      <div ref={stage} className="relative flex min-h-[100svh] items-center justify-center overflow-hidden py-section md:py-0">
-        <div ref={body} className="relative z-0 mx-auto w-full max-w-[var(--site-w)] px-4 md:px-6">
+      <div ref={stage} className="relative flex min-h-[100svh] items-center justify-center max-md:grid max-md:overflow-x-clip md:overflow-hidden">
+        <div ref={body} className="relative z-0 mx-auto w-full max-w-[var(--site-w)] px-4 max-md:col-start-1 max-md:row-start-1 max-md:py-section md:px-6">
           <div ref={bento}>
             <Live active={revealed}>
             <div className="grid items-end gap-10 md:grid-cols-2 md:gap-14">
               <div data-card className="flex flex-col gap-8 pb-4 md:pb-10">
                 <div>
-                  <h2 className="text-[clamp(2.25rem,4.6vw,3.75rem)] font-light leading-[1.02] tracking-[0] text-ink">Always one glance away.</h2>
-                  <p className="mt-5 max-w-[34rem] text-lead text-ink-muted">
+                  <h2 className="text-[clamp(2rem,9vw,2.75rem)] font-light sm:text-[clamp(2.25rem,4.6vw,3.75rem)] leading-[1.02] tracking-[0] text-ink">Always one glance away.</h2>
+                  <p className="mt-5 max-w-[34rem] text-[16px] leading-[1.45] sm:text-lead text-ink-muted">
                     Seven Android widgets keep your safe-to-spend where you will see it, and everything behind them stays on your phone.
                   </p>
                 </div>
@@ -131,7 +155,7 @@ export function FeatureCurtain() {
             </Live>
           </div>
         </div>
-        <div className="pointer-events-none absolute inset-0 z-10 max-md:hidden">
+        <div className="pointer-events-none z-10 max-md:sticky max-md:top-0 max-md:col-start-1 max-md:row-start-1 max-md:h-[100svh] max-md:w-full max-md:self-start md:absolute md:inset-0">
           <Panel side="l" />
           <Panel side="r" />
         </div>

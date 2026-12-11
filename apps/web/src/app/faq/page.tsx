@@ -30,8 +30,7 @@ export default function FaqPage() {
         )}
       />
       <PageHeader eyebrow="FAQ" title="Frequently asked questions" sub="Short, honest answers. If something is missing, tell us.">
-        <p className="mt-6 flex items-center gap-2.5 font-[family-name:var(--font-fira-mono)] text-[12px] uppercase tracking-[0.12em] text-ink-subtle">
-          <span className="size-1.5 rounded-[1px] bg-accent" aria-hidden="true" />
+        <p className="mt-6 font-[family-name:var(--font-fira-mono)] text-[12px] uppercase tracking-[0.12em] text-ink-subtle">
           Last updated {formatDate(FAQ_UPDATED)}
         </p>
       </PageHeader>

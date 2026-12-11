@@ -216,7 +216,7 @@ function frameScale() {
   const vh = window.innerHeight;
   const vw = window.innerWidth;
   if (vw >= 1024) return (vh - 150) / 590;
-  return Math.min(vh / 760, (vw - 16) / FRAME_W);
+  return Math.min((vh - 250) / 590, (vw - 16) / FRAME_W);
 }
 
 export function HowItWorksPhone() {
@@ -569,21 +569,21 @@ export function HowItWorksPhone() {
   return (
     <div className="w-full">
       <div ref={wrapRef} className="pointer-events-none relative h-[320vh] sm:h-[460vh] motion-reduce:h-auto sm:motion-reduce:h-auto">
-        <div ref={stickyRef} className="sticky top-0 flex h-[100dvh] items-center justify-center overflow-hidden pt-28 motion-reduce:static motion-reduce:h-auto motion-reduce:overflow-visible motion-reduce:py-12">
+        <div ref={stickyRef} className="sticky top-0 flex h-[100dvh] items-center justify-center overflow-hidden pt-52 lg:pt-28 motion-reduce:static motion-reduce:h-auto motion-reduce:overflow-visible motion-reduce:py-12">
           <h2 ref={headingRef as unknown as React.RefObject<HTMLHeadingElement>} className="sr-only">
             How it works: one SMS, quietly upgraded
           </h2>
           <div ref={overlayRef} aria-hidden="true" className="absolute inset-0 z-10 bg-[color-mix(in_srgb,var(--color-brand)_70%,black)] bg-[image:radial-gradient(70%_55%_at_50%_55%,rgb(255_255_255/0.06),transparent)] opacity-0 motion-reduce:hidden" />
 
-          <div ref={railRef} aria-hidden="true" className="pointer-events-none absolute left-[140px] top-28 z-30 hidden lg:block motion-reduce:hidden">
+          <div ref={railRef} aria-hidden="true" className="pointer-events-none absolute left-5 top-24 z-30 lg:left-[140px] lg:top-28 motion-reduce:hidden">
             <div className="flex items-center gap-3 font-[family-name:var(--font-fira-mono)] text-[11px] uppercase tracking-[0.16em] text-accent">
               <span data-rail-num>01</span>
               <span className="h-px w-6 bg-accent/60" />
               <span className="text-white/45">{String(STEPS.length).padStart(2, '0')}</span>
             </div>
-            <div className="relative mt-3 h-[128px] w-[280px] overflow-hidden">
+            <div className="relative mt-2 h-[44px] w-[calc(100vw-40px)] overflow-hidden lg:mt-3 lg:h-[128px] lg:w-[280px]">
               {STEPS.map((step) => (
-                <span key={step.number} data-rail-cap className="absolute inset-x-0 top-0 block font-sans text-[54px] font-light leading-[62px] tracking-[0] text-white">
+                <span key={step.number} data-rail-cap className="absolute inset-x-0 top-0 block font-sans text-[34px] font-light leading-[44px] tracking-[0] text-white lg:text-[54px] lg:leading-[62px]">
                   {step.caption}
                 </span>
               ))}
@@ -675,7 +675,7 @@ export function HowItWorksPhone() {
                             ['Account', 'XX2461'],
                             ['Merchant', 'Swiggy'],
                           ].map(([k, v]) => (
-                            <span key={k} data-chip className="flex flex-col rounded-chip border border-line bg-surface px-2 py-1 shadow-1">
+                            <span key={k} data-chip className="flex flex-col rounded-[4px] border border-line bg-surface px-2 py-1 shadow-1">
                               <span className="font-sans text-[7px] uppercase tracking-wider text-ink-subtle">{k}</span>
                               <span className="font-sans text-[10px] font-semibold tabular-nums text-ink">{v}</span>
                             </span>
@@ -870,7 +870,7 @@ export function HowItWorksPhone() {
               </div>
             </div>
 
-            <div ref={captionsRef} className="mt-4 flex flex-col items-center lg:hidden motion-reduce:hidden">
+            <div ref={captionsRef} className="mt-4 hidden flex-col items-center motion-reduce:hidden">
               <span className="h-4 w-px bg-inverse-ink/70" />
               <div className="relative mt-2 h-[24px] w-[260px]">
                 {STEPS.map((step) => (
