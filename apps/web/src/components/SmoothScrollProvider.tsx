@@ -14,7 +14,8 @@ export function scrollToHash(hash: string) {
   history.pushState(null, '', hash);
   if (lenisInstance) {
     scrollState.programmatic = true;
-    lenisInstance.scrollTo(target as HTMLElement, { duration: 2.2, onComplete: () => { scrollState.programmatic = false; } });
+    const offset = -(parseFloat(getComputedStyle(target).scrollMarginTop) || 0);
+    lenisInstance.scrollTo(target as HTMLElement, { duration: 2.2, offset, onComplete: () => { scrollState.programmatic = false; } });
   } else {
     target.scrollIntoView({ behavior: 'smooth' });
   }

@@ -182,7 +182,7 @@ export function FaqSection() {
   );
 
   return (
-    <section ref={root} id="faq" aria-labelledby="faq-heading" className="flex min-h-[100svh] items-center bg-inverse px-4 pb-6 pt-20 md:px-6 lg:min-h-[100dvh] lg:items-center lg:py-10">
+    <section ref={root} id="faq" aria-labelledby="faq-heading" className="flex min-h-[100lvh] items-center bg-inverse px-4 pb-6 pt-20 md:px-6 lg:min-h-[100dvh] lg:items-center lg:py-10">
       <div ref={body} className="mx-auto grid w-full max-w-[var(--site-w)] gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-20">
         <div>
           <h2 id="faq-heading" className="text-balance text-[clamp(2rem,9vw,2.75rem)] font-light sm:text-[clamp(2.25rem,4.6vw,4rem)] leading-[1.02] tracking-[0] text-inverse-ink">

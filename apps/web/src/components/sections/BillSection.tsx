@@ -74,16 +74,23 @@ export function BillSection() {
       const items = Array.from(el.querySelectorAll<HTMLElement>('[data-item]'));
       const state = { p: 1 };
 
+      let paperH = 0;
+      let itemEnds: number[] = [];
+      const measure = () => {
+        paperH = paper.offsetHeight;
+        itemEnds = items.map((it) => it.offsetTop + it.offsetHeight);
+      };
+
       const render = (p: number) => {
-        const y = p * paper.offsetHeight;
+        const y = p * paperH;
         paper.style.clipPath = `inset(0 0 ${(1 - p) * 100}% 0)`;
         head.style.top = `${p * 100}%`;
         head.style.opacity = String(gsap.utils.clamp(0, 1, (1 - p) * 20));
         const s = (p * 14) % 2;
         block.style.left = `calc(${s < 1 ? s : 2 - s} * (100% - 3ch))`;
         let n = 0;
-        items.forEach((it) => {
-          if (it.offsetTop + it.offsetHeight <= y + 1) n += 1;
+        itemEnds.forEach((end) => {
+          if (end <= y + 1) n += 1;
         });
         odo.style.transform = `translateY(-${n * 10}%)`;
         total.textContent = String(n);
@@ -93,12 +100,13 @@ export function BillSection() {
 
       mm.add('(prefers-reduced-motion: no-preference)', () => {
         state.p = 0;
+        measure();
         render(0);
         gsap.to(state, {
           p: 1,
           ease: 'none',
           onUpdate: () => render(state.p),
-          scrollTrigger: { trigger: el, start: 'top top', end: '+=1000', pin: true, scrub: 0.4, anticipatePin: 1 },
+          scrollTrigger: { trigger: el, start: 'top top', end: '+=1000', pin: true, scrub: 0.4, anticipatePin: 1, onRefresh: () => { measure(); render(state.p); } },
         });
         return () => {
           paper.style.clipPath = '';
@@ -131,7 +139,7 @@ export function BillSection() {
   );
 
   return (
-    <section ref={root} id="bill" aria-labelledby="bill-heading" className="flex min-h-[100svh] items-start px-4 pb-6 pt-20 lg:items-center md:px-6 lg:min-h-[100dvh] lg:py-12">
+    <section ref={root} id="bill" aria-labelledby="bill-heading" className="flex min-h-[100lvh] items-start px-4 pb-6 pt-20 lg:items-center md:px-6 lg:min-h-[100dvh] lg:py-12">
       <div ref={body} className="mx-auto w-full max-w-[var(--site-w)]">
         <div data-card>
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:gap-20">

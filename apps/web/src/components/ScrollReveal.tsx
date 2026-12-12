@@ -23,7 +23,7 @@ export function ScrollReveal({ children, className, id }: { children: React.Reac
           scrollTrigger: {
             trigger: ref.current,
             start: 'top 85%',
-            once: true,
+            toggleActions: 'play none none reset',
           },
         });
       });

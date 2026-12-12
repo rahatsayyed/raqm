@@ -46,7 +46,7 @@ export function DesktopMobileShowcase({
           opacity: 0,
           duration: 1.1,
           ease: 'power3.out',
-          scrollTrigger: { trigger: frame.current, start: 'top 85%', once: true },
+          scrollTrigger: { trigger: frame.current, start: 'top 85%', toggleActions: 'play none none reset' },
         });
       });
       mm.add('(min-width: 1024px) and (prefers-reduced-motion: no-preference)', () => {

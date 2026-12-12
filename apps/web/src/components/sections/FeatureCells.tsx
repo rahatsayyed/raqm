@@ -21,7 +21,7 @@ export function FeatureCells({ className }: { className?: string }) {
           duration: 1.2,
           ease: 'expo.out',
           stagger: 0.09,
-          scrollTrigger: { trigger: ref.current, start: 'top 75%', once: true },
+          scrollTrigger: { trigger: ref.current, start: 'top 75%', toggleActions: 'play none none reset' },
         });
         gsap.from('[data-head]', {
           y: 32,
@@ -30,7 +30,7 @@ export function FeatureCells({ className }: { className?: string }) {
           ease: 'expo.out',
           stagger: 0.12,
           delay: 0.35,
-          scrollTrigger: { trigger: ref.current, start: 'top 75%', once: true },
+          scrollTrigger: { trigger: ref.current, start: 'top 75%', toggleActions: 'play none none reset' },
         });
         gsap.utils.toArray<HTMLElement>('[data-cell]').forEach((row) => {
           const line = row.querySelector('[data-line]');

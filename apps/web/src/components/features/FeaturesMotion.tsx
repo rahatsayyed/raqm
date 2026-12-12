@@ -16,8 +16,8 @@ export function FeaturesMotion({ children, className }: { children: ReactNode; c
         gsap.set('[data-reveal]', { y: 48, opacity: 0 });
         ScrollTrigger.batch('[data-reveal]', {
           start: 'top 90%',
-          once: true,
-          onEnter: (els) => gsap.to(els, { y: 0, opacity: 1, duration: 1, ease: 'expo.out', stagger: 0.1, clearProps: 'transform,opacity' }),
+          onEnter: (els) => gsap.to(els, { y: 0, opacity: 1, duration: 1, ease: 'expo.out', stagger: 0.1, overwrite: true, clearProps: 'transform,opacity' }),
+          onLeaveBack: (els) => gsap.set(els, { y: 48, opacity: 0, overwrite: true }),
         });
       });
       return () => mm.revert();

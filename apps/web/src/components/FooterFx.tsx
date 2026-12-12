@@ -23,6 +23,9 @@ export function FooterWordmark() {
     let dpr = 1;
     let raf = 0;
     let visible = false;
+    let cancelled = false;
+    let loaded = false;
+    let rebuild = 0;
     let start = 0;
     let ink: [number, number, number] = [31, 74, 59];
 
@@ -103,8 +106,12 @@ export function FooterWordmark() {
     };
 
     const loop = (t: number) => {
-      if (visible) draw(t);
+      if (!visible || cancelled) {
+        raf = 0;
+        return;
+      }
       raf = requestAnimationFrame(loop);
+      draw(t);
     };
 
     const onMove = (e: MouseEvent) => {
@@ -114,21 +121,31 @@ export function FooterWordmark() {
     };
 
     img.onload = () => {
+      if (cancelled) return;
+      loaded = true;
       build();
-      raf = requestAnimationFrame(loop);
+      if (visible && !raf) raf = requestAnimationFrame(loop);
     };
     img.src = '/raqm-logo-green.svg';
 
     const io = new IntersectionObserver(([e]) => {
       if (e.isIntersecting && !visible) start = performance.now();
       visible = e.isIntersecting;
+      if (visible && loaded && !raf) raf = requestAnimationFrame(loop);
     }, { threshold: 0.15 });
     io.observe(canvas);
-    const ro = new ResizeObserver(() => img.complete && build());
+    const ro = new ResizeObserver(() => {
+      if (!img.complete) return;
+      window.clearTimeout(rebuild);
+      rebuild = window.setTimeout(build, 120);
+    });
     ro.observe(canvas.parentElement as Element);
     window.addEventListener('mousemove', onMove, { passive: true });
 
     return () => {
+      cancelled = true;
+      img.onload = null;
+      window.clearTimeout(rebuild);
       cancelAnimationFrame(raf);
       io.disconnect();
       ro.disconnect();

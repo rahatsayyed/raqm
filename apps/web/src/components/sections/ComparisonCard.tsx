@@ -79,7 +79,7 @@ export function ComparisonCard({ rows = HOME_ROWS, otherLabel = 'Other apps', ra
           duration: 0.6,
           ease: 'expo.out',
           stagger: 0.012,
-          scrollTrigger: { trigger: root, start: 'top 85%', once: true },
+          scrollTrigger: { trigger: root, start: 'top 85%', toggleActions: 'play none none reset' },
         });
       });
       return () => mm.revert();
