@@ -12,10 +12,10 @@ export function ShareRow({ url, title }: { url: string; title: string }) {
     { label: 'Share on LinkedIn', href: `https://www.linkedin.com/sharing/share-offsite/?url=${u}`, d: 'M6 10v8M6 6.5v.01M11 18v-8m0 3c0-2 1.5-3 3-3s3 1 3 3v5' },
   ];
   const btn =
-    'grid size-9 place-items-center rounded-pill bg-surface text-ink-muted shadow-ring transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [@media(hover:hover)]:hover:text-ink';
+    'grid size-9 place-items-center rounded-[4px] border border-line bg-surface text-ink-muted transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [@media(hover:hover)]:hover:text-ink';
   return (
-    <div className="flex items-center gap-2 border-t border-line pt-5">
-      <span className="mr-2 text-sm font-medium text-ink-subtle">Share</span>
+    <div className="flex items-center gap-2">
+      <span className="mr-2 font-[family-name:var(--font-fira-mono)] text-[12px] uppercase tracking-[0.14em] text-ink-subtle">Share</span>
       {links.map((l) => (
         <a key={l.label} href={l.href} target="_blank" rel="noopener noreferrer" aria-label={l.label} className={btn}>
           <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -43,7 +43,7 @@ export function ShareRow({ url, title }: { url: string; title: string }) {
           </svg>
         </button>
         {copied && (
-          <span role="status" className="absolute -top-9 left-1/2 -translate-x-1/2 rounded-tag bg-inverse px-2 py-1 text-xs whitespace-nowrap text-inverse-ink">
+          <span role="status" className="absolute -top-9 left-1/2 -translate-x-1/2 rounded-[4px] bg-inverse px-2 py-1 text-xs whitespace-nowrap text-inverse-ink">
             Link copied!
           </span>
         )}

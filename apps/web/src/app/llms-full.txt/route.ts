@@ -19,6 +19,8 @@ function renderBlock(b: Block): string {
     case 'ul':
     case 'ol':
       return b.items.map((i) => `- ${strip(i)}`).join('\n');
+    case 'sms':
+      return `> ${b.label}: ${b.text}`;
     case 'callout':
       return `> ${b.label}: ${strip(b.text)}`;
     default:

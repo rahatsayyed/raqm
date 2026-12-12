@@ -95,7 +95,7 @@ export function PostIndex({ entries }: { entries: PostEntry[] }) {
   );
 }
 
-function PostCard({ p, featured }: { p: PostEntry; featured: boolean }) {
+export function PostCard({ p, featured = false, as: Title = 'h2' }: { p: PostEntry; featured?: boolean; as?: 'h2' | 'h3' }) {
   return (
     <li className={featured ? 'sm:col-span-2 lg:col-span-3' : ''}>
       <Link
@@ -114,9 +114,9 @@ function PostCard({ p, featured }: { p: PostEntry; featured: boolean }) {
               <span className="size-1.5 rounded-[1px] bg-accent" aria-hidden />
               {p.tag}
             </p>
-            <h2 className={`mt-4 text-balance font-light leading-[1.08] tracking-[0] text-ink ${featured ? 'text-[clamp(1.75rem,2.6vw,2.5rem)]' : 'text-[clamp(1.25rem,1.7vw,1.5rem)]'}`}>
+            <Title className={`mt-4 text-balance font-light leading-[1.08] tracking-[0] text-ink ${featured ? 'text-[clamp(1.75rem,2.6vw,2.5rem)]' : 'text-[clamp(1.25rem,1.7vw,1.5rem)]'}`}>
               {p.title}
-            </h2>
+            </Title>
             {featured && <p className="mt-4 max-w-[44ch] text-[16px] leading-6 text-ink-muted">{p.description}</p>}
           </div>
           <p className="font-[family-name:var(--font-fira-mono)] text-[12px] tracking-[0.04em] text-ink-subtle">

@@ -95,7 +95,7 @@ export function Toc({ items, collapsible = false }: { items: { id: string; title
           type="button"
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
-          className="mt-3 rounded-pill bg-surface-sunken px-4 py-1.5 text-sm font-medium text-ink-muted"
+          className="mt-4 rounded-[4px] border border-line px-4 py-2 font-[family-name:var(--font-fira-mono)] text-[12px] uppercase tracking-[0.1em] text-ink-muted"
         >
           {open ? 'Show less' : 'View full index'}
         </button>
