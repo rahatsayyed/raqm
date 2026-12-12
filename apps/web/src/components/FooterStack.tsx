@@ -17,14 +17,19 @@ export function FooterStack() {
         const main = document.getElementById('main-content');
         const footer = document.querySelector('footer');
         if (!main || !footer) return;
+        const probe = document.createElement('div');
+        probe.setAttribute('aria-hidden', 'true');
+        probe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:100lvh;visibility:hidden;pointer-events:none';
+        document.body.appendChild(probe);
         const place = () => {
+          const vh = probe.offsetHeight || window.innerHeight;
           main.style.position = 'sticky';
-          main.style.top = `${Math.min(0, window.innerHeight - main.offsetHeight)}px`;
+          main.style.top = `${Math.min(0, vh - main.offsetHeight)}px`;
         };
         place();
         const ro = new ResizeObserver(place);
         ro.observe(main);
-        window.addEventListener('resize', place);
+        ro.observe(probe);
         const fade =
           pathname === '/'
             ? undefined
@@ -37,7 +42,7 @@ export function FooterStack() {
               });
         return () => {
           ro.disconnect();
-          window.removeEventListener('resize', place);
+          probe.remove();
           fade?.scrollTrigger?.kill();
           fade?.kill();
           main.style.position = '';
