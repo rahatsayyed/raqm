@@ -79,7 +79,7 @@ export function ComparisonCard({ rows = HOME_ROWS, otherLabel = 'Other apps', ra
           duration: 0.6,
           ease: 'expo.out',
           stagger: 0.012,
-          scrollTrigger: { trigger: root, start: 'top 85%', once: true },
+          scrollTrigger: { trigger: root, start: 'top 85%', toggleActions: 'play none none reset' },
         });
       });
       return () => mm.revert();
@@ -213,11 +213,11 @@ export function ComparisonSection({ standalone = false }: { standalone?: boolean
     : { text: 'text-brand-ink', line: 'border-brand-ink/15', row: 'text-brand-ink/80', col: 'bg-brand-ink/[0.1]', yes: 'text-brand-ink', tick: 'text-accent', other: 'text-brand-ink/50', head: 'text-brand-ink/50', btn: 'bg-white text-ink focus-visible:outline-white', btn2: '' };
 
   return (
-    <section ref={root} id="compare" aria-label="Raqm compared with other apps" className={`relative flex ${c.text} ${standalone ? '' : 'bg-brand px-4 md:px-6'} ${standalone ? '' : 'py-20 lg:sticky lg:top-0 lg:z-0 lg:min-h-[100dvh] lg:items-center lg:py-8'}`}>
+    <section ref={root} id="compare" aria-label="Raqm compared with other apps" className={`relative flex ${c.text} ${standalone ? '' : 'bg-brand px-4 md:px-6'} ${standalone ? '' : 'py-20 lg:sticky lg:top-0 lg:z-0 lg:min-h-[100lvh] lg:items-center lg:py-8'}`}>
       <div ref={body} className={`mx-auto flex w-full max-w-[var(--site-w)] flex-col items-center ${standalone ? 'px-4 pb-4 md:px-6' : ''}`}>
         {!standalone && (
         <div className="text-center">
-          <h2 id="compare-heading" className="text-[clamp(2.25rem,min(5.5vw,6.5dvh),4.75rem)] font-light leading-[1.02] tracking-[0] text-brand-ink">
+          <h2 id="compare-heading" className="text-[clamp(2.25rem,min(5.5vw,6.5lvh),4.75rem)] font-light leading-[1.02] tracking-[0] text-brand-ink">
             Same clear picture,
             <br />
             different home for your data.
@@ -225,7 +225,7 @@ export function ComparisonSection({ standalone = false }: { standalone?: boolean
           <p className="mx-auto mt-4 max-w-[34rem] text-lead text-brand-ink/70">Side by side with how many cloud-first finance apps work.</p>
         </div>
         )}
-        <div role="table" aria-label="Raqm compared with other apps" className={`w-full ${standalone ? 'border-t border-line pt-10' : 'max-w-[920px] '}${standalone ? '' : 'mt-8 lg:mt-[clamp(1rem,3dvh,2.25rem)]'}`}>
+        <div role="table" aria-label="Raqm compared with other apps" className={`w-full ${standalone ? 'border-t border-line pt-10' : 'max-w-[920px] '}${standalone ? '' : 'mt-8 lg:mt-[clamp(1rem,3lvh,2.25rem)]'}`}>
           <div role="row" className={`grid ${cols} items-end font-mono text-[12px] uppercase tracking-[0.14em]`}>
             <span role="columnheader" className="sr-only">Feature</span>
             <span />
@@ -234,12 +234,12 @@ export function ComparisonSection({ standalone = false }: { standalone?: boolean
           </div>
           {HOME_ROWS.map((r, i) => (
             <div key={r.feature} role="row" className={`grid ${cols} items-stretch`}>
-              <span role="rowheader" className={`flex items-center border-t ${c.line} py-[clamp(0.5rem,1.45dvh,0.9rem)] text-[15px] leading-snug ${c.row} md:text-[17px]`}>{r.feature}</span>
-              <span role="cell" className={`flex items-center gap-2.5 border-t ${c.line} ${c.col} px-5 py-[clamp(0.5rem,1.45dvh,0.9rem)] text-[15px] ${c.yes} md:text-[17px] ${i === last ? 'rounded-b-[12px]' : ''}`}>
+              <span role="rowheader" className={`flex items-center border-t ${c.line} py-[clamp(0.5rem,1.45lvh,0.9rem)] text-[15px] leading-snug ${c.row} md:text-[17px]`}>{r.feature}</span>
+              <span role="cell" className={`flex items-center gap-2.5 border-t ${c.line} ${c.col} px-5 py-[clamp(0.5rem,1.45lvh,0.9rem)] text-[15px] ${c.yes} md:text-[17px] ${i === last ? 'rounded-b-[12px]' : ''}`}>
                 <Tick className={c.tick} />
                 Yes
               </span>
-              <span role="cell" className={`flex items-center gap-2.5 border-t ${c.line} px-5 py-[clamp(0.5rem,1.45dvh,0.9rem)] text-[15px] ${c.other} md:text-[17px]`}>
+              <span role="cell" className={`flex items-center gap-2.5 border-t ${c.line} px-5 py-[clamp(0.5rem,1.45lvh,0.9rem)] text-[15px] ${c.other} md:text-[17px]`}>
                 {r.other === 'yes' ? (
                   <>
                     <Tick />
@@ -258,7 +258,7 @@ export function ComparisonSection({ standalone = false }: { standalone?: boolean
             event.preventDefault();
             scrollToHash('#waitlist');
           }}
-          className={`group relative mt-8 flex h-12 items-center overflow-hidden rounded-[4px] px-8 font-[family-name:var(--font-fira-mono)] text-[13px] font-medium uppercase tracking-[0.04em] shadow-3 focus-visible:outline-2 focus-visible:outline-offset-4 lg:mt-[clamp(1rem,3.5dvh,2.5rem)] ${c.btn}`}
+          className={`group relative mt-8 flex h-12 items-center overflow-hidden rounded-[4px] px-8 font-[family-name:var(--font-fira-mono)] text-[13px] font-medium uppercase tracking-[0.04em] shadow-3 focus-visible:outline-2 focus-visible:outline-offset-4 lg:mt-[clamp(1rem,3.5lvh,2.5rem)] ${c.btn}`}
         >
           <span aria-hidden="true" className="absolute inset-0 origin-left scale-x-0 bg-accent transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-x-100" />
           <span className="relative block h-[1.25em] overflow-hidden leading-[1.25em]">

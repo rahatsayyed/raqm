@@ -161,7 +161,7 @@ export function ProcessSteps({ className }: { className?: string }) {
 
         const tl = gsap.timeline({
           defaults: { ease: 'expo.out' },
-          scrollTrigger: { trigger: root, start: 'top 80%', once: true },
+          scrollTrigger: { trigger: root, start: 'top 80%', toggleActions: 'play none none reset' },
           onComplete: () => {
             ready = true;
             if (st.isActive) idle.forEach((a) => a.play());

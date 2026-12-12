@@ -36,6 +36,8 @@ export function HeroDots({ className = '', ink = '--brand-soft', glowVar = '--ac
     const img = new Image();
     let raf = 0;
     let visible = true;
+    let cancelled = false;
+    let loaded = false;
     let cells: Cell[] = [];
     let cell = 16;
     let dpr = 1;
@@ -133,9 +135,16 @@ export function HeroDots({ className = '', ink = '--brand-soft', glowVar = '--ac
       draw(performance.now());
     };
 
+    let last = 0;
     const loop = (t: number) => {
-      if (visible) draw(t);
+      if (!visible || cancelled) {
+        raf = 0;
+        return;
+      }
       raf = requestAnimationFrame(loop);
+      if (mouse.x < 0 && t - last < 33) return;
+      last = t;
+      draw(t);
     };
 
     const onMove = (e: MouseEvent) => {
@@ -148,8 +157,10 @@ export function HeroDots({ className = '', ink = '--brand-soft', glowVar = '--ac
     };
 
     img.onload = () => {
+      if (cancelled) return;
+      loaded = true;
       build();
-      raf = requestAnimationFrame(loop);
+      if (visible) raf = requestAnimationFrame(loop);
       window.addEventListener('mousemove', onMove, { passive: true });
       document.documentElement.addEventListener('mouseleave', onLeave);
     };
@@ -157,10 +168,15 @@ export function HeroDots({ className = '', ink = '--brand-soft', glowVar = '--ac
 
     const ro = new ResizeObserver(() => img.complete && build());
     ro.observe(canvas);
-    const io = new IntersectionObserver(([e]) => (visible = e.isIntersecting));
+    const io = new IntersectionObserver(([e]) => {
+      visible = e.isIntersecting;
+      if (visible && loaded && !raf) raf = requestAnimationFrame(loop);
+    });
     io.observe(canvas);
 
     return () => {
+      cancelled = true;
+      img.onload = null;
       cancelAnimationFrame(raf);
       ro.disconnect();
       io.disconnect();

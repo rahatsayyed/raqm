@@ -59,8 +59,8 @@ function Item({ id, q, a, open, onToggle, v, compact }: { id: string; q: string;
           aria-expanded={open}
           aria-controls={`${id}-p`}
           onClick={onToggle}
-          style={compact ? { paddingBottom: open ? 12 : 'clamp(0.75rem,2.2dvh,1.5rem)', transition: `padding-bottom 350ms ${EASE}, color 250ms ${EASE}` } : undefined}
-          className={`group flex w-full items-center ${compact ? 'gap-5 text-[clamp(1.125rem,min(1.9vw,3.1dvh),1.75rem)] font-light leading-[1.2] tracking-[0]' : 'gap-3 text-lead'} rounded-tag ${compact ? 'pt-[clamp(0.75rem,2.2dvh,1.5rem)]' : 'py-5'} text-left transition-colors duration-250 motion-reduce:transition-none! focus-visible:outline-2 focus-visible:outline-offset-2 ${v.focus} ${open ? v.open : v.closed}`}
+          style={compact ? { paddingBottom: open ? 12 : 'clamp(0.75rem,2.2lvh,1.5rem)', transition: `padding-bottom 350ms ${EASE}, color 250ms ${EASE}` } : undefined}
+          className={`group flex w-full items-center ${compact ? 'gap-5 text-[clamp(1.125rem,min(1.9vw,3.1lvh),1.75rem)] font-light leading-[1.2] tracking-[0]' : 'gap-3 text-lead'} rounded-tag ${compact ? 'pt-[clamp(0.75rem,2.2lvh,1.5rem)]' : 'py-5'} text-left transition-colors duration-250 motion-reduce:transition-none! focus-visible:outline-2 focus-visible:outline-offset-2 ${v.focus} ${open ? v.open : v.closed}`}
         >
           <span className={`relative size-3.5 shrink-0 ${compact ? (v === V.light ? 'text-brand' : 'text-accent') : ''}`} aria-hidden="true">
             <svg viewBox="0 0 14 14" className="absolute inset-0 transition-[opacity,transform] duration-150 motion-reduce:transition-none" style={{ opacity: open ? 0 : 1, transform: open ? 'scale(.85)' : 'scale(1)' }}>
@@ -82,7 +82,7 @@ function Item({ id, q, a, open, onToggle, v, compact }: { id: string; q: string;
       >
         <div className="min-h-0 overflow-hidden" inert={!open}>
           <p
-            className={`${compact ? 'pb-[clamp(0.75rem,2.2dvh,1.5rem)] pl-[2.375rem] pr-8 pt-0 text-[16px] leading-6' : 'pb-6 pl-[26px] pr-2 leading-6'} text-base motion-reduce:transition-none! ${v.body}`}
+            className={`${compact ? 'pb-[clamp(0.75rem,2.2lvh,1.5rem)] pl-[2.375rem] pr-8 pt-0 text-[16px] leading-6' : 'pb-6 pl-[26px] pr-2 leading-6'} text-base motion-reduce:transition-none! ${v.body}`}
             style={{ opacity: open ? 1 : 0, transform: open ? 'none' : 'translateY(-6px)', transition: `opacity 300ms ${EASE} 50ms, transform 300ms ${EASE} 50ms` }}
           >
             {a}
@@ -182,7 +182,7 @@ export function FaqSection() {
   );
 
   return (
-    <section ref={root} id="faq" aria-labelledby="faq-heading" className="flex min-h-[100svh] items-center bg-inverse px-4 pb-6 pt-20 md:px-6 lg:min-h-[100dvh] lg:items-center lg:py-10">
+    <section ref={root} id="faq" aria-labelledby="faq-heading" className="flex min-h-[100lvh] items-center bg-inverse px-4 pb-6 pt-20 md:px-6 lg:min-h-[100lvh] lg:items-center lg:py-10">
       <div ref={body} className="mx-auto grid w-full max-w-[var(--site-w)] gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-20">
         <div>
           <h2 id="faq-heading" className="text-balance text-[clamp(2rem,9vw,2.75rem)] font-light sm:text-[clamp(2.25rem,4.6vw,4rem)] leading-[1.02] tracking-[0] text-inverse-ink">
@@ -194,7 +194,7 @@ export function FaqSection() {
           <FaqAccordion variant="inverse" categories={[{ id: 'featured', label: 'Featured', items: FEATURED_FAQS }]} compact defaultOpenFirst />
           <Link
             href="/faq"
-            className="group mt-[clamp(1rem,3dvh,2rem)] inline-flex items-center gap-2.5 font-[family-name:var(--font-fira-mono)] text-[12px] uppercase tracking-[0.14em] text-inverse-ink transition-colors duration-200 hover:text-accent"
+            className="group mt-[clamp(1rem,3lvh,2rem)] inline-flex items-center gap-2.5 font-[family-name:var(--font-fira-mono)] text-[12px] uppercase tracking-[0.14em] text-inverse-ink transition-colors duration-200 hover:text-accent"
           >
             <span className="size-1.5 rounded-[1px] bg-accent" aria-hidden />
             See all questions

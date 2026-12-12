@@ -1,14 +1,24 @@
 'use client';
 
-import { lenisInstance } from './SmoothScrollProvider';
+import { lenisInstance, scrollState } from './SmoothScrollProvider';
 
 export function BackToTop() {
   return (
     <button
       type="button"
       onClick={() => {
-        if (lenisInstance) lenisInstance.scrollTo(0, { duration: 2.2, force: true, lock: true, onComplete: () => window.scrollTo(0, 0) });
-        else window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (lenisInstance) {
+          scrollState.programmatic = true;
+          lenisInstance.scrollTo(0, {
+            duration: 2.2,
+            force: true,
+            lock: true,
+            onComplete: () => {
+              scrollState.programmatic = false;
+              window.scrollTo(0, 0);
+            },
+          });
+        } else window.scrollTo({ top: 0, behavior: 'smooth' });
       }}
       className="group absolute right-0 top-0 inline-flex -translate-y-1/2 items-center gap-3 bg-accent py-1 pl-4 font-[family-name:var(--font-fira-mono)] text-[12px] uppercase tracking-[0.14em] text-brand transition-colors duration-200 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
     >

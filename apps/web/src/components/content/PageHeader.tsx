@@ -18,7 +18,7 @@ export function PageHeader({
         {eyebrow}
       </p>
       <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,8fr)_minmax(0,4fr)] lg:items-end lg:gap-16">
-        <h1 className="text-balance text-[clamp(2.5rem,min(5.6vw,10dvh),5.25rem)] font-light leading-[0.98] tracking-[0] text-ink">{title}</h1>
+        <h1 className="text-balance text-[clamp(2.5rem,min(5.6vw,10lvh),5.25rem)] font-light leading-[0.98] tracking-[0] text-ink">{title}</h1>
         {sub && <p className="max-w-[34rem] text-lead text-ink-muted lg:justify-self-end">{sub}</p>}
       </div>
       {children}

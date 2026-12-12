@@ -5,7 +5,7 @@ import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { RaqmMark } from '@/components/RaqmMark';
-import { lenisInstance } from '@/components/SmoothScrollProvider';
+import { lenisInstance, scrollState } from '@/components/SmoothScrollProvider';
 import { SAMPLE_CATEGORIES, SAMPLE_DASHBOARD, SAMPLE_TRANSACTIONS, type SampleCategory } from '@/lib/sample-transactions';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -448,6 +448,13 @@ export function HowItWorksPhone() {
         // completed is set only by onLeave (bottom passed the viewport top), never from progress.
         let completed = false;
         let staticMode = false;
+        let range = 1;
+        let wrapDocTop = 0;
+
+        const measure = () => {
+          range = Math.max(1, wrap.offsetHeight - window.innerHeight);
+          wrapDocTop = window.scrollY + wrap.getBoundingClientRect().top;
+        };
 
         const update = () => {
           if (staticMode) {
@@ -455,10 +462,7 @@ export function HowItWorksPhone() {
             if (fit.getBoundingClientRect().top >= window.innerHeight * 0.5) exitStatic();
             return;
           }
-          const vh = window.innerHeight;
-          const range = Math.max(1, wrap.offsetHeight - vh);
-          const off = -wrap.getBoundingClientRect().top;
-          const p = off / range;
+          const p = (window.scrollY - wrapDocTop) / range;
           if (p <= 0) completed = false;
           const engage = clamp01(p / 0.03);
           const exit = clamp01((p - 0.93) / 0.06);
@@ -488,7 +492,7 @@ export function HowItWorksPhone() {
           completed = false;
           wrap.style.height = '';
           if (stickyRef.current) stickyRef.current.style.position = '';
-          st.refresh();
+          ScrollTrigger.refresh();
           update();
         };
 
@@ -513,7 +517,7 @@ export function HowItWorksPhone() {
           setStep(STEPS.length - 1);
 
           jumpTo(window.scrollY + (wrap.getBoundingClientRect().bottom - bottomBefore));
-          st.refresh();
+          ScrollTrigger.refresh();
         };
 
         const st = ScrollTrigger.create({
@@ -522,7 +526,10 @@ export function HowItWorksPhone() {
           end: 'bottom top',
           invalidateOnRefresh: true,
           onUpdate: update,
-          onRefresh: update,
+          onRefresh: () => {
+            if (!staticMode) measure();
+            update();
+          },
           onEnter: () => {
             completed = false;
             exitStatic();
@@ -532,13 +539,14 @@ export function HowItWorksPhone() {
             update();
           },
           onEnterBack: () => {
-            if (completed && !staticMode) enterStatic();
+            if (completed && !staticMode && !scrollState.programmatic) enterStatic();
           },
           onLeaveBack: () => {
             completed = false;
             exitStatic();
           },
         });
+        measure();
         update();
 
         return () => {
@@ -569,7 +577,7 @@ export function HowItWorksPhone() {
   return (
     <div className="w-full">
       <div ref={wrapRef} className="pointer-events-none relative h-[320vh] sm:h-[460vh] motion-reduce:h-auto sm:motion-reduce:h-auto">
-        <div ref={stickyRef} className="sticky top-0 flex h-[100dvh] items-center justify-center overflow-hidden pt-52 lg:pt-28 motion-reduce:static motion-reduce:h-auto motion-reduce:overflow-visible motion-reduce:py-12">
+        <div ref={stickyRef} className="sticky top-0 flex h-[100lvh] items-center justify-center overflow-hidden pt-52 lg:pt-28 motion-reduce:static motion-reduce:h-auto motion-reduce:overflow-visible motion-reduce:py-12">
           <h2 ref={headingRef as unknown as React.RefObject<HTMLHeadingElement>} className="sr-only">
             How it works: one SMS, quietly upgraded
           </h2>
