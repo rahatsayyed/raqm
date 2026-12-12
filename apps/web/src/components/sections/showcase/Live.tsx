@@ -53,7 +53,10 @@ function Tick({ to, delay, duration }: { to: number; delay: number; duration: nu
   }, []);
 
   useEffect(() => {
-    if (!on) return;
+    if (!on) {
+      if (armed.current && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) setV(0);
+      return;
+    }
     let raf = 0;
     const t0 = performance.now() + delay;
     const step = (now: number) => {

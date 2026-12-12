@@ -5,13 +5,16 @@ import type Lenis from 'lenis';
 
 export let lenisInstance: Lenis | null = null;
 
+export const scrollState = { programmatic: false };
+
 export function scrollToHash(hash: string) {
   const target = document.querySelector(hash);
   if (!target) return;
 
   history.pushState(null, '', hash);
   if (lenisInstance) {
-    lenisInstance.scrollTo(target as HTMLElement, { duration: 2.2 });
+    scrollState.programmatic = true;
+    lenisInstance.scrollTo(target as HTMLElement, { duration: 2.2, onComplete: () => { scrollState.programmatic = false; } });
   } else {
     target.scrollIntoView({ behavior: 'smooth' });
   }
@@ -60,7 +63,7 @@ export function SmoothScrollProvider({ children }: { children: React.ReactNode }
     };
 
     const hasRic = 'requestIdleCallback' in window;
-    const handle = hasRic ? window.requestIdleCallback(() => void start(), { timeout: 2000 }) : window.setTimeout(() => void start(), 300);
+    const handle = hasRic ? window.requestIdleCallback(() => void start(), { timeout: 300 }) : window.setTimeout(() => void start(), 300);
 
     return () => {
       cancelled = true;

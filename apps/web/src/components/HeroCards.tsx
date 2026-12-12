@@ -55,9 +55,12 @@ export function HeroCards() {
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     let raf = 0;
+    let settledAt = Infinity;
 
     const apply = () => {
       raf = 0;
+      if (window.scrollY >= settledAt) return;
+      settledAt = Infinity;
       const banner = document.querySelector<HTMLElement>('[data-sms-banner]');
       const sticky = banner?.closest<HTMLElement>('.sticky');
       const fit = document.querySelector<HTMLElement>('[data-phone-fit]');
@@ -104,19 +107,24 @@ export function HeroCards() {
       });
 
       banner.style.opacity = String(clamp01((t - 0.78) / 0.2));
+      if (t >= 1) settledAt = wrapTop;
     };
 
     const onScroll = () => {
       if (!raf) raf = requestAnimationFrame(apply);
     };
+    const onResize = () => {
+      settledAt = Infinity;
+      onScroll();
+    };
     apply();
     const late = window.setTimeout(apply, 400);
     window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll);
+    window.addEventListener('resize', onResize);
     return () => {
       window.clearTimeout(late);
       window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
+      window.removeEventListener('resize', onResize);
       if (raf) cancelAnimationFrame(raf);
     };
   }, []);

@@ -5,7 +5,7 @@ import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { RaqmMark } from '@/components/RaqmMark';
-import { lenisInstance } from '@/components/SmoothScrollProvider';
+import { lenisInstance, scrollState } from '@/components/SmoothScrollProvider';
 import { SAMPLE_CATEGORIES, SAMPLE_DASHBOARD, SAMPLE_TRANSACTIONS, type SampleCategory } from '@/lib/sample-transactions';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -488,7 +488,7 @@ export function HowItWorksPhone() {
           completed = false;
           wrap.style.height = '';
           if (stickyRef.current) stickyRef.current.style.position = '';
-          st.refresh();
+          ScrollTrigger.refresh();
           update();
         };
 
@@ -513,7 +513,7 @@ export function HowItWorksPhone() {
           setStep(STEPS.length - 1);
 
           jumpTo(window.scrollY + (wrap.getBoundingClientRect().bottom - bottomBefore));
-          st.refresh();
+          ScrollTrigger.refresh();
         };
 
         const st = ScrollTrigger.create({
@@ -532,7 +532,7 @@ export function HowItWorksPhone() {
             update();
           },
           onEnterBack: () => {
-            if (completed && !staticMode) enterStatic();
+            if (completed && !staticMode && !scrollState.programmatic) enterStatic();
           },
           onLeaveBack: () => {
             completed = false;

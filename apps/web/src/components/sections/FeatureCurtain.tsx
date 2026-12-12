@@ -51,8 +51,9 @@ export function FeatureCurtain() {
         const cards = gsap.utils.toArray<HTMLElement>('[data-card]', bento.current);
         gsap.set(bento.current, { opacity: 0 });
         gsap.set(cards, { scale: 0.95, y: 16 });
-        const tl = gsap.timeline({
+        const tl: gsap.core.Timeline = gsap.timeline({
           defaults: { ease: 'none' },
+          onUpdate: () => setRevealed(tl.time() >= 1.9),
           scrollTrigger: { trigger: stage.current, start: 'top top', end: '+=900', pin: true, scrub: 0.4, invalidateOnRefresh: true },
         });
         tl.to('[data-seam]', { opacity: 0, duration: 1.2 }, 0)
@@ -60,7 +61,6 @@ export function FeatureCurtain() {
           .to('[data-panel="r"]', { x: () => open(), duration: 4, ease: 'power2.inOut' }, 0)
           .to(bento.current, { opacity: 1, duration: 1.4 }, 1.4)
           .to(cards, { scale: 1, y: 0, duration: 1.8, stagger: 0.15 }, 1.4)
-          .call(() => setRevealed(true), undefined, 1.9)
           .to({}, { duration: 2 });
         gsap.to(body.current, {
           opacity: 0,
@@ -79,15 +79,15 @@ export function FeatureCurtain() {
       });
       mm.add('(max-width: 767px) and (prefers-reduced-motion: no-preference)', () => {
         gsap.set(bento.current, { opacity: 1 });
-        const tl = gsap.timeline({
+        const tl: gsap.core.Timeline = gsap.timeline({
           defaults: { ease: 'none' },
+          onUpdate: () => setRevealed(tl.time() >= 4.2),
           scrollTrigger: { trigger: stage.current, start: 'top top', end: '+=130%', pin: true, anticipatePin: 1, scrub: 0.4, invalidateOnRefresh: true },
         });
         tl.to({}, { duration: 2 }, 0)
           .to('[data-seam]', { opacity: 0, duration: 1.2 }, 2)
           .to('[data-panel="l"]', { x: () => -open(), duration: 4, ease: 'power2.inOut' }, 2)
-          .to('[data-panel="r"]', { x: () => open(), duration: 4, ease: 'power2.inOut' }, 2)
-          .call(() => setRevealed(true), undefined, 4.2);
+          .to('[data-panel="r"]', { x: () => open(), duration: 4, ease: 'power2.inOut' }, 2);
         gsap.to(body.current, {
           opacity: 0,
           scale: 0.94,
@@ -109,7 +109,7 @@ export function FeatureCurtain() {
 
   return (
     <section ref={root} className="relative z-10 bg-canvas">
-      <div ref={stage} className="relative flex min-h-[100svh] items-center justify-center max-md:grid max-md:overflow-x-clip md:overflow-hidden">
+      <div ref={stage} className="relative flex min-h-[100lvh] items-center justify-center max-md:grid max-md:overflow-x-clip md:overflow-hidden">
         <div ref={body} className="relative z-0 mx-auto w-full max-w-[var(--site-w)] px-4 max-md:col-start-1 max-md:row-start-1 max-md:py-section md:px-6">
           <div ref={bento}>
             <Live active={revealed}>
@@ -155,7 +155,7 @@ export function FeatureCurtain() {
             </Live>
           </div>
         </div>
-        <div className="pointer-events-none z-10 max-md:sticky max-md:top-0 max-md:col-start-1 max-md:row-start-1 max-md:h-[100svh] max-md:w-full max-md:self-start md:absolute md:inset-0">
+        <div className="pointer-events-none z-10 max-md:sticky max-md:top-0 max-md:col-start-1 max-md:row-start-1 max-md:h-[100lvh] max-md:w-full max-md:self-start md:absolute md:inset-0">
           <Panel side="l" />
           <Panel side="r" />
         </div>
