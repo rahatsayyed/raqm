@@ -67,7 +67,7 @@ export function Footer() {
             <HeroDots corners className="max-md:opacity-70" ink="--brand" glowVar="--brand" strength={2.8} />
           </div>
           <div className="relative flex w-full max-w-[860px] flex-col items-center">
-            <h2 className="text-balance text-[clamp(2rem,9vw,2.75rem)] font-light sm:text-[clamp(2.25rem,min(5vw,6.5dvh),4.25rem)] leading-[1.05] tracking-[0] text-brand">
+            <h2 className="text-balance text-[clamp(2rem,9vw,2.75rem)] font-light sm:text-[clamp(2.25rem,min(5vw,6.5lvh),4.25rem)] leading-[1.05] tracking-[0] text-brand">
               Know where your money went,
               <br className="hidden md:block" />
               without handing it over.

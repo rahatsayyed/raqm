@@ -93,14 +93,14 @@ export function DesktopMobileShowcase({
   );
 
   return (
-    <section ref={root} className="overflow-x-clip bg-canvas py-section lg:sticky lg:top-0 lg:z-0 lg:flex lg:min-h-[100dvh] lg:items-center lg:py-24">
+    <section ref={root} className="overflow-x-clip bg-canvas py-section lg:sticky lg:top-0 lg:z-0 lg:flex lg:min-h-[100lvh] lg:items-center lg:py-24">
       <div ref={inner} className="mx-auto w-full max-w-[var(--showcase-w)] px-4 md:px-6">
         <div className="mx-auto mb-10 max-w-[1100px] text-center md:mb-14 lg:mb-8">
-          <h2 className="text-[clamp(2rem,9vw,2.75rem)] font-light sm:text-[clamp(2.25rem,min(5.5vw,6.5dvh),4.75rem)] leading-[1] tracking-[0] text-ink">{title}</h2>
+          <h2 className="text-[clamp(2rem,9vw,2.75rem)] font-light sm:text-[clamp(2.25rem,min(5.5vw,6.5lvh),4.75rem)] leading-[1] tracking-[0] text-ink">{title}</h2>
           <p className="mx-auto mt-5 max-w-[34rem] text-[16px] leading-[1.45] sm:text-lead text-ink-muted">{body}</p>
         </div>
 
-        <div className="group relative mx-auto max-w-[1180px] pb-[14%] md:pb-[3%] lg:flex lg:items-end lg:gap-6 lg:pb-0 lg:w-[min(100%,max(560px,calc((100dvh-380px)*2)))]">
+        <div className="group relative mx-auto max-w-[1180px] pb-[14%] md:pb-[3%] lg:flex lg:items-end lg:gap-6 lg:pb-0 lg:w-[min(100%,max(560px,calc((100lvh-380px)*2)))]">
           <div ref={frame} className="lg:min-w-0 lg:flex-1 rounded-[12px] bg-surface-sunken p-2 shadow-ring transition-transform duration-[650ms] ease-out group-hover:-translate-y-1.5 md:p-3">
             <div className="overflow-hidden rounded-[6px] border border-line bg-surface shadow-3">
               <div className="flex items-center gap-2 border-b border-line bg-surface-sunken px-4 py-2.5">

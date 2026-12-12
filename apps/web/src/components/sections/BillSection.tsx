@@ -139,7 +139,7 @@ export function BillSection() {
   );
 
   return (
-    <section ref={root} id="bill" aria-labelledby="bill-heading" className="flex min-h-[100lvh] items-start px-4 pb-6 pt-20 lg:items-center md:px-6 lg:min-h-[100dvh] lg:py-12">
+    <section ref={root} id="bill" aria-labelledby="bill-heading" className="flex min-h-[100lvh] items-start px-4 pb-6 pt-20 lg:items-center md:px-6 lg:min-h-[100lvh] lg:py-12">
       <div ref={body} className="mx-auto w-full max-w-[var(--site-w)]">
         <div data-card>
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:gap-20">
@@ -153,7 +153,7 @@ export function BillSection() {
                 </p>
               </div>
               <div className="flex items-center gap-4 lg:block">
-                <div className="font-mono text-[56px] font-light leading-none tracking-tight text-ink lg:text-[clamp(6rem,min(14vw,22dvh),11rem)]">
+                <div className="font-mono text-[56px] font-light leading-none tracking-tight text-ink lg:text-[clamp(6rem,min(14vw,22lvh),11rem)]">
                   <Odometer value={ITEM_COUNT} />
                 </div>
                 <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] lg:mt-4 lg:gap-3 lg:text-xs uppercase tracking-wide text-ink-subtle">

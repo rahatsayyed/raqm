@@ -41,7 +41,7 @@ export default async function FeaturePage({ params }: { params: Promise<{ slug: 
   const seo = FEATURE_SEO[feature.slug];
 
   return (
-    <main id="main-content" className="min-h-dvh px-4 pb-24 pt-28 sm:px-6 sm:pt-36">
+    <main id="main-content" className="min-h-lvh px-4 pb-24 pt-28 sm:px-6 sm:pt-36">
       <JsonLd
         data={graph(
           ...siteNodes(),

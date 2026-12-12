@@ -11,7 +11,7 @@ export function HeroTitle() {
       <span aria-hidden="true" className={`${corner} bottom-0 right-0 border-b border-r`} />
       <h1
         aria-label={LINES.join(' ')}
-        className="text-[clamp(3.5rem,15vw,4.25rem)] font-light sm:text-[clamp(3rem,min(10vw,17dvh),8.5rem)] leading-[0.96] tracking-[0] text-white"
+        className="text-[clamp(3.5rem,15vw,4.25rem)] font-light sm:text-[clamp(3rem,min(10vw,17lvh),8.5rem)] leading-[0.96] tracking-[0] text-white"
       >
         {LINES.map((line, i) => (
           <span key={line} aria-hidden="true" className="-mb-[0.14em] block overflow-hidden whitespace-nowrap pb-[0.14em]">
