@@ -47,8 +47,8 @@ export const POSTS_BATCH_C: Post[] = [
       {
         type: 'ul',
         items: [
-          '**The location map card.** If you open the optional map for a transaction that has a location, the app asks OpenStreetMap for map tiles and a place name using that transaction coordinates. Offline, the map will not load. Everything else on the transaction still shows.',
-          '**Voice logging.** Raqm on Android asks for the phone on-device speech recogniser. It prefers offline recognition, and if your language pack is not downloaded the app tells you and points you to the Android setting to get it. Not every phone offers on-device recognition, so voice may be unavailable on some devices.',
+          '**The location map card.** If you open the optional map for a transaction that has a location, the app asks OpenStreetMap for map tiles and a place name using that transaction’s coordinates. Offline, the map will not load. Everything else on the transaction still shows.',
+          '**Voice logging.** Raqm on Android asks for the phone’s on-device speech recogniser. It prefers offline recognition, and if your language pack is not downloaded the app tells you and points you to the Android setting to get it. Not every phone offers on-device recognition, so voice may be unavailable on some devices.',
           '**Paying a split.** Raqm can prepare a UPI link for your share of a bill, but the payment itself happens in your UPI app, which needs its own connection.',
           '**Sharing a file.** Making a CSV or PDF is local. Sending it by email or chat uses whichever app you pick, and that app needs the internet.',
         ],

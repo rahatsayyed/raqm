@@ -33,7 +33,12 @@ export const POSTS_BATCH_A: Post[] = [
       { type: 'h2', text: 'What a UPI alert looks like' },
       {
         type: 'p',
-        text: 'Banks word these differently, so treat this as a made-up example only: "Rs 180.00 debited from A/c XX1234 on 07-11-26 to chaiwala@upi. Bal Rs 8,420.00". It carries an amount, a date, the last digits of your account and a payee. That is enough to log a transaction.',
+        text: 'Banks word these differently, so treat this one as an illustration only.',
+      },
+      { type: 'sms', label: 'Made-up example', text: 'Rs 180.00 debited from A/c XX1234 on 07-11-26 to chaiwala@upi. Bal Rs 8,420.00' },
+      {
+        type: 'p',
+        text: 'It carries an amount, a date, the last digits of your account and a payee. That is enough to log a transaction.',
       },
       {
         type: 'callout',
@@ -180,7 +185,7 @@ export const POSTS_BATCH_A: Post[] = [
       },
       {
         type: 'p',
-        text: 'A good app tells you plainly. For Raqm, your SMS and transactions stay on the device and there are no analytics. One optional exception exists: the location map card asks OpenStreetMap for map tiles and a place name using that transaction coordinates. Planned features such as shared budgets and AI insights are not in the app today. The [privacy notice](/privacy) lists the current state.',
+        text: 'A good app tells you plainly. For Raqm, your SMS and transactions stay on the device and there are no analytics. One optional exception exists: the location map card asks OpenStreetMap for map tiles and a place name using that transaction’s coordinates. Planned features such as shared budgets and AI insights are not in the app today. The [privacy notice](/privacy) lists the current state.',
       },
       {
         type: 'h3',
@@ -416,15 +421,10 @@ export const POSTS_BATCH_A: Post[] = [
       { type: 'h2', text: 'What a subscription looks like in an SMS' },
       {
         type: 'p',
-        text: 'A subscription charge has a pattern: the same merchant, a similar amount, and a gap of about a month. Here is a made-up example of two alerts from a card.',
+        text: 'A subscription charge has a pattern: the same merchant, a similar amount, and a gap of about a month. Here are two made-up alerts from a card.',
       },
-      {
-        type: 'ul',
-        items: [
-          '"INR 199.00 spent on card XX5678 at EXAMPLEPLAY on 03-09-26"',
-          '"INR 199.00 spent on card XX5678 at EXAMPLEPLAY on 03-10-26"',
-        ],
-      },
+      { type: 'sms', label: 'September, made up', text: 'INR 199.00 spent on card XX5678 at EXAMPLEPLAY on 03-09-26' },
+      { type: 'sms', label: 'October, made up', text: 'INR 199.00 spent on card XX5678 at EXAMPLEPLAY on 03-10-26' },
       {
         type: 'p',
         text: 'Same merchant, same amount, one month apart. That is the shape to look for. Rs 199 a month is Rs 2,388 over twelve months. This is only an example, but the arithmetic is worth doing for your own list.',

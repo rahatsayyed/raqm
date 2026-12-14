@@ -8,6 +8,7 @@ export type Block =
   | { type: 'h3'; text: string }
   | { type: 'ul'; items: string[] }
   | { type: 'ol'; items: string[] }
+  | { type: 'sms'; label: string; text: string }
   | { type: 'callout'; label: string; text: string }
   | { type: 'cta' };
 
@@ -58,9 +59,10 @@ const LAUNCH_POSTS: Post[] = [
           '**Account ending and balance.** Which account, and often how much remains.',
         ],
       },
+      { type: 'sms', label: 'Made-up example of a UPI debit', text: 'Rs 450.00 debited from A/c XX1234 on 05-11-26 to swiggy@upi. Bal Rs 12,340.50' },
       {
         type: 'p',
-        text: 'Here is a made-up example: "Rs 450.00 debited from A/c XX1234 on 05-11-26 to swiggy@upi. Bal Rs 12,340.50". Four facts in one line, and your balance is one of them. Ten such texts a week for a year is a financial profile.',
+        text: 'Four facts in one line, and your balance is one of them. Ten such texts a week for a year is a financial profile.',
       },
       { type: 'h2', text: 'The usual way: link your bank' },
       {
@@ -83,7 +85,7 @@ const LAUNCH_POSTS: Post[] = [
       { type: 'h2', text: 'What does leave your phone' },
       {
         type: 'p',
-        text: 'Honesty matters more than a perfect-sounding slogan. Your SMS and transactions never leave your phone, and the app has no account and no analytics. There is one small exception today: the optional location map. When you open a map card for a tagged transaction, the app asks OpenStreetMap for map tiles and a place name using that transaction coordinates.',
+        text: 'Honesty matters more than a perfect-sounding slogan. Your SMS and transactions never leave your phone, and the app has no account and no analytics. There is one small exception today: the optional location map. When you open a map card for a tagged transaction, the app asks OpenStreetMap for map tiles and a place name using that transaction’s coordinates.',
       },
       {
         type: 'callout',
@@ -163,14 +165,17 @@ const LAUNCH_POSTS: Post[] = [
       { type: 'h2', text: 'Anatomy of a bank SMS' },
       {
         type: 'p',
-        text: 'Banks word their alerts differently, but most carry the same four pieces. Here are two made-up examples to show the pattern.',
+        text: 'Banks word their alerts differently, but most carry the same four pieces: the amount, the merchant, the account and the date. Here are two made-up examples to show the pattern.',
       },
+      { type: 'sms', label: 'UPI debit, made up', text: 'Rs 450.00 debited from A/c XX1234 on 05-11-26 to swiggy@upi. Bal Rs 12,340.50' },
       {
-        type: 'ul',
-        items: [
-          '**UPI debit:** "Rs 450.00 debited from A/c XX1234 on 05-11-26 to swiggy@upi. Bal Rs 12,340.50". Amount 450, merchant Swiggy, account ending 1234.',
-          '**Card spend:** "INR 2,199.00 spent on card XX5678 at AMAZON on 06-11-26". Amount 2,199, merchant Amazon, card ending 5678.',
-        ],
+        type: 'p',
+        text: '**Read as:** amount 450, merchant Swiggy, account ending 1234.',
+      },
+      { type: 'sms', label: 'Card spend, made up', text: 'INR 2,199.00 spent on card XX5678 at AMAZON on 06-11-26' },
+      {
+        type: 'p',
+        text: '**Read as:** amount 2,199, merchant Amazon, card ending 5678.',
       },
       {
         type: 'p',

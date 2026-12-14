@@ -36,7 +36,12 @@ export const POSTS_BATCH_B: Post[] = [
       { type: 'h2', text: 'A made-up example' },
       {
         type: 'p',
-        text: 'Here is an invented alert: "Rs.1,500.00 debited from a/c **4321 on 20-06-2026. Info: UPI-Swiggy. Avl Bal: Rs.24,500.00". The parser reads it as an expense of 1,500, merchant Swiggy, account ending 4321, balance 24,500. The same kind of result comes back for a card spend or a credit, with a different type.',
+        text: 'Here is an invented alert, followed by what comes out of it.',
+      },
+      { type: 'sms', label: 'Invented alert', text: 'Rs.1,500.00 debited from a/c **4321 on 20-06-2026. Info: UPI-Swiggy. Avl Bal: Rs.24,500.00' },
+      {
+        type: 'p',
+        text: 'The parser reads it as an expense of 1,500, merchant Swiggy, account ending 4321, balance 24,500. The same kind of result comes back for a card spend or a credit, with a different type.',
       },
       { type: 'h2', text: 'Why 120+ formats are needed' },
       {
@@ -87,7 +92,7 @@ export const POSTS_BATCH_B: Post[] = [
       },
       {
         type: 'p',
-        text: 'The package ships with its own jest test suite, which is where new bank formats are checked against sample messages. It is published on npm as @rahatsayyed/bank-sms-parser, and its source is on GitHub. Because it is licensed AGPL-3.0, read the terms before you use it in a product of your own.',
+        text: 'The package ships with its own jest test suite, which is where new bank formats are checked against sample messages. Its source is on GitHub.',
       },
       { type: 'cta' },
       { type: 'h2', text: 'What a parser cannot do alone' },
@@ -140,22 +145,22 @@ export const POSTS_BATCH_B: Post[] = [
         type: 'p',
         text: 'Search for expense trackers and you will find a long list of options that all look similar in screenshots. The differences that matter are hidden: how money gets in, who holds the data, and whether the totals are honest. Here are seven checks that cut through the noise.',
       },
-      { type: 'h2', text: '1. How do transactions get in?' },
+      { type: 'h2', text: 'How do transactions get in?' },
       {
         type: 'p',
         text: 'Manual entry works for a week and then fades. On Android, an app can read bank SMS with your permission, so entries appear on their own. Ask whether the app does that, and whether it catches new alerts live as well as old ones. The steps are in [how to track expenses from bank SMS in India](/blog/track-expenses-from-bank-sms-in-india).',
       },
-      { type: 'h2', text: '2. Does it need a bank login or an account?' },
+      { type: 'h2', text: 'Does it need a bank login or an account?' },
       {
         type: 'p',
         text: 'Linking a bank often means a third party holds your financial data. An SMS-based tracker does not need that. **If you can get the same result without handing over a login, you probably should.** Raqm needs no account and no bank login. See the [comparison](/compare) for how that differs from the usual approach.',
       },
-      { type: 'h2', text: '3. Where does the processing happen?' },
+      { type: 'h2', text: 'Where does the processing happen?' },
       {
         type: 'p',
         text: 'The same SMS permission can mean on-device parsing or uploading to a server. Look for a clear statement. Raqm parses on the phone and stores transactions in a local database, as explained in [is it safe to give an expense app SMS permission](/blog/is-it-safe-to-give-an-expense-app-sms-permission).',
       },
-      { type: 'h2', text: '4. Does it understand India?' },
+      { type: 'h2', text: 'Does it understand India?' },
       {
         type: 'ul',
         items: [
@@ -164,17 +169,17 @@ export const POSTS_BATCH_B: Post[] = [
           '**Rupees and pay cycles.** Amounts in INR, and a month that can start on your salary date.',
         ],
       },
-      { type: 'h2', text: '5. Are the totals honest?' },
+      { type: 'h2', text: 'Are the totals honest?' },
       {
         type: 'p',
         text: 'If you move Rs 10,000 between your own accounts and the app counts it as spending, the month looks wrong. Check that the app handles transfers and refunds. Raqm pairs a matching debit and credit between your own accounts and links refunds to the original purchase. Details are on the [smart matching page](/features/smart-matching).',
       },
-      { type: 'h2', text: '6. Does it help you act, not just record?' },
+      { type: 'h2', text: 'Does it help you act, not just record?' },
       {
         type: 'p',
         text: 'A list of transactions is only the start. Look for budgets that follow your pay cycle and a number that tells you what is safe to spend. Raqm has [budgets with a safe-to-spend figure](/features/smarter-budgets) and seven Android home-screen widgets, so a glance at your home screen answers the question. Widgets can hide amounts when you want privacy. See [widgets](/features/widgets).',
       },
-      { type: 'h2', text: '7. Can you leave?' },
+      { type: 'h2', text: 'Can you leave?' },
       {
         type: 'p',
         text: 'Good tools let you take your data with you. Check for export to a spreadsheet and a readable report. Raqm exports to CSV and shares a monthly PDF. It can also import history from a Google Pay statement PDF or a supported CSV report. Bank statement PDF import is not available yet. See [export and import](/features/export).',
