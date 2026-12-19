@@ -899,6 +899,7 @@ export function DashboardScreen() {
             >
               {accounts.map((acc) => (
                 <AccountLiquidityCard
+                light
                   key={`${acc.bankName}|${acc.last4 ?? ""}`}
                   bankName={acc.bankName}
                   displayName={accountLabel(acc.bankName, acc.last4, accountLabels)}

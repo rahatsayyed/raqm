@@ -20,6 +20,7 @@ interface Props {
   onManualUpdate?: (balance: number) => Promise<unknown> | void;
   /** Smaller footprint for the ScanComplete onboarding strip (230x108 vs. the default 290x140). */
   compact?: boolean;
+  light?: boolean;
 }
 
 function timeAgo(ts: number): string {
@@ -44,6 +45,7 @@ export function AccountLiquidityCard({
   onPress,
   onManualUpdate,
   compact = false,
+  light = false,
 }: Props) {
   const [sheetVisible, setSheetVisible] = useState(false);
   const label = displayName || bankName;
@@ -54,54 +56,58 @@ export function AccountLiquidityCard({
         activeOpacity={0.7}
         onPress={onPress}
         className={cn(
-          'flex-row rounded-inner border border-outline-variant relative overflow-hidden',
+          'flex-row rounded-inner border relative overflow-hidden',
+          light ? 'border-brand-line' : 'border-outline-variant',
           compact ? 'w-[240px] min-h-[112px]' : 'w-[290px] min-h-[140px]',
         )}
       >
         <View
           className={cn(
-            'w-[35%] bg-surface-container-low justify-between border-r border-outline-variant',
+            'w-[35%] justify-between border-r',
+            light ? 'bg-brand-sunken border-brand-line' : 'bg-surface-container-low border-outline-variant',
             compact ? 'p-[10px]' : 'p-3',
           )}
         >
           <View
             className={cn(
-              'rounded-sm bg-surface-bright items-center justify-center',
+              'rounded-sm items-center justify-center',
+              light ? 'bg-brand-green-soft' : 'bg-surface-bright',
               compact ? 'w-[28px] h-[28px]' : 'w-[40px] h-[40px]',
             )}
           >
-            <Text className={cn('font-inter-bold text-primary', compact ? 'text-[12px]' : 'text-body-sm')}>
+            <Text className={cn('font-inter-bold', light ? 'text-brand-green' : 'text-primary', compact ? 'text-[12px]' : 'text-body-sm')}>
               {label.charAt(0).toUpperCase()}
             </Text>
           </View>
           <View>
             <Text
-              className={cn('font-inter-semibold text-on-surface', compact ? 'text-[10px]' : 'text-annotation')}
+              className={cn('font-inter-semibold', light ? 'text-brand-ink' : 'text-on-surface', compact ? 'text-[10px]' : 'text-annotation')}
               numberOfLines={1}
             >
               {label}
             </Text>
             {last4 && (
-              <Text className="font-mono text-[9px] text-on-surface-variant mt-[2px]">{`xx${last4}`}</Text>
+              <Text className={cn("font-mono text-[9px] mt-[2px]", light ? "text-brand-muted" : "text-on-surface-variant")}>{`xx${last4}`}</Text>
             )}
           </View>
         </View>
         <View
           className={cn(
-            'w-[65%] bg-surface-container-lowest justify-between',
+            'w-[65%] justify-between',
+            light ? 'bg-brand-surface' : 'bg-surface-container-lowest',
             compact ? 'p-[10px]' : 'p-3',
           )}
         >
           <View className="flex flex-row gap-1 items-end justify-end">
             {monthSpend != null && (
-              <Text className="font-mono text-sm text-on-surface-variant mt-[2px]">{formatAmount(monthSpend, currency)}</Text>
+              <Text className={cn("font-mono text-sm mt-[2px]", light ? "text-brand-muted" : "text-on-surface-variant")}>{formatAmount(monthSpend, currency)}</Text>
             )}
-            <ArrowUpRightIcon color={Colors.onSurfaceVariant} size={18} />
+            <ArrowUpRightIcon color={light ? Colors.brandMuted : Colors.onSurfaceVariant} size={18} />
           </View>
 
           <View>
             <View>
-              <Text className="font-inter-semibold text-[9px] leading-[14px] tracking-[0.05em] text-on-surface-variant mb-[2px]">
+              <Text className={cn("font-inter-semibold text-[9px] leading-[14px] tracking-[0.05em] mb-[2px]", light ? "text-brand-muted" : "text-on-surface-variant")}>
                 Available Balance
               </Text>
               <MaskedValue
@@ -109,7 +115,8 @@ export function AccountLiquidityCard({
                 value={balance}
                 currency={currency}
                 className={cn(
-                  'font-mono-medium text-on-surface',
+                  'font-mono-medium',
+                  light ? 'text-brand-ink' : 'text-on-surface',
                   compact ? 'text-[15px] leading-[18px]' : 'text-[22px] leading-[26px]',
                 )}
                 numberOfLines={1}
@@ -117,7 +124,7 @@ export function AccountLiquidityCard({
             </View>
             <View className="flex-row items-center justify-between">
               <Text
-                className="font-inter text-[9px] text-on-surface-variant flex-1 mr-sm"
+                className={cn("font-inter text-[9px] flex-1 mr-sm", light ? "text-brand-muted" : "text-on-surface-variant")}
                 numberOfLines={1}
               >
                 {timeAgo(updatedAt)}
@@ -128,7 +135,7 @@ export function AccountLiquidityCard({
                   onPress={() => setSheetVisible(true)}
                   className="w-fit items-center justify-center"
                 >
-                  <RefreshIcon color={Colors.onSurfaceVariant} size={16} />
+                  <RefreshIcon color={light ? Colors.brandMuted : Colors.onSurfaceVariant} size={16} />
                 </TouchableOpacity>
               )}
             </View>

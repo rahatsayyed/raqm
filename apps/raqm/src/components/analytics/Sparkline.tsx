@@ -117,12 +117,12 @@ export function Sparkline({ data, currency = '₹', height = 56, lineOpacity = 1
         {width > 0 && (
           <Canvas style={{ width, height }}>
             <Group opacity={lineOpacity}>
-              <Path path={linePath} style="stroke" strokeWidth={1.5} color={Colors.primary} />
+              <Path path={linePath} style="stroke" strokeWidth={1.5} color={Colors.brandGreen} />
             </Group>
             {active && (
               <>
-                <SkiaLine p1={{ x: active.x, y: 0 }} p2={{ x: active.x, y: height }} color={Colors.outlineVariant} strokeWidth={1} />
-                <SkiaCircle cx={active.x} cy={active.y} r={3} color={Colors.primary} />
+                <SkiaLine p1={{ x: active.x, y: 0 }} p2={{ x: active.x, y: height }} color={Colors.brandLine} strokeWidth={1} />
+                <SkiaCircle cx={active.x} cy={active.y} r={3} color={Colors.brandGreen} />
               </>
             )}
           </Canvas>

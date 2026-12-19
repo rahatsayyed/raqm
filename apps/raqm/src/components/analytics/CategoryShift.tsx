@@ -29,11 +29,11 @@ export function CategoryShift({ data, currency = '₹', onPressHeader, onPressRo
   if (data.length === 0) return null;
 
   const header = (
-    <View className="flex-row items-center justify-between border-b border-outline-variant pb-[8px] mb-lg">
-      <Text className="font-inter-semibold text-section-header text-on-surface uppercase tracking-widest">
+    <View className="flex-row items-center justify-between border-b border-brand-line pb-[8px] mb-lg">
+      <Text className="font-inter-semibold text-section-header text-brand-ink uppercase tracking-widest">
         Shift by category
       </Text>
-      {onPressHeader && <ChevronRightIcon color={Colors.onSurfaceVariant} size={18} />}
+      {onPressHeader && <ChevronRightIcon color={Colors.brandMuted} size={18} />}
     </View>
   );
 
@@ -48,7 +48,7 @@ export function CategoryShift({ data, currency = '₹', onPressHeader, onPressRo
       )}
       <View className="gap-lg">
         {data.map((row) => {
-          const pctColor = row.pctChange > 0 ? Colors.secondary : row.pctChange < 0 ? Colors.primary : Colors.onSurfaceVariant;
+          const pctColor = row.pctChange > 0 ? Colors.brandMuted : row.pctChange < 0 ? Colors.brandGreen : Colors.brandMuted;
           const pctLabel =
             row.pctChange > 0 ? `+${Math.round(row.pctChange)}%` : row.pctChange < 0 ? `${Math.round(row.pctChange)}%` : '±0%';
           const Icon = iconForCategoryName(row.name) ?? FALLBACK_CATEGORY_ICON;
@@ -63,10 +63,10 @@ export function CategoryShift({ data, currency = '₹', onPressHeader, onPressRo
             >
               <View className="flex-1 mr-md">
                 <View className="flex-row items-center gap-[6px] mb-[4px]">
-                  <Icon color={Colors.outline} size={14} />
-                  <Text className="font-inter text-body-standard text-on-surface">{row.name}</Text>
+                  <Icon color={Colors.brandSubtle} size={14} />
+                  <Text className="font-inter text-body-standard text-brand-ink">{row.name}</Text>
                 </View>
-                <Text className="font-mono text-label-caps text-ink-label">
+                <Text className="font-mono text-label-caps text-brand-subtle">
                   {formatAmount(row.total, currency)} <Text style={{ color: pctColor }}>{pctLabel}</Text>
                 </Text>
               </View>

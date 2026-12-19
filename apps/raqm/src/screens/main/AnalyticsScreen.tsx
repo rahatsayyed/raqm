@@ -239,13 +239,13 @@ export function AnalyticsScreen({ navigation }: MainTabScreenProps<'Analytics'>)
       const name = catKey === -1 ? 'Uncategorized' : (categoryMeta.get(catKey)?.name ?? 'Unknown');
       const prevTotal = prevMonthTotals.get(catKey) ?? 0;
       const pctChange = prevTotal > 0 ? ((total - prevTotal) / prevTotal) * 100 : total > 0 ? 100 : 0;
-      const trendColor = pctChange > 0 ? Colors.secondary : pctChange < 0 ? Colors.primary : Colors.surfaceContainerHigh;
+      const trendColor = pctChange > 0 ? Colors.brandMuted : pctChange < 0 ? Colors.brandGreen : Colors.brandLine;
 
       const trend = [
         ...prevWeekBounds.map((b, i) => ({
           label: `Last Wk ${i + 1}`,
           value: bucketTotals.get(`${catKey}|prev|${i}`) ?? 0,
-          color: Colors.surfaceContainerHigh,
+          color: Colors.brandLine,
         })),
         ...currWeekBounds.map((b, i) => ({
           label: `This Wk ${i + 1}`,
@@ -354,8 +354,9 @@ export function AnalyticsScreen({ navigation }: MainTabScreenProps<'Analytics'>)
   }, [txs, bounds, heroTotal, cycleConfig, categories]);
 
   return (
-    <ScrollView className="flex-1 bg-background" contentContainerClassName="pb-[160px]" showsVerticalScrollIndicator={false}>
+    <ScrollView className="flex-1 bg-brand-canvas" contentContainerClassName="pb-[160px]" showsVerticalScrollIndicator={false}>
       <TopHeader
+        light
         onSearchPress={() => navigation.getParent<NavigationProp<MainStackParamList>>()?.navigate('Transactions', { focusSearch: true })}
       />
 
@@ -366,7 +367,7 @@ export function AnalyticsScreen({ navigation }: MainTabScreenProps<'Analytics'>)
             kind="expense"
             value={heroTotal}
             currency={currency}
-            className="font-mono-medium text-metric-hero text-ink-headline tracking-tight"
+            className="font-mono-medium text-metric-hero text-brand-ink tracking-tight"
           />
         }
         data={heroSparkline}
@@ -384,14 +385,16 @@ export function AnalyticsScreen({ navigation }: MainTabScreenProps<'Analytics'>)
       {/* Recent activity — same component/data pattern as DashboardScreen's Home tab. */}
       <View className="mx-[24px] mb-[32px]">
         <SectionHeader
+          light
           title="RECENT ACTIVITY"
           onPress={() => navigation.getParent<NavigationProp<MainStackParamList>>()?.navigate('Transactions', undefined)}
         />
         {recent.length === 0 ? (
-          <Text className="font-inter text-supporting-text text-ink-body">We're still learning your financial patterns.</Text>
+          <Text className="font-inter text-supporting-text text-brand-muted">We're still learning your financial patterns.</Text>
         ) : (
           recent.map((tx) => (
             <TransactionRow
+              light
               key={tx.id}
               merchant={tx.merchantDisplay || accountLabel(tx.bankName, tx.accountLast4, accountLabels)}
               categoryName={categoryName(tx.categoryId)}
@@ -420,41 +423,41 @@ export function AnalyticsScreen({ navigation }: MainTabScreenProps<'Analytics'>)
 
       {/* Merchant snapshot — top merchant by spend, most frequent by order count */}
       <View className="px-container-margin mb-xl flex-row gap-md">
-        <View className="flex-1 bg-surface-container-low border border-outline-variant rounded-md p-lg">
-          <Text className="font-inter-semibold text-[9px] leading-[14px] tracking-[0.05em] text-on-surface-variant mb-[8px]">
+        <View className="flex-1 bg-brand-surface border border-brand-line rounded-md p-lg">
+          <Text className="font-inter-semibold text-[9px] leading-[14px] tracking-[0.05em] text-brand-muted mb-[8px]">
             TOP MERCHANT
           </Text>
-          <Text className="font-inter-semibold text-body-sm text-on-surface mb-[12px]" numberOfLines={1}>
+          <Text className="font-inter-semibold text-body-sm text-brand-ink mb-[12px]" numberOfLines={1}>
             {merchantSnapshot.topMerchant?.name ?? '—'}
           </Text>
           {merchantSnapshot.topMerchant && (
             <View className="flex-row items-center gap-[4px]">
               {merchantSnapshot.topMerchant.spendDelta <= 0 ? (
-                <TrendingDownIcon color={Colors.primary} size={14} />
+                <TrendingDownIcon color={Colors.brandGreen} size={14} />
               ) : (
-                <TrendingUpIcon color={Colors.secondary} size={14} />
+                <TrendingUpIcon color={Colors.brandMuted} size={14} />
               )}
-              <Text className={`font-inter text-annotation ${merchantSnapshot.topMerchant.spendDelta <= 0 ? 'text-primary' : 'text-secondary'}`}>
+              <Text className={`font-inter text-annotation ${merchantSnapshot.topMerchant.spendDelta <= 0 ? 'text-brand-green' : 'text-brand-muted'}`}>
                 {formatAmount(Math.abs(merchantSnapshot.topMerchant.spendDelta), currency)} {merchantSnapshot.topMerchant.spendDelta <= 0 ? 'less' : 'more'}
               </Text>
             </View>
           )}
         </View>
-        <View className="flex-1 bg-surface-container-low border border-outline-variant rounded-md p-lg">
-          <Text className="font-inter-semibold text-[9px] leading-[14px] tracking-[0.05em] text-on-surface-variant mb-[8px]">
+        <View className="flex-1 bg-brand-surface border border-brand-line rounded-md p-lg">
+          <Text className="font-inter-semibold text-[9px] leading-[14px] tracking-[0.05em] text-brand-muted mb-[8px]">
             MOST FREQUENT
           </Text>
-          <Text className="font-inter-semibold text-body-sm text-on-surface mb-[12px]" numberOfLines={1}>
+          <Text className="font-inter-semibold text-body-sm text-brand-ink mb-[12px]" numberOfLines={1}>
             {merchantSnapshot.mostFrequent?.name ?? '—'}
           </Text>
           {merchantSnapshot.mostFrequent && (
             <View className="flex-row items-center gap-[4px]">
               {merchantSnapshot.mostFrequent.countDelta > 0 ? (
-                <TrendingUpIcon color={Colors.secondary} size={14} />
+                <TrendingUpIcon color={Colors.brandMuted} size={14} />
               ) : (
-                <TrendingDownIcon color={Colors.primary} size={14} />
+                <TrendingDownIcon color={Colors.brandGreen} size={14} />
               )}
-              <Text className={`font-inter text-annotation ${merchantSnapshot.mostFrequent.countDelta > 0 ? 'text-secondary' : 'text-primary'}`}>
+              <Text className={`font-inter text-annotation ${merchantSnapshot.mostFrequent.countDelta > 0 ? 'text-brand-muted' : 'text-brand-green'}`}>
                 {merchantSnapshot.mostFrequent.count} visit{merchantSnapshot.mostFrequent.count === 1 ? '' : 's'}
               </Text>
             </View>
@@ -466,6 +469,7 @@ export function AnalyticsScreen({ navigation }: MainTabScreenProps<'Analytics'>)
           (not just when data exists) since the header is how a user opens the screen to add one. */}
       <View className="mx-[24px] mb-[32px]">
         <SectionHeader
+          light
           title="DUES & REMINDERS"
           onPress={() => navigation.getParent<NavigationProp<MainStackParamList>>()?.navigate('DuesReminders')}
         />
@@ -473,9 +477,9 @@ export function AnalyticsScreen({ navigation }: MainTabScreenProps<'Analytics'>)
           <TouchableOpacity
             onPress={() => navigation.getParent<NavigationProp<MainStackParamList>>()?.navigate('DuesReminders')}
             activeOpacity={0.7}
-            className="border border-dashed border-outline-variant rounded-xl py-xl px-lg items-center justify-center min-h-[120px]"
+            className="border border-dashed border-brand-line rounded-xl py-xl px-lg items-center justify-center min-h-[120px]"
           >
-            <Text className="font-inter text-body-md text-ink-body text-center">
+            <Text className="font-inter text-body-md text-brand-muted text-center">
               Your dues and reminders are clear for the next 30 days.
             </Text>
           </TouchableOpacity>
@@ -483,6 +487,7 @@ export function AnalyticsScreen({ navigation }: MainTabScreenProps<'Analytics'>)
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-[16px] pr-[24px]">
             {upcoming.map((u) => (
               <ObligationCard
+                light
                 key={u.key}
                 dueLabel={upcomingLabel(u.dueTs)}
                 soon={u.dueTs - Date.now() <= 3 * DAY_MS}
@@ -498,26 +503,27 @@ export function AnalyticsScreen({ navigation }: MainTabScreenProps<'Analytics'>)
       {liquiditySnapshot.accounts.length > 0 && (
         <View className="mb-xl">
           <TouchableOpacity
-            className="flex-row items-center justify-between mx-container-margin mb-lg pb-md border-b border-outline-variant"
+            className="flex-row items-center justify-between mx-container-margin mb-lg pb-md border-b border-brand-line"
             activeOpacity={0.7}
             onPress={() => navigation.getParent<NavigationProp<MainStackParamList>>()?.navigate('ManageAccounts')}
           >
             <View>
-              <Text className="font-inter-semibold text-section-header text-on-surface-variant mb-[4px] uppercase tracking-wider">
+              <Text className="font-inter-semibold text-section-header text-brand-muted mb-[4px] uppercase tracking-wider">
                 TOTAL LIQUIDITY
               </Text>
               <MaskedValue
                 kind="bank_balance"
                 value={liquiditySnapshot.total}
                 currency={currency}
-                className="font-mono-medium text-statement-lg text-on-surface"
+                className="font-mono-medium text-statement-lg text-brand-ink"
               />
             </View>
-            <ChevronRightIcon color={Colors.onSurfaceVariant} size={18} />
+            <ChevronRightIcon color={Colors.brandMuted} size={18} />
           </TouchableOpacity>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-md px-container-margin pb-[8px]">
             {liquiditySnapshot.accounts.map((acc) => (
               <AccountLiquidityCard
+                light
                 key={`${acc.bankName}|${acc.last4 ?? ''}`}
                 bankName={acc.bankName}
                 displayName={accountLabel(acc.bankName, acc.last4, accountLabels)}

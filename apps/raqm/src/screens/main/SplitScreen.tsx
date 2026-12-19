@@ -36,26 +36,26 @@ export function SplitScreen({ navigation }: MainTabScreenProps<'Split'>) {
   );
 
   return (
-    <View className="flex-1 bg-background">
-      <TopHeader />
+    <View className="flex-1 bg-brand-canvas">
+      <TopHeader light />
 
       <View className="flex-row items-center justify-between px-container-margin py-sm">
         <TouchableOpacity
           onPress={() => navigation.getParent<NavigationProp<MainStackParamList>>()?.navigate('SplitCircles')}
         >
-          <Text className="font-inter text-body-sm text-primary">Circles</Text>
+          <Text className="font-inter text-body-sm text-brand-green">Circles</Text>
         </TouchableOpacity>
         <TouchableOpacity
-          className="px-md py-[8px] bg-primary rounded-xl"
+          className="px-md py-[8px] bg-brand-green rounded-xl"
           onPress={() => navigation.getParent<NavigationProp<MainStackParamList>>()?.navigate('SplitCreate', undefined)}
         >
-          <Text className="font-inter-medium text-body-sm text-on-primary">New Split</Text>
+          <Text className="font-inter-medium text-body-sm text-white">New Split</Text>
         </TouchableOpacity>
       </View>
 
       {attentionCount > 0 && (
-        <View className="mx-container-margin mb-sm px-md py-[10px] bg-error/10 rounded-xl border border-error/30">
-          <Text className="font-inter-medium text-body-sm text-error">
+        <View className="mx-container-margin mb-sm px-md py-[10px] bg-brand-sunken rounded-xl border border-brand-line">
+          <Text className="font-inter-medium text-body-sm text-brand-ink">
             {attentionCount} payment{attentionCount > 1 ? 's need' : ' needs'} your review
           </Text>
         </View>
@@ -70,25 +70,25 @@ export function SplitScreen({ navigation }: MainTabScreenProps<'Split'>) {
           const settledCount = realParticipants.filter((p) => p.status === 'settled').length;
           return (
             <TouchableOpacity
-              className="bg-surface-container-lowest rounded-xl border border-outline-variant px-md py-md mb-sm"
+              className="bg-brand-surface rounded-[24px] border border-brand-line px-md py-md mb-sm"
               onPress={() =>
                 navigation
                   .getParent<NavigationProp<MainStackParamList>>()
                   ?.navigate('SplitDetail', { splitId: item.split.id })
               }
             >
-              <Text className="font-inter-medium text-body-md text-on-surface">{item.split.title}</Text>
+              <Text className="font-inter-medium text-body-md text-brand-ink">{item.split.title}</Text>
               <View className="flex-row items-center justify-between mt-[4px]">
-                <Text className="font-inter text-body-sm text-on-surface-variant">
+                <Text className="font-inter text-body-sm text-brand-muted">
                   {settledCount} of {realParticipants.length} paid
                 </Text>
-                <Text className="font-mono text-body-sm text-on-surface">{formatAmount(item.split.totalAmount)}</Text>
+                <Text className="font-mono text-body-sm text-brand-ink">{formatAmount(item.split.totalAmount)}</Text>
               </View>
             </TouchableOpacity>
           );
         }}
         ListEmptyComponent={
-          <Text className="font-inter text-body-sm text-on-surface-variant text-center mt-xl">
+          <Text className="font-inter text-body-sm text-brand-muted text-center mt-xl">
             No splits yet — tap "New Split" to add one.
           </Text>
         }

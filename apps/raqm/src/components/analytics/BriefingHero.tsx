@@ -16,9 +16,9 @@ export function BriefingHero({ label, value, data, currency }: Props) {
   return (
     <View className="items-center py-[32px] px-container-margin mb-md">
       <HeroGlow />
-      <Text className="font-inter-semibold text-label-caps text-ink-label mb-[8px]">{label}</Text>
+      <Text className="font-inter-semibold text-label-caps text-brand-subtle mb-[8px]">{label}</Text>
       {typeof value === 'string' ? (
-        <Text className="font-mono-medium text-metric-hero text-ink-headline tracking-tight">{value}</Text>
+        <Text className="font-mono-medium text-metric-hero text-brand-ink tracking-tight">{value}</Text>
       ) : (
         value
       )}
