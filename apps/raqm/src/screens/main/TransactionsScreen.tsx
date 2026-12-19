@@ -83,7 +83,7 @@ function categoryIconFor(categoryName: string | null, tx: TxRecord): CategoryIco
 
 // FAB glow shadow — shadow* values aren't expressible as core NativeWind classes.
 const fabShadow = {
-  shadowColor: Colors.primary,
+  shadowColor: Colors.brandGreen,
   shadowOffset: { width: 0, height: 6 },
   shadowOpacity: 0.35,
   shadowRadius: 14,
@@ -319,13 +319,13 @@ export function TransactionsScreen() {
   const renderItem = useCallback(({ item }: { item: ListItem }) => {
     if (item.kind === 'header') {
       return (
-        <View className="flex-row justify-between items-baseline bg-background pt-[32px] pb-[12px] border-b border-border-subtle">
-          <Text className="font-inter-semibold text-section-header text-ink-label">{item.label}</Text>
+        <View className="flex-row justify-between items-baseline bg-brand-canvas pt-[32px] pb-[12px] border-b border-brand-line">
+          <Text className="font-inter-semibold text-section-header text-brand-subtle">{item.label}</Text>
           <MaskedValue
             kind="expense"
             value={item.total}
             currency={currency}
-            className="font-mono text-[13px] leading-[20px] text-ink-label"
+            className="font-mono text-[13px] leading-[20px] text-brand-subtle"
           />
         </View>
       );
@@ -336,14 +336,14 @@ export function TransactionsScreen() {
       return (
         <View>
           <TouchableOpacity className="flex-row items-start gap-[12px] py-[10px]" activeOpacity={0.7} onPress={() => toggleGroup(item.groupId)}>
-            <View className="w-[40px] h-[40px] rounded border border-border-subtle items-center justify-center">
-              <LayersIcon color={Colors.inkBody} size={20} />
+            <View className="w-[40px] h-[40px] rounded border border-brand-line items-center justify-center">
+              <LayersIcon color={Colors.brandMuted} size={20} />
             </View>
             <View className="flex-1">
-              <Text className="font-inter-medium text-body-sm text-ink-headline" numberOfLines={1}>Group · {item.members.length} transactions</Text>
-              <Text className="font-inter text-caption text-ink-body mt-[2px]">Tap to {expanded ? 'collapse' : 'expand'}</Text>
+              <Text className="font-inter-medium text-body-sm text-brand-ink" numberOfLines={1}>Group · {item.members.length} transactions</Text>
+              <Text className="font-inter text-caption text-brand-muted mt-[2px]">Tap to {expanded ? 'collapse' : 'expand'}</Text>
             </View>
-            <Text className={`font-mono-medium text-numeric-sm ${sum < 0 ? 'text-primary-container' : 'text-ink-headline'}`}>
+            <Text className={`font-mono-medium text-numeric-sm ${sum < 0 ? 'text-brand-green' : 'text-brand-ink'}`}>
               {formatAmount(sum, currency)}
             </Text>
           </TouchableOpacity>
@@ -394,25 +394,25 @@ export function TransactionsScreen() {
   }, [items, showStatement]);
 
   return (
-    <View className="flex-1 bg-background">
+    <View className="flex-1 bg-brand-canvas">
       {/* Top bar: back + Inter title, search / cancel on the right */}
       <View className="flex-row justify-between items-center px-[24px] pt-[8px] pb-[16px]">
         <View className="flex-row items-center gap-[12px]">
           <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={8}>
-            <BackIcon color={Colors.onSurface} size={22} />
+            <BackIcon color={Colors.brandInk} size={22} />
           </TouchableOpacity>
-          <Text className="font-inter-light text-[22px] leading-[28px] tracking-[-0.4px] text-on-surface">Timeline</Text>
+          <Text className="font-inter-light text-[22px] leading-[28px] tracking-[-0.4px] text-brand-ink">Timeline</Text>
         </View>
         {selectMode ? (
           <TouchableOpacity onPress={exitSelectMode} hitSlop={8}>
-            <Text className="font-inter text-body-standard text-primary">Cancel</Text>
+            <Text className="font-inter text-body-standard text-brand-green">Cancel</Text>
           </TouchableOpacity>
         ) : (
           <TouchableOpacity
             onPress={() => setSearchOpen(open => { if (open) setQuery(''); return !open; })}
             hitSlop={8}
           >
-            <SearchIcon color={Colors.primary} size={22} />
+            <SearchIcon color={Colors.brandGreen} size={22} />
           </TouchableOpacity>
         )}
       </View>
@@ -420,14 +420,14 @@ export function TransactionsScreen() {
       {selectMode && selected.size > 0 && (
         <View className="flex-row justify-between px-[24px] pb-[16px]">
           <View>
-            <Text className="font-inter text-[12px] text-ink-label">{selected.size} selected</Text>
-            <Text className={`font-mono-medium text-numeric-sm ${selectionTotals.net < 0 ? 'text-primary-container' : 'text-ink-headline'}`}>
+            <Text className="font-inter text-[12px] text-brand-subtle">{selected.size} selected</Text>
+            <Text className={`font-mono-medium text-numeric-sm ${selectionTotals.net < 0 ? 'text-brand-green' : 'text-brand-ink'}`}>
               Net {formatAmount(selectionTotals.net, currency)}
             </Text>
           </View>
           <View className="items-end">
-            <Text className="font-mono text-[13px] leading-[20px] text-ink-label">Out {formatAmount(selectionTotals.expense, currency)}</Text>
-            <Text className="font-mono text-[13px] leading-[20px] text-ink-label">In {formatAmount(selectionTotals.income, currency)}</Text>
+            <Text className="font-mono text-[13px] leading-[20px] text-brand-subtle">Out {formatAmount(selectionTotals.expense, currency)}</Text>
+            <Text className="font-mono text-[13px] leading-[20px] text-brand-subtle">In {formatAmount(selectionTotals.income, currency)}</Text>
           </View>
         </View>
       )}
@@ -435,6 +435,7 @@ export function TransactionsScreen() {
       {!searchOpen && (
         <View className="px-[24px] pb-[16px]">
           <MonthSwitcher
+            light
             bounds={bounds}
             disableNext={disableNextMonth}
             onChange={(direction) =>
@@ -447,9 +448,9 @@ export function TransactionsScreen() {
       {searchOpen && !selectMode && (
         <View className="px-[24px] pb-[16px]">
           <TextInput
-            className="bg-bg-surface rounded-[12px] border border-border-subtle px-[16px] py-[10px] font-inter text-body-standard text-on-surface"
+            className="bg-brand-surface rounded-[12px] border border-brand-line px-[16px] py-[10px] font-inter text-body-standard text-brand-ink"
             placeholder="Search merchant or bank…"
-            placeholderTextColor={Colors.inkLabel}
+            placeholderTextColor={Colors.brandSubtle}
             value={query}
             onChangeText={setQuery}
             autoCapitalize="none"
@@ -468,12 +469,12 @@ export function TransactionsScreen() {
         stickyHeaderIndices={stickyIndices}
         ListHeaderComponent={
           !searchOpen && statement ? (
-            <Text className="font-inter-light text-statement-mobile text-on-surface mt-[8px] mb-[24px]">{statement}</Text>
+            <Text className="font-inter-light text-statement-mobile text-brand-ink mt-[8px] mb-[24px]">{statement}</Text>
           ) : null
         }
         ListEmptyComponent={
           <View className="pt-[80px] items-center px-[24px]">
-            <Text className="font-inter text-supporting-text text-ink-body text-center">
+            <Text className="font-inter text-supporting-text text-brand-muted text-center">
               {query.trim()
                 ? 'Nothing matches your search.'
                 : "We're still learning your financial patterns. Transactions will appear as your timeline grows."}
@@ -483,45 +484,45 @@ export function TransactionsScreen() {
       />
 
       {selectMode && selected.size >= 2 && (
-        <View className="absolute left-0 right-0 bottom-0 flex-row gap-[8px] bg-bg-surface-raised border-t border-border-subtle p-[16px]">
-          <TouchableOpacity className="flex-1 bg-primary rounded-[12px] py-[8px] items-center" onPress={() => { setModalError(null); setModal('merge'); }}>
-            <Text className="font-inter-medium text-body-standard text-on-primary">Merge ({selected.size})</Text>
+        <View className="absolute left-0 right-0 bottom-0 flex-row gap-[8px] bg-brand-surface border-t border-brand-line p-[16px]">
+          <TouchableOpacity className="flex-1 bg-brand-green rounded-[12px] py-[8px] items-center" onPress={() => { setModalError(null); setModal('merge'); }}>
+            <Text className="font-inter-medium text-body-standard text-white">Merge ({selected.size})</Text>
           </TouchableOpacity>
-          <TouchableOpacity className="flex-1 bg-primary rounded-[12px] py-[8px] items-center" onPress={() => { setModalError(null); setModal('group'); }}>
-            <Text className="font-inter-medium text-body-standard text-on-primary">Group ({selected.size})</Text>
+          <TouchableOpacity className="flex-1 bg-brand-green rounded-[12px] py-[8px] items-center" onPress={() => { setModalError(null); setModal('group'); }}>
+            <Text className="font-inter-medium text-body-standard text-white">Group ({selected.size})</Text>
           </TouchableOpacity>
         </View>
       )}
 
       {!selectMode && (
         <TouchableOpacity
-          className="absolute right-[24px] bottom-[32px] w-[56px] h-[56px] rounded-full bg-primary items-center justify-center"
+          className="absolute right-[24px] bottom-[32px] w-[56px] h-[56px] rounded-full bg-brand-green items-center justify-center"
           style={fabShadow}
           activeOpacity={0.85}
           onPress={() => navigation.navigate('AddTransaction')}
         >
-          <Text className="text-[26px] leading-[28px] text-on-primary">＋</Text>
+          <Text className="text-[26px] leading-[28px] text-white">＋</Text>
         </TouchableOpacity>
       )}
 
       <Modal visible={modal !== null} transparent animationType="fade" onRequestClose={() => { setModal(null); setModalError(null); }}>
         <Pressable className="flex-1 bg-black/50 items-center justify-center" onPress={() => { setModal(null); setModalError(null); }}>
-          <Pressable className="w-[85%] bg-bg-surface-raised rounded-[16px] border border-border-subtle p-[24px] gap-[16px]" onPress={e => e.stopPropagation()}>
-            <Text className="font-inter-medium text-insight-reading text-ink-headline">{modal === 'merge' ? 'Merge into' : 'Group name'}</Text>
+          <Pressable className="w-[85%] bg-brand-surface rounded-[16px] border border-brand-line p-[24px] gap-[16px]" onPress={e => e.stopPropagation()}>
+            <Text className="font-inter-medium text-insight-reading text-brand-ink">{modal === 'merge' ? 'Merge into' : 'Group name'}</Text>
             <TextInput
-              className="bg-bg-surface rounded-[12px] border border-border-subtle px-[16px] py-[10px] font-inter text-body-standard text-on-surface"
+              className="bg-brand-surface rounded-[12px] border border-brand-line px-[16px] py-[10px] font-inter text-body-standard text-brand-ink"
               placeholder={modal === 'merge' ? 'Merchant name…' : 'e.g. Goa Trip'}
-              placeholderTextColor={Colors.inkLabel}
+              placeholderTextColor={Colors.brandSubtle}
               value={modalName}
               onChangeText={setModalName}
               autoFocus
             />
-            {modalError && <Text className="font-inter text-supporting-text text-error-muted">{modalError}</Text>}
+            {modalError && <Text className="font-inter text-supporting-text text-brand-error">{modalError}</Text>}
             <TouchableOpacity
-              className="bg-primary rounded-[12px] py-[8px] items-center"
+              className="bg-brand-green rounded-[12px] py-[8px] items-center"
               onPress={modal === 'merge' ? confirmMerge : confirmGroup}
             >
-              <Text className="font-inter-medium text-body-standard text-on-primary">Confirm</Text>
+              <Text className="font-inter-medium text-body-standard text-white">Confirm</Text>
             </TouchableOpacity>
           </Pressable>
         </Pressable>
@@ -554,21 +555,21 @@ const TxRow = memo(function TxRow({
       activeOpacity={0.7}
     >
       {selectMode && (
-        <View className={`w-[22px] h-[22px] rounded-full border-2 items-center justify-center self-center ${selected ? 'bg-primary border-primary' : 'border-ink-label'}`}>
-          {selected && <Text className="text-on-primary text-[12px] font-inter-bold">✓</Text>}
+        <View className={`w-[22px] h-[22px] rounded-full border-2 items-center justify-center self-center ${selected ? 'bg-brand-green border-brand-green' : 'border-brand-subtle'}`}>
+          {selected && <Text className="text-white text-[12px] font-inter-bold">✓</Text>}
         </View>
       )}
-      <View className={`w-[40px] h-[40px] rounded-sm items-center justify-center ${credit ? 'bg-primary/10' : 'bg-surface-variant/50'}`}>
-        <Icon color={credit ? Colors.primary : Colors.onSurfaceVariant} size={20} />
+      <View className={`w-[40px] h-[40px] rounded-sm items-center justify-center ${credit ? 'bg-brand-green-soft' : 'bg-brand-sunken'}`}>
+        <Icon color={credit ? Colors.brandGreen : Colors.brandMuted} size={20} />
       </View>
       <View className="flex-1">
-        <Text className="font-inter text-body-standard text-on-surface" numberOfLines={1}>{tx.merchantDisplay || bankLabel}</Text>
+        <Text className="font-inter text-body-standard text-brand-ink" numberOfLines={1}>{tx.merchantDisplay || bankLabel}</Text>
         <Text className="font-inter text-annotation mt-[2px]" numberOfLines={1}>
           {categoryName
-            ? <Text className="text-ink-label">{categoryName}</Text>
+            ? <Text className="text-brand-subtle">{categoryName}</Text>
             : tx.type === TransactionType.EXPENSE
-              ? <Text className="text-secondary">Uncategorized</Text>
-              : <Text className="text-ink-label">{txTypeLabel(tx.type)}</Text>}
+              ? <Text className="text-brand-muted">Uncategorized</Text>
+              : <Text className="text-brand-subtle">{txTypeLabel(tx.type)}</Text>}
         </Text>
       </View>
       <View className="items-end">
@@ -576,9 +577,9 @@ const TxRow = memo(function TxRow({
           amount={tx.amount}
           currency={currency}
           scope="list_widgets"
-          className={`font-mono text-numeric-sm ${credit ? 'text-primary' : 'text-on-surface'}`}
+          className={`font-mono text-numeric-sm ${credit ? 'text-brand-green' : 'text-brand-ink'}`}
         />
-        <Text className="font-inter text-annotation text-ink-label mt-[2px]">{timeLabel(tx.timestamp)}</Text>
+        <Text className="font-inter text-annotation text-brand-subtle mt-[2px]">{timeLabel(tx.timestamp)}</Text>
       </View>
     </TouchableOpacity>
   );

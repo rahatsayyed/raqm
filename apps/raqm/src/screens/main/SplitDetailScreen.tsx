@@ -179,29 +179,29 @@ export function SplitDetailScreen({ route, navigation }: MainStackScreenProps<'S
   if (!split) return null;
 
   return (
-    <View className="flex-1 bg-background">
+    <View className="flex-1 bg-brand-canvas">
       <View className="flex-row items-center justify-between px-container-margin pt-sm pb-md">
         <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Text className="font-inter text-body-md text-primary w-[70px]">‹ Back</Text>
+          <Text className="font-inter text-body-md text-brand-green w-[70px]">‹ Back</Text>
         </TouchableOpacity>
-        <Text className="font-inter-bold text-title-lg text-on-surface" numberOfLines={1}>{split.title}</Text>
+        <Text className="font-inter-bold text-title-lg text-brand-ink" numberOfLines={1}>{split.title}</Text>
         <TouchableOpacity onPress={removeSplit} disabled={deleteInFlight}>
-          <Text className={`font-inter text-body-sm ${deleteInFlight ? 'text-error-muted' : 'text-error'}`}>Delete</Text>
+          <Text className={`font-inter text-body-sm text-brand-error ${deleteInFlight ? 'opacity-40' : ''}`}>Delete</Text>
         </TouchableOpacity>
       </View>
 
-      <Text className="font-mono-medium text-numeric-lg text-on-surface px-container-margin mb-md">
+      <Text className="font-mono-medium text-numeric-lg text-brand-ink px-container-margin mb-md">
         {formatAmount(split.totalAmount)}
       </Text>
 
       <View className="flex-row items-center justify-between px-container-margin mb-sm">
-        <Text className="font-inter text-body-sm text-on-surface">Auto-remind participants</Text>
+        <Text className="font-inter text-body-sm text-brand-ink">Auto-remind participants</Text>
         <TouchableOpacity
-          className={`px-md py-[6px] rounded-lg ${split.autoRemindEnabled ? 'bg-primary' : 'bg-surface-container-lowest border border-outline-variant'} ${reminderSaving ? 'opacity-40' : ''}`}
+          className={`px-md py-[6px] rounded-lg ${split.autoRemindEnabled ? 'bg-brand-green' : 'bg-brand-surface border border-brand-line'} ${reminderSaving ? 'opacity-40' : ''}`}
           disabled={reminderSaving}
           onPress={() => setReminderEnabled(!split.autoRemindEnabled)}
         >
-          <Text className={`font-inter-medium text-body-sm ${split.autoRemindEnabled ? 'text-on-primary' : 'text-on-surface'}`}>
+          <Text className={`font-inter-medium text-body-sm ${split.autoRemindEnabled ? 'text-white' : 'text-brand-ink'}`}>
             {split.autoRemindEnabled ? 'On' : 'Off'}
           </Text>
         </TouchableOpacity>
@@ -212,11 +212,11 @@ export function SplitDetailScreen({ route, navigation }: MainStackScreenProps<'S
           {CADENCE_OPTIONS.map((opt) => (
             <TouchableOpacity
               key={opt.label}
-              className={`px-md py-[6px] rounded-lg ${split.remindIntervalDays === opt.days ? 'bg-primary' : 'bg-surface-container-lowest border border-outline-variant'} ${reminderSaving ? 'opacity-40' : ''}`}
+              className={`px-md py-[6px] rounded-lg ${split.remindIntervalDays === opt.days ? 'bg-brand-green' : 'bg-brand-surface border border-brand-line'} ${reminderSaving ? 'opacity-40' : ''}`}
               disabled={reminderSaving}
               onPress={() => opt.days != null && setReminderCadence(opt.days)}
             >
-              <Text className={`font-inter-medium text-body-sm ${split.remindIntervalDays === opt.days ? 'text-on-primary' : 'text-on-surface'}`}>
+              <Text className={`font-inter-medium text-body-sm ${split.remindIntervalDays === opt.days ? 'text-white' : 'text-brand-ink'}`}>
                 {opt.label}
               </Text>
             </TouchableOpacity>
@@ -229,28 +229,28 @@ export function SplitDetailScreen({ route, navigation }: MainStackScreenProps<'S
         data={participants}
         keyExtractor={(p) => String(p.id)}
         renderItem={({ item }) => (
-          <View className="bg-surface-container-lowest rounded-xl border border-outline-variant px-md py-md mb-sm">
+          <View className="bg-brand-surface rounded-xl border border-brand-line px-md py-md mb-sm">
             <TouchableOpacity
               className="flex-row items-center justify-between"
               onPress={() => !item.isSelf && toggleSettled(item)}
               disabled={item.isSelf}
             >
               <View>
-                <Text className="font-inter-medium text-body-md text-on-surface">{item.isSelf ? 'You' : item.name}</Text>
-                <Text className="font-inter text-body-sm text-on-surface-variant">{statusLabel(item.status)}</Text>
+                <Text className="font-inter-medium text-body-md text-brand-ink">{item.isSelf ? 'You' : item.name}</Text>
+                <Text className="font-inter text-body-sm text-brand-muted">{statusLabel(item.status)}</Text>
                 {item.status === 'partial' && (
-                  <Text className="font-mono text-body-sm text-on-surface-variant">
+                  <Text className="font-mono text-body-sm text-brand-muted">
                     {formatAmount(item.paidAmount)} received · {formatAmount(item.shareAmount - item.paidAmount)} pending
                   </Text>
                 )}
               </View>
-              <Text className="font-mono text-body-md text-on-surface">{formatAmount(item.shareAmount)}</Text>
+              <Text className="font-mono text-body-md text-brand-ink">{formatAmount(item.shareAmount)}</Text>
             </TouchableOpacity>
 
             {(item.status === 'unpaid' || item.status === 'partial') && !item.isSelf && (
               <View className="flex-row gap-sm mt-sm">
                 <TouchableOpacity
-                  className="flex-1 py-[8px] items-center bg-surface rounded-lg border border-outline-variant"
+                  className="flex-1 py-[8px] items-center bg-brand-sunken rounded-lg border border-brand-line"
                   onPress={() => {
                     const remaining = item.shareAmount - item.paidAmount;
                     if (liveUpiId) {
@@ -268,16 +268,16 @@ export function SplitDetailScreen({ route, navigation }: MainStackScreenProps<'S
                     Share.share({ message }).catch(() => {});
                   }}
                 >
-                  <Text className="font-inter-medium text-body-sm text-on-surface">Share</Text>
+                  <Text className="font-inter-medium text-body-sm text-brand-ink">Share</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  className="flex-1 py-[8px] items-center bg-surface rounded-lg border border-outline-variant"
+                  className="flex-1 py-[8px] items-center bg-brand-sunken rounded-lg border border-brand-line"
                   onPress={async () => {
                     const sent = await sendReminderNow(item, { title: split.title, description: split.description });
                     ToastAndroid.show(sent ? 'Reminder sent' : "Couldn't send reminder", ToastAndroid.SHORT);
                   }}
                 >
-                  <Text className="font-inter-medium text-body-sm text-on-surface">Remind now</Text>
+                  <Text className="font-inter-medium text-body-sm text-brand-ink">Remind now</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -285,7 +285,7 @@ export function SplitDetailScreen({ route, navigation }: MainStackScreenProps<'S
             {item.status === 'attention' && !item.isSelf && (
               <View className="flex-row gap-sm mt-sm">
                 <TouchableOpacity
-                  className={`flex-1 py-[8px] items-center bg-primary rounded-lg ${rowActionInFlight ? 'opacity-40' : ''}`}
+                  className={`flex-1 py-[8px] items-center bg-brand-green rounded-lg ${rowActionInFlight ? 'opacity-40' : ''}`}
                   disabled={rowActionInFlight}
                   onPress={async () => {
                     if (item.matchedTxId == null || rowActionInFlight) return;
@@ -304,10 +304,10 @@ export function SplitDetailScreen({ route, navigation }: MainStackScreenProps<'S
                     }
                   }}
                 >
-                  <Text className="font-inter-medium text-body-sm text-on-primary">Confirm paid</Text>
+                  <Text className="font-inter-medium text-body-sm text-white">Confirm paid</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  className={`flex-1 py-[8px] items-center bg-surface rounded-lg border border-outline-variant ${rowActionInFlight ? 'opacity-40' : ''}`}
+                  className={`flex-1 py-[8px] items-center bg-brand-sunken rounded-lg border border-brand-line ${rowActionInFlight ? 'opacity-40' : ''}`}
                   disabled={rowActionInFlight}
                   onPress={async () => {
                     if (rowActionInFlight) return;
@@ -320,7 +320,7 @@ export function SplitDetailScreen({ route, navigation }: MainStackScreenProps<'S
                     }
                   }}
                 >
-                  <Text className="font-inter-medium text-body-sm text-on-surface">Not this one</Text>
+                  <Text className="font-inter-medium text-body-sm text-brand-ink">Not this one</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -328,30 +328,30 @@ export function SplitDetailScreen({ route, navigation }: MainStackScreenProps<'S
         )}
       />
 
-      <BottomSheet visible={settleSheetParticipant != null} onClose={() => setSettleSheetParticipant(null)}>
+      <BottomSheet light visible={settleSheetParticipant != null} onClose={() => setSettleSheetParticipant(null)}>
         <View className="px-container-margin pb-lg">
-          <Text className="font-inter-bold text-title-md text-on-surface mb-md">Mark as settled</Text>
+          <Text className="font-inter-bold text-title-md text-brand-ink mb-md">Mark as settled</Text>
           {settleSheetParticipant && settleSheetParticipant.paidAmount > 0 && (
-            <Text className="font-mono text-label-sm text-on-surface-variant mb-sm">
+            <Text className="font-mono text-label-sm text-brand-muted mb-sm">
               {formatAmount(settleSheetParticipant.shareAmount - settleSheetParticipant.paidAmount)} still pending
             </Text>
           )}
-          <Text className="font-mono text-label-sm text-on-surface-variant mb-sm">Pick the incoming payment</Text>
+          <Text className="font-mono text-label-sm text-brand-muted mb-sm">Pick the incoming payment</Text>
           {incomingCandidates.map((t) => (
             <TouchableOpacity
               key={t.id}
-              className={`flex-row items-center justify-between py-[10px] px-sm rounded-lg ${selectedTxId === t.id ? 'bg-primary/10' : ''}`}
+              className={`flex-row items-center justify-between py-[10px] px-sm rounded-lg ${selectedTxId === t.id ? 'bg-brand-green-soft' : ''}`}
               onPress={() => setSelectedTxId(t.id)}
             >
               <View>
-                <Text className="font-inter text-body-sm text-on-surface">{t.merchantDisplay ?? t.bankName}</Text>
-                <Text className="font-inter text-body-sm text-on-surface-variant">{new Date(t.timestamp).toLocaleDateString()}</Text>
+                <Text className="font-inter text-body-sm text-brand-ink">{t.merchantDisplay ?? t.bankName}</Text>
+                <Text className="font-inter text-body-sm text-brand-muted">{new Date(t.timestamp).toLocaleDateString()}</Text>
               </View>
-              <Text className="font-mono text-body-sm text-on-surface">{formatAmount(t.amount)}</Text>
+              <Text className="font-mono text-body-sm text-brand-ink">{formatAmount(t.amount)}</Text>
             </TouchableOpacity>
           ))}
           <TouchableOpacity
-            className={`mt-md py-md items-center bg-primary rounded-xl ${selectedTxId == null || settling ? 'opacity-40' : ''}`}
+            className={`mt-md py-md items-center bg-brand-green rounded-xl ${selectedTxId == null || settling ? 'opacity-40' : ''}`}
             disabled={selectedTxId == null || settling}
             onPress={async () => {
               if (!settleSheetParticipant || selectedTxId == null || settling) return;
@@ -374,12 +374,12 @@ export function SplitDetailScreen({ route, navigation }: MainStackScreenProps<'S
               }
             }}
           >
-            <Text className="font-inter-medium text-body-md text-on-primary">Use this transaction</Text>
+            <Text className="font-inter-medium text-body-md text-white">Use this transaction</Text>
           </TouchableOpacity>
 
-          <Text className="font-mono text-label-sm text-on-surface-variant mt-lg mb-sm">Or</Text>
+          <Text className="font-mono text-label-sm text-brand-muted mt-lg mb-sm">Or</Text>
           <TouchableOpacity
-            className={`py-md items-center bg-surface rounded-xl border border-outline-variant ${settling ? 'opacity-40' : ''}`}
+            className={`py-md items-center bg-brand-sunken rounded-xl border border-brand-line ${settling ? 'opacity-40' : ''}`}
             disabled={settling}
             onPress={async () => {
               if (!settleSheetParticipant || settling) return;
@@ -412,18 +412,18 @@ export function SplitDetailScreen({ route, navigation }: MainStackScreenProps<'S
               }
             }}
           >
-            <Text className="font-inter-medium text-body-md text-on-surface">Received as cash</Text>
+            <Text className="font-inter-medium text-body-md text-brand-ink">Received as cash</Text>
           </TouchableOpacity>
         </View>
       </BottomSheet>
 
-      <BottomSheet visible={qrTarget != null && liveUpiId != null} onClose={() => setQrTarget(null)}>
+      <BottomSheet light visible={qrTarget != null && liveUpiId != null} onClose={() => setQrTarget(null)}>
         {qrTarget && liveUpiId && (
           <View className="px-container-margin pb-lg items-center">
-            <Text className="font-inter-bold text-title-md text-on-surface mb-xs">
+            <Text className="font-inter-bold text-title-md text-brand-ink mb-xs">
               {qrTarget.name} owes {formatAmount(qrTarget.remaining)}
             </Text>
-            <Text className="font-inter text-body-sm text-on-surface-variant mb-md">Scan with any UPI app to pay {liveUpiId}</Text>
+            <Text className="font-inter text-body-sm text-brand-muted mb-md">Scan with any UPI app to pay {liveUpiId}</Text>
             <View className="bg-white p-md rounded-xl">
               <QRCode
                 value={buildUpiLink({ upiId: liveUpiId, payeeName: split.title, amount: qrTarget.remaining, note: split.title })}
@@ -431,7 +431,7 @@ export function SplitDetailScreen({ route, navigation }: MainStackScreenProps<'S
               />
             </View>
             <TouchableOpacity
-              className="mt-md self-stretch py-md items-center bg-primary rounded-xl"
+              className="mt-md self-stretch py-md items-center bg-brand-green rounded-xl"
               onPress={() => {
                 const link = buildUpiLink({ upiId: liveUpiId, payeeName: split.title, amount: qrTarget.remaining, note: split.title });
                 const descLine = split.description ? ` (${split.description})` : '';
@@ -439,7 +439,7 @@ export function SplitDetailScreen({ route, navigation }: MainStackScreenProps<'S
                 Share.share({ message }).catch(() => {});
               }}
             >
-              <Text className="font-inter-medium text-body-md text-on-primary">Share message</Text>
+              <Text className="font-inter-medium text-body-md text-white">Share message</Text>
             </TouchableOpacity>
           </View>
         )}

@@ -19,6 +19,7 @@ module.exports = {
         'brand-green': '#1F4A3B',
         'brand-green-soft': '#DCE9E3',
         'brand-amber': '#FFB448',
+        'brand-error': '#B4483A',
 
         // ── Material Design tokens (dark mode) — mirrors src/theme/colors.ts ──
         primary: '#75daa8',

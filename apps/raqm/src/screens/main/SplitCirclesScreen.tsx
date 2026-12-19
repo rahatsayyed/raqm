@@ -115,38 +115,38 @@ function CircleRow({
   };
 
   return (
-    <View className="bg-surface-container-lowest rounded-xl border border-outline-variant px-md py-md mb-sm">
+    <View className="bg-brand-surface rounded-xl border border-brand-line px-md py-md mb-sm">
       {onUseCircle && (
         <TouchableOpacity className="pb-sm" onPress={() => onUseCircle(circle.id)}>
-          <Text className="font-inter-medium text-body-sm text-primary">Use this circle</Text>
+          <Text className="font-inter-medium text-body-sm text-brand-green">Use this circle</Text>
         </TouchableOpacity>
       )}
       {renaming ? (
         <View className="flex-row items-center">
           <TextInput
             ref={renameRef}
-            className="flex-1 font-inter text-body-md text-on-surface bg-surface rounded-lg border border-outline-variant px-sm py-[6px]"
-            placeholderTextColor={Colors.outline}
+            className="flex-1 font-inter text-body-md text-brand-ink bg-brand-sunken rounded-lg border border-brand-line px-sm py-[6px]"
+            placeholderTextColor={Colors.brandSubtle}
             value={renameValue}
             onChangeText={setRenameValue}
           />
           <TouchableOpacity className="ml-sm" onPress={saveRename} disabled={savingRename}>
-            <Text className="font-inter-medium text-body-sm text-primary">Save</Text>
+            <Text className="font-inter-medium text-body-sm text-brand-green">Save</Text>
           </TouchableOpacity>
           <TouchableOpacity className="ml-sm" onPress={() => setRenaming(false)} disabled={savingRename}>
-            <Text className="font-inter text-body-sm text-on-surface-variant">Cancel</Text>
+            <Text className="font-inter text-body-sm text-brand-muted">Cancel</Text>
           </TouchableOpacity>
         </View>
       ) : (
         <View className="flex-row items-center justify-between">
           <TouchableOpacity className="flex-1" onPress={() => setExpanded((v) => !v)}>
-            <Text className="font-inter-medium text-body-md text-on-surface">{circle.name}</Text>
+            <Text className="font-inter-medium text-body-md text-brand-ink">{circle.name}</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={startRename}>
-            <Text className="font-inter text-body-sm text-primary">Rename</Text>
+            <Text className="font-inter text-body-sm text-brand-green">Rename</Text>
           </TouchableOpacity>
           <TouchableOpacity className="ml-md" onPress={() => onDelete(circle.id)} disabled={deletingThis}>
-            <Text className="font-inter text-body-sm text-error">Delete</Text>
+            <Text className="font-inter text-body-sm text-brand-error">Delete</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -155,29 +155,29 @@ function CircleRow({
         <View className="mt-sm">
           {members.map((m) => (
             <View key={m.id} className="flex-row items-center justify-between py-[6px]">
-              <Text className="font-inter text-body-sm text-on-surface-variant">
+              <Text className="font-inter text-body-sm text-brand-muted">
                 {m.name}{m.phoneNumber ? ` · ${m.phoneNumber}` : ''}
               </Text>
               <TouchableOpacity onPress={() => removeMember(m.id)} disabled={removingMemberId !== null}>
-                <Text className="font-inter text-body-sm text-error">Remove</Text>
+                <Text className="font-inter text-body-sm text-brand-error">Remove</Text>
               </TouchableOpacity>
             </View>
           ))}
 
           <TouchableOpacity className="mt-sm py-[8px]" onPress={addFromContacts} disabled={adding}>
-            <Text className="font-inter text-body-sm text-primary">+ Add from contacts</Text>
+            <Text className="font-inter text-body-sm text-brand-green">+ Add from contacts</Text>
           </TouchableOpacity>
 
           <View className="flex-row items-center mt-sm">
             <TextInput
-              className="flex-1 font-inter text-body-sm text-on-surface bg-surface rounded-lg border border-outline-variant px-sm py-[8px]"
+              className="flex-1 font-inter text-body-sm text-brand-ink bg-brand-sunken rounded-lg border border-brand-line px-sm py-[8px]"
               placeholder="Or type a name…"
-              placeholderTextColor={Colors.outline}
+              placeholderTextColor={Colors.brandSubtle}
               value={manualName}
               onChangeText={setManualName}
             />
-            <TouchableOpacity className="ml-sm px-md py-[8px] bg-primary rounded-lg" onPress={addManual} disabled={adding}>
-              <Text className="font-inter-medium text-body-sm text-on-primary">Add</Text>
+            <TouchableOpacity className="ml-sm px-md py-[8px] bg-brand-green rounded-lg" onPress={addManual} disabled={adding}>
+              <Text className="font-inter-medium text-body-sm text-white">Add</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -218,15 +218,15 @@ export function SplitCirclesScreen({ route, navigation }: MainStackScreenProps<'
 
   if (createStep === 'pick-members') {
     return (
-      <View className="flex-1 bg-background">
+      <View className="flex-1 bg-brand-canvas">
         <View className="flex-row items-center justify-between px-container-margin pt-sm pb-md">
           <TouchableOpacity onPress={() => setCreateStep('closed')}>
-            <Text className="font-inter text-body-md text-primary w-[70px]">✕ Cancel</Text>
+            <Text className="font-inter text-body-md text-brand-green w-[70px]">✕ Cancel</Text>
           </TouchableOpacity>
-          <Text className="font-inter-bold text-title-lg text-on-surface">Add members</Text>
+          <Text className="font-inter-bold text-title-lg text-brand-ink">Add members</Text>
           <View className="w-[60px]" />
         </View>
-        <KeyboardAwareScrollView contentContainerClassName="px-container-margin pb-[48px]" enableOnAndroid keyboardShouldPersistTaps="handled">
+        <KeyboardAwareScrollView contentContainerClassName="px-container-margin pb-[48px]" enableOnAndroid extraScrollHeight={Spacing.lg} keyboardShouldPersistTaps="handled">
           <TouchableOpacity
             className="py-[8px]"
             onPress={async () => {
@@ -239,18 +239,18 @@ export function SplitCirclesScreen({ route, navigation }: MainStackScreenProps<'
               setDraftMembers((prev) => [...prev, picked]);
             }}
           >
-            <Text className="font-inter text-body-sm text-primary">+ Add from contacts</Text>
+            <Text className="font-inter text-body-sm text-brand-green">+ Add from contacts</Text>
           </TouchableOpacity>
           <View className="flex-row items-center mt-sm">
             <TextInput
-              className="flex-1 font-inter text-body-sm text-on-surface bg-surface-container-lowest rounded-lg border border-outline-variant px-sm py-[8px]"
+              className="flex-1 font-inter text-body-sm text-brand-ink bg-brand-surface rounded-lg border border-brand-line px-sm py-[8px]"
               placeholder="Or type a name…"
-              placeholderTextColor={Colors.outline}
+              placeholderTextColor={Colors.brandSubtle}
               value={draftManualName}
               onChangeText={setDraftManualName}
             />
             <TouchableOpacity
-              className="ml-sm px-md py-[8px] bg-primary rounded-lg"
+              className="ml-sm px-md py-[8px] bg-brand-green rounded-lg"
               onPress={() => {
                 const name = draftManualName.trim();
                 if (!name) return;
@@ -262,25 +262,25 @@ export function SplitCirclesScreen({ route, navigation }: MainStackScreenProps<'
                 setDraftManualName('');
               }}
             >
-              <Text className="font-inter-medium text-body-sm text-on-primary">Add</Text>
+              <Text className="font-inter-medium text-body-sm text-white">Add</Text>
             </TouchableOpacity>
           </View>
 
           {draftMembers.map((m, i) => (
             <View key={`${m.name}-${i}`} className="flex-row items-center justify-between py-[6px]">
-              <Text className="font-inter text-body-sm text-on-surface flex-1">{m.name}</Text>
+              <Text className="font-inter text-body-sm text-brand-ink flex-1">{m.name}</Text>
               <TouchableOpacity onPress={() => setDraftMembers((prev) => prev.filter((_, idx) => idx !== i))}>
-                <Text className="font-inter text-body-sm text-error">✕</Text>
+                <Text className="font-inter text-body-sm text-brand-error">✕</Text>
               </TouchableOpacity>
             </View>
           ))}
 
           <TouchableOpacity
-            className={`mt-xl py-md items-center bg-primary rounded-xl ${draftMembers.length === 0 ? 'opacity-40' : ''}`}
+            className={`mt-xl py-md items-center bg-brand-green rounded-xl ${draftMembers.length === 0 ? 'opacity-40' : ''}`}
             disabled={draftMembers.length === 0}
             onPress={() => setCreateStep('name')}
           >
-            <Text className="font-inter-medium text-body-md text-on-primary">Next</Text>
+            <Text className="font-inter-medium text-body-md text-white">Next</Text>
           </TouchableOpacity>
         </KeyboardAwareScrollView>
       </View>
@@ -289,25 +289,25 @@ export function SplitCirclesScreen({ route, navigation }: MainStackScreenProps<'
 
   if (createStep === 'name') {
     return (
-      <View className="flex-1 bg-background">
+      <View className="flex-1 bg-brand-canvas">
         <View className="flex-row items-center justify-between px-container-margin pt-sm pb-md">
           <TouchableOpacity onPress={() => setCreateStep('pick-members')}>
-            <Text className="font-inter text-body-md text-primary w-[70px]">‹ Back</Text>
+            <Text className="font-inter text-body-md text-brand-green w-[70px]">‹ Back</Text>
           </TouchableOpacity>
-          <Text className="font-inter-bold text-title-lg text-on-surface">Name circle</Text>
+          <Text className="font-inter-bold text-title-lg text-brand-ink">Name circle</Text>
           <View className="w-[60px]" />
         </View>
-        <KeyboardAwareScrollView contentContainerClassName="px-container-margin pb-[48px]" enableOnAndroid keyboardShouldPersistTaps="handled">
+        <KeyboardAwareScrollView contentContainerClassName="px-container-margin pb-[48px]" enableOnAndroid extraScrollHeight={Spacing.lg} keyboardShouldPersistTaps="handled">
           <TextInput
-            className="font-inter text-body-md text-on-surface bg-surface-container-lowest rounded-xl border border-outline-variant px-md py-[12px]"
+            className="font-inter text-body-md text-brand-ink bg-brand-surface rounded-xl border border-brand-line px-md py-[12px]"
             placeholder="e.g. Goa Trip"
-            placeholderTextColor={Colors.outline}
+            placeholderTextColor={Colors.brandSubtle}
             value={draftCircleName}
             onChangeText={setDraftCircleName}
           />
-          <Text className="font-mono text-label-sm text-on-surface-variant mt-lg mb-sm">{draftMembers.length} members</Text>
+          <Text className="font-mono text-label-sm text-brand-muted mt-lg mb-sm">{draftMembers.length} members</Text>
           <TouchableOpacity
-            className={`mt-xl py-md items-center bg-primary rounded-xl ${!draftCircleName.trim() || creatingCircle ? 'opacity-40' : ''}`}
+            className={`mt-xl py-md items-center bg-brand-green rounded-xl ${!draftCircleName.trim() || creatingCircle ? 'opacity-40' : ''}`}
             disabled={!draftCircleName.trim() || creatingCircle}
             onPress={async () => {
               if (creatingCircle) return;
@@ -326,7 +326,7 @@ export function SplitCirclesScreen({ route, navigation }: MainStackScreenProps<'
               }
             }}
           >
-            <Text className="font-inter-medium text-body-md text-on-primary">Save circle</Text>
+            <Text className="font-inter-medium text-body-md text-white">Save circle</Text>
           </TouchableOpacity>
         </KeyboardAwareScrollView>
       </View>
@@ -334,12 +334,12 @@ export function SplitCirclesScreen({ route, navigation }: MainStackScreenProps<'
   }
 
   return (
-    <View className="flex-1 bg-background">
+    <View className="flex-1 bg-brand-canvas">
       <View className="flex-row items-center justify-between px-container-margin pt-sm pb-md">
         <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Text className="font-inter text-body-md text-primary w-[70px]">‹ Back</Text>
+          <Text className="font-inter text-body-md text-brand-green w-[70px]">‹ Back</Text>
         </TouchableOpacity>
-        <Text className="font-inter-bold text-title-lg text-on-surface">Circles</Text>
+        <Text className="font-inter-bold text-title-lg text-brand-ink">Circles</Text>
         <View className="w-[60px]" />
       </View>
 
@@ -366,7 +366,7 @@ export function SplitCirclesScreen({ route, navigation }: MainStackScreenProps<'
         ))}
 
         <TouchableOpacity
-          className="mt-lg py-md items-center bg-primary rounded-xl"
+          className="mt-lg py-md items-center bg-brand-green rounded-xl"
           onPress={() => {
             setDraftMembers([]);
             setDraftManualName('');
@@ -374,7 +374,7 @@ export function SplitCirclesScreen({ route, navigation }: MainStackScreenProps<'
             setCreateStep('pick-members');
           }}
         >
-          <Text className="font-inter-medium text-body-md text-on-primary">+ Create circle</Text>
+          <Text className="font-inter-medium text-body-md text-white">+ Create circle</Text>
         </TouchableOpacity>
       </KeyboardAwareScrollView>
     </View>

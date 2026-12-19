@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, TextInput } from 'react-native';
-import { Colors } from '../../theme';
+import React, { useEffect, useRef, useState } from 'react';
+import { View, Text, TouchableOpacity, TextInput } from 'react-native';
+import { KeyboardAwareScrollView } from '../../components/KeyboardAwareScrollView';
+import { Colors, Spacing } from '../../theme';
 import { MainStackScreenProps } from '../../navigation/types';
 import { getCategories, getSubcategories, addCategory, addSubcategory } from '../../db/database';
 import type { Category, Subcategory } from '../../db/database';
@@ -18,6 +19,20 @@ export function CategoryPickerScreen({ route, navigation }: MainStackScreenProps
 
   const [addingSubFor, setAddingSubFor] = useState<number | null>(null);
   const [newSubcategoryName, setNewSubcategoryName] = useState('');
+  const categoryNameRef = useRef<TextInput>(null);
+  const subcategoryNameRef = useRef<TextInput>(null);
+
+  useEffect(() => {
+    if (!showAddCategory) return;
+    const timer = setTimeout(() => categoryNameRef.current?.focus(), 80);
+    return () => clearTimeout(timer);
+  }, [showAddCategory]);
+
+  useEffect(() => {
+    if (addingSubFor === null) return;
+    const timer = setTimeout(() => subcategoryNameRef.current?.focus(), 80);
+    return () => clearTimeout(timer);
+  }, [addingSubFor]);
 
   const refreshCategories = () => {
     getCategories(direction).then(setCategories);
@@ -91,54 +106,54 @@ export function CategoryPickerScreen({ route, navigation }: MainStackScreenProps
   };
 
   return (
-    <View className="flex-1 bg-background">
+    <View className="flex-1 bg-brand-canvas">
       <View className="flex-row items-center justify-between px-container-margin pt-sm pb-md">
         <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Text className="font-inter text-body-md text-primary w-[70px]">✕ Close</Text>
+          <Text className="font-inter text-body-md text-brand-green w-[70px]">✕ Close</Text>
         </TouchableOpacity>
-        <Text className="font-inter-bold text-title-lg text-on-surface">Pick a category</Text>
+        <Text className="font-inter-bold text-title-lg text-brand-ink">Pick a category</Text>
         <View className="w-[60px]" />
       </View>
 
-      <ScrollView contentContainerClassName="px-container-margin pb-[48px] gap-sm" showsVerticalScrollIndicator={false}>
+      <KeyboardAwareScrollView enableOnAndroid extraScrollHeight={Spacing.lg} keyboardShouldPersistTaps="handled" contentContainerClassName="px-container-margin pb-[48px] gap-sm" showsVerticalScrollIndicator={false}>
         {categories.map((cat) => {
           const expanded = expandedId === cat.id;
           const subs = subcategoriesByCategory[cat.id] ?? [];
           return (
-            <View key={cat.id} className="bg-surface-container-lowest rounded-xl border border-outline-variant overflow-hidden">
+            <View key={cat.id} className="bg-brand-surface rounded-xl border border-brand-line overflow-hidden">
               <TouchableOpacity className="flex-row items-center gap-md px-md py-[14px]" onPress={() => handleSelectCategory(cat.id)}>
                 <Text className="text-[22px]">{cat.emoji}</Text>
-                <Text className="font-inter-medium text-body-md text-on-surface flex-1">{cat.name}</Text>
+                <Text className="font-inter-medium text-body-md text-brand-ink flex-1">{cat.name}</Text>
                 <TouchableOpacity onPress={() => toggleExpand(cat.id)} hitSlop={8}>
-                  <Text className="font-inter text-body-md text-on-surface-variant px-xs">{expanded ? '︿' : '﹀'}</Text>
+                  <Text className="font-inter text-body-md text-brand-muted px-xs">{expanded ? '︿' : '﹀'}</Text>
                 </TouchableOpacity>
               </TouchableOpacity>
 
               {expanded && (
-                <View className="border-t border-outline-variant">
+                <View className="border-t border-brand-line">
                   {subs.map((sub) => (
                     <TouchableOpacity
                       key={sub.id}
                       className="px-md py-[12px] pl-[48px]"
                       onPress={() => handleSelectSubcategory(cat.id, sub.id)}
                     >
-                      <Text className="font-inter text-body-sm text-on-surface-variant">{sub.name}</Text>
+                      <Text className="font-inter text-body-sm text-brand-muted">{sub.name}</Text>
                     </TouchableOpacity>
                   ))}
 
                   {addingSubFor === cat.id ? (
                     <View className="flex-row gap-sm items-center px-md py-[10px] pl-[48px]">
                       <TextInput
-                        className="flex-1 font-inter text-body-sm text-on-surface bg-surface-variant rounded-md px-sm py-[6px]"
+                        ref={subcategoryNameRef}
+                        className="flex-1 font-inter text-body-sm text-brand-ink bg-brand-sunken rounded-md px-sm py-[6px]"
                         placeholder="Sub-category name…"
-                        placeholderTextColor={Colors.outline}
+                        placeholderTextColor={Colors.brandSubtle}
                         value={newSubcategoryName}
                         onChangeText={setNewSubcategoryName}
-                        autoFocus
                         onSubmitEditing={() => handleAddSubcategory(cat.id)}
                       />
-                      <TouchableOpacity onPress={() => handleAddSubcategory(cat.id)} className="px-sm py-[6px] bg-primary rounded-md">
-                        <Text className="font-mono text-label-sm text-on-primary tracking-[0]">Add</Text>
+                      <TouchableOpacity onPress={() => handleAddSubcategory(cat.id)} className="px-sm py-[6px] bg-brand-green rounded-md">
+                        <Text className="font-mono text-label-sm text-white tracking-[0]">Add</Text>
                       </TouchableOpacity>
                     </View>
                   ) : (
@@ -146,7 +161,7 @@ export function CategoryPickerScreen({ route, navigation }: MainStackScreenProps
                       className="px-md py-[12px] pl-[48px]"
                       onPress={() => { setAddingSubFor(cat.id); setNewSubcategoryName(''); }}
                     >
-                      <Text className="font-inter text-body-sm text-primary">+ New sub-category</Text>
+                      <Text className="font-inter text-body-sm text-brand-green">+ New sub-category</Text>
                     </TouchableOpacity>
                   )}
                 </View>
@@ -156,44 +171,44 @@ export function CategoryPickerScreen({ route, navigation }: MainStackScreenProps
         })}
 
         {showAddCategory ? (
-          <View className="mt-sm p-md bg-surface-container-lowest rounded-xl border border-outline-variant gap-md">
+          <View className="mt-sm p-md bg-brand-surface rounded-xl border border-brand-line gap-md">
             <View className="flex-row gap-sm">
               <TextInput
-                className="w-[56px] text-center font-inter text-body-md text-on-surface bg-surface-variant rounded-md py-[8px]"
+                className="w-[56px] text-center font-inter text-body-md text-brand-ink bg-brand-sunken rounded-md py-[8px]"
                 placeholder="📦"
-                placeholderTextColor={Colors.outline}
+                placeholderTextColor={Colors.brandSubtle}
                 value={newCategoryEmoji}
                 onChangeText={setNewCategoryEmoji}
                 maxLength={4}
               />
               <TextInput
-                className="flex-1 font-inter text-body-md text-on-surface bg-surface-variant rounded-md px-md py-[8px]"
+                className="flex-1 font-inter text-body-md text-brand-ink bg-brand-sunken rounded-md px-md py-[8px]"
+                ref={categoryNameRef}
                 placeholder="Category name…"
-                placeholderTextColor={Colors.outline}
+                placeholderTextColor={Colors.brandSubtle}
                 value={newCategoryName}
                 onChangeText={setNewCategoryName}
-                autoFocus
                 onSubmitEditing={handleAddCategory}
               />
             </View>
             <View className="flex-row justify-end gap-md">
               <TouchableOpacity onPress={() => setShowAddCategory(false)} className="py-[8px] px-md">
-                <Text className="font-inter text-body-sm text-on-surface-variant">Cancel</Text>
+                <Text className="font-inter text-body-sm text-brand-muted">Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={handleAddCategory} className="py-[8px] px-md bg-primary rounded-md">
-                <Text className="font-inter-medium text-body-sm text-on-primary">Add</Text>
+              <TouchableOpacity onPress={handleAddCategory} className="py-[8px] px-md bg-brand-green rounded-md">
+                <Text className="font-inter-medium text-body-sm text-white">Add</Text>
               </TouchableOpacity>
             </View>
           </View>
         ) : (
           <TouchableOpacity
-            className="mt-sm py-md items-center rounded-xl border border-outline-variant border-dashed"
+            className="mt-sm py-md items-center rounded-xl border border-brand-line border-dashed"
             onPress={() => setShowAddCategory(true)}
           >
-            <Text className="font-inter-medium text-body-md text-primary">+ New category</Text>
+            <Text className="font-inter-medium text-body-md text-brand-green">+ New category</Text>
           </TouchableOpacity>
         )}
-      </ScrollView>
+      </KeyboardAwareScrollView>
     </View>
   );
 }

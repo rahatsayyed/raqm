@@ -51,12 +51,12 @@ export function SplitReviewScreen({ route, navigation }: MainStackScreenProps<'S
   };
 
   return (
-    <View className="flex-1 bg-background">
+    <View className="flex-1 bg-brand-canvas">
       <View className="flex-row items-center justify-between px-container-margin pt-sm pb-md">
         <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Text className="font-inter text-body-md text-primary w-[70px]">‹ Back</Text>
+          <Text className="font-inter text-body-md text-brand-green w-[70px]">‹ Back</Text>
         </TouchableOpacity>
-        <Text className="font-inter-bold text-title-lg text-on-surface">Review Split</Text>
+        <Text className="font-inter-bold text-title-lg text-brand-ink">Review Split</Text>
         <View className="w-[60px]" />
       </View>
 
@@ -66,25 +66,25 @@ export function SplitReviewScreen({ route, navigation }: MainStackScreenProps<'S
         enableOnAndroid
         keyboardShouldPersistTaps="handled"
       >
-        <Text className="font-inter-bold text-title-md text-on-surface">{title}</Text>
-        {description && <Text className="font-inter text-body-sm text-on-surface-variant mt-sm">{description}</Text>}
-        <Text className="font-mono-medium text-numeric-lg text-on-surface mt-sm">{formatAmount(totalAmount)}</Text>
+        <Text className="font-inter-bold text-title-md text-brand-ink">{title}</Text>
+        {description && <Text className="font-inter text-body-sm text-brand-muted mt-sm">{description}</Text>}
+        <Text className="font-mono-medium text-numeric-lg text-brand-ink mt-sm">{formatAmount(totalAmount)}</Text>
 
-        <Text className="font-mono text-label-sm text-on-surface-variant mt-lg mb-sm">Participants</Text>
+        <Text className="font-mono text-label-sm text-brand-muted mt-lg mb-sm">Participants</Text>
         {participants.map((p, i) => (
           <View key={i} className="flex-row items-center justify-between py-[6px]">
-            <Text className="font-inter text-body-sm text-on-surface">{p.isSelf ? 'You' : p.name}</Text>
-            <Text className="font-mono text-body-sm text-on-surface-variant">{formatAmount(p.shareAmount)}</Text>
+            <Text className="font-inter text-body-sm text-brand-ink">{p.isSelf ? 'You' : p.name}</Text>
+            <Text className="font-mono text-body-sm text-brand-muted">{formatAmount(p.shareAmount)}</Text>
           </View>
         ))}
 
         <View className="flex-row items-center justify-between mt-lg">
-          <Text className="font-inter text-body-md text-on-surface">Auto-remind participants</Text>
+          <Text className="font-inter text-body-md text-brand-ink">Auto-remind participants</Text>
           <TouchableOpacity
-            className={`px-md py-[6px] rounded-lg ${autoRemind ? 'bg-primary' : 'bg-surface-container-lowest border border-outline-variant'}`}
+            className={`px-md py-[6px] rounded-lg ${autoRemind ? 'bg-brand-green' : 'bg-brand-surface border border-brand-line'}`}
             onPress={() => setAutoRemind((v) => !v)}
           >
-            <Text className={`font-inter-medium text-body-sm ${autoRemind ? 'text-on-primary' : 'text-on-surface'}`}>
+            <Text className={`font-inter-medium text-body-sm ${autoRemind ? 'text-white' : 'text-brand-ink'}`}>
               {autoRemind ? 'On' : 'Off'}
             </Text>
           </TouchableOpacity>
@@ -92,15 +92,15 @@ export function SplitReviewScreen({ route, navigation }: MainStackScreenProps<'S
 
         {autoRemind && (
           <View className="mt-md">
-            <Text className="font-mono text-label-sm text-on-surface-variant mb-sm">Remind every</Text>
+            <Text className="font-mono text-label-sm text-brand-muted mb-sm">Remind every</Text>
             <View className="flex-row flex-wrap gap-sm">
               {CADENCE_OPTIONS.map((opt) => (
                 <TouchableOpacity
                   key={opt.label}
-                  className={`px-md py-[8px] rounded-lg ${cadenceDays === opt.days ? 'bg-primary' : 'bg-surface-container-lowest border border-outline-variant'}`}
+                  className={`px-md py-[8px] rounded-lg ${cadenceDays === opt.days ? 'bg-brand-green' : 'bg-brand-surface border border-brand-line'}`}
                   onPress={() => setCadenceDays(opt.days)}
                 >
-                  <Text className={`font-inter-medium text-body-sm ${cadenceDays === opt.days ? 'text-on-primary' : 'text-on-surface'}`}>
+                  <Text className={`font-inter-medium text-body-sm ${cadenceDays === opt.days ? 'text-white' : 'text-brand-ink'}`}>
                     {opt.label}
                   </Text>
                 </TouchableOpacity>
@@ -110,11 +110,11 @@ export function SplitReviewScreen({ route, navigation }: MainStackScreenProps<'S
         )}
 
         <TouchableOpacity
-          className={`mt-xl py-md items-center bg-primary rounded-xl ${saving ? 'opacity-40' : ''}`}
+          className={`mt-xl py-md items-center bg-brand-green rounded-xl ${saving ? 'opacity-40' : ''}`}
           onPress={confirmCreate}
           disabled={saving}
         >
-          <Text className="font-inter-medium text-body-md text-on-primary">Confirm & Create</Text>
+          <Text className="font-inter-medium text-body-md text-white">Confirm & Create</Text>
         </TouchableOpacity>
       </KeyboardAwareScrollView>
     </View>

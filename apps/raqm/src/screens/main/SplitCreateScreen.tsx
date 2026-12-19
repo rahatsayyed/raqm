@@ -256,12 +256,12 @@ export function SplitCreateScreen({ route, navigation }: MainStackScreenProps<'S
   };
 
   return (
-    <View className="flex-1 bg-background">
+    <View className="flex-1 bg-brand-canvas">
       <View className="flex-row items-center justify-between px-container-margin pt-sm pb-md">
         <TouchableOpacity onPress={close}>
-          <Text className="font-inter text-body-md text-primary w-[70px]">✕ Close</Text>
+          <Text className="font-inter text-body-md text-brand-green w-[70px]">✕ Close</Text>
         </TouchableOpacity>
-        <Text className="font-inter-bold text-title-lg text-on-surface">New Split</Text>
+        <Text className="font-inter-bold text-title-lg text-brand-ink">New Split</Text>
         <View className="w-[60px]" />
       </View>
 
@@ -272,21 +272,21 @@ export function SplitCreateScreen({ route, navigation }: MainStackScreenProps<'S
         extraScrollHeight={Spacing.lg}
         keyboardShouldPersistTaps="handled"
       >
-        <Text className="font-mono text-label-sm text-on-surface-variant mt-lg mb-sm">Title</Text>
+        <Text className="font-mono text-label-sm text-brand-muted mt-lg mb-sm">Title</Text>
         <TextInput
           ref={titleRef}
-          className="font-inter text-body-md text-on-surface bg-surface-container-lowest rounded-xl border border-outline-variant px-md py-[12px]"
+          className="font-inter text-body-md text-brand-ink bg-brand-surface rounded-xl border border-brand-line px-md py-[12px]"
           placeholder="e.g. Dinner at Truffles"
-          placeholderTextColor={Colors.outline}
+          placeholderTextColor={Colors.brandSubtle}
           value={title}
           onChangeText={setTitle}
         />
 
-        <Text className="font-mono text-label-sm text-on-surface-variant mt-lg mb-sm">Total amount</Text>
+        <Text className="font-mono text-label-sm text-brand-muted mt-lg mb-sm">Total amount</Text>
         <TextInput
-          className="font-mono-medium text-numeric-lg text-on-surface bg-surface-container-lowest rounded-xl border border-outline-variant px-md py-md"
+          className="font-mono-medium text-numeric-lg text-brand-ink bg-brand-surface rounded-xl border border-brand-line px-md py-md"
           placeholder="0"
-          placeholderTextColor={Colors.outline}
+          placeholderTextColor={Colors.brandSubtle}
           value={amount}
           onChangeText={(v) => {
             totalTouchedRef.current = true;
@@ -295,79 +295,79 @@ export function SplitCreateScreen({ route, navigation }: MainStackScreenProps<'S
           keyboardType="decimal-pad"
         />
 
-        <Text className="font-mono text-label-sm text-on-surface-variant mt-lg mb-sm">Description (optional)</Text>
+        <Text className="font-mono text-label-sm text-brand-muted mt-lg mb-sm">Description (optional)</Text>
         <TextInput
-          className="font-inter text-body-md text-on-surface bg-surface-container-lowest rounded-xl border border-outline-variant px-md py-[12px]"
+          className="font-inter text-body-md text-brand-ink bg-brand-surface rounded-xl border border-brand-line px-md py-[12px]"
           placeholder="What's this for?"
-          placeholderTextColor={Colors.outline}
+          placeholderTextColor={Colors.brandSubtle}
           value={description}
           onChangeText={setDescription}
           multiline
         />
 
-        <Text className="font-mono text-label-sm text-on-surface-variant mt-lg mb-sm">Link a transaction (optional)</Text>
+        <Text className="font-mono text-label-sm text-brand-muted mt-lg mb-sm">Link a transaction (optional)</Text>
         {linkedTx ? (
-          <View className="flex-row items-center justify-between bg-surface-container-lowest rounded-xl border border-outline-variant px-md py-[12px]">
+          <View className="flex-row items-center justify-between bg-brand-surface rounded-xl border border-brand-line px-md py-[12px]">
             <View className="flex-1">
-              <Text className="font-inter text-body-sm text-on-surface" numberOfLines={1}>{linkedTx.merchantDisplay ?? linkedTx.bankName}</Text>
-              <Text className="font-mono text-body-sm text-on-surface-variant">{formatAmount(linkedTx.amount)}</Text>
+              <Text className="font-inter text-body-sm text-brand-ink" numberOfLines={1}>{linkedTx.merchantDisplay ?? linkedTx.bankName}</Text>
+              <Text className="font-mono text-body-sm text-brand-muted">{formatAmount(linkedTx.amount)}</Text>
             </View>
             <TouchableOpacity className="ml-sm" onPress={() => setSourceTxId(null)}>
-              <Text className="font-inter text-body-sm text-error">Remove</Text>
+              <Text className="font-inter text-body-sm text-brand-error">Remove</Text>
             </TouchableOpacity>
           </View>
         ) : (
           <TouchableOpacity className="py-[8px]" onPress={() => setLinkSheetVisible(true)}>
-            <Text className="font-inter text-body-sm text-primary">+ Link a transaction</Text>
+            <Text className="font-inter text-body-sm text-brand-green">+ Link a transaction</Text>
           </TouchableOpacity>
         )}
 
-        <Text className="font-mono text-label-sm text-on-surface-variant mt-lg mb-sm">Participants</Text>
+        <Text className="font-mono text-label-sm text-brand-muted mt-lg mb-sm">Participants</Text>
         {circles.map((c) => (
           <TouchableOpacity
             key={c.id}
             className="py-[8px]"
             onPress={() => addFromCircle(c)}
           >
-            <Text className="font-inter text-body-sm text-primary">+ Use "{c.name}"</Text>
+            <Text className="font-inter text-body-sm text-brand-green">+ Use "{c.name}"</Text>
           </TouchableOpacity>
         ))}
         <TouchableOpacity className="py-[8px]" onPress={addFromContacts}>
-          <Text className="font-inter text-body-sm text-primary">+ Add from contacts</Text>
+          <Text className="font-inter text-body-sm text-brand-green">+ Add from contacts</Text>
         </TouchableOpacity>
         <TouchableOpacity
           className="py-[8px]"
           onPress={() => navigation.navigate('SplitCircles', { returnTo: 'SplitCreate' })}
         >
-          <Text className="font-inter text-body-sm text-primary">+ Create new circle</Text>
+          <Text className="font-inter text-body-sm text-brand-green">+ Create new circle</Text>
         </TouchableOpacity>
         <View className="flex-row items-center mt-sm">
           <TextInput
-            className="flex-1 font-inter text-body-sm text-on-surface bg-surface-container-lowest rounded-lg border border-outline-variant px-sm py-[8px]"
+            className="flex-1 font-inter text-body-sm text-brand-ink bg-brand-surface rounded-lg border border-brand-line px-sm py-[8px]"
             placeholder="Or type a name…"
-            placeholderTextColor={Colors.outline}
+            placeholderTextColor={Colors.brandSubtle}
             value={manualName}
             onChangeText={setManualName}
           />
-          <TouchableOpacity className="ml-sm px-md py-[8px] bg-primary rounded-lg" onPress={addManual}>
-            <Text className="font-inter-medium text-body-sm text-on-primary">Add</Text>
+          <TouchableOpacity className="ml-sm px-md py-[8px] bg-brand-green rounded-lg" onPress={addManual}>
+            <Text className="font-inter-medium text-body-sm text-white">Add</Text>
           </TouchableOpacity>
         </View>
 
         {participants.length > 0 && (
           <View className="mt-md">
-            <View className="flex-row bg-surface-container-lowest rounded-xl border border-outline-variant mt-md p-[4px]">
+            <View className="flex-row bg-brand-surface rounded-xl border border-brand-line mt-md p-[4px]">
               {(['equal', 'exact', 'percentage', 'shares'] as SplitMode[]).map((m) => (
                 <TouchableOpacity
                   key={m}
-                  className={`flex-1 py-[8px] items-center rounded-lg ${mode === m ? 'bg-primary' : ''}`}
+                  className={`flex-1 py-[8px] items-center rounded-lg ${mode === m ? 'bg-brand-green' : ''}`}
                   onPress={() => {
                     setMode(m);
                     setPinned(new Map());
                     setParticipants((prev) => prev.map((p) => ({ ...p, shareText: '' })));
                   }}
                 >
-                  <Text className={`font-inter-medium text-body-sm ${mode === m ? 'text-on-primary' : 'text-on-surface-variant'}`}>
+                  <Text className={`font-inter-medium text-body-sm ${mode === m ? 'text-white' : 'text-brand-muted'}`}>
                     {m === 'equal' ? 'Equal' : m === 'exact' ? 'Exact' : m === 'percentage' ? 'Percentage' : 'Shares'}
                   </Text>
                 </TouchableOpacity>
@@ -375,37 +375,37 @@ export function SplitCreateScreen({ route, navigation }: MainStackScreenProps<'S
             </View>
             {participants.map((p, i) => (
               <View key={p.isSelf ? 'self' : `${p.name}-${i}`} className="flex-row items-center justify-between py-[6px]">
-                <Text className="font-inter text-body-sm text-on-surface flex-1">{p.isSelf ? 'You' : p.name}</Text>
+                <Text className="font-inter text-body-sm text-brand-ink flex-1">{p.isSelf ? 'You' : p.name}</Text>
                 {mode === 'equal' ? (
-                  <Text className="font-mono text-body-sm text-on-surface-variant">{formatAmount(p.shareAmount)}</Text>
+                  <Text className="font-mono text-body-sm text-brand-muted">{formatAmount(p.shareAmount)}</Text>
                 ) : mode === 'shares' ? (
                   <TextInput
-                    className="w-[70px] font-mono text-body-sm text-on-surface bg-surface rounded-lg border border-outline-variant px-sm py-[6px] text-right"
+                    className="w-[70px] font-mono text-body-sm text-brand-ink bg-brand-sunken rounded-lg border border-brand-line px-sm py-[6px] text-right"
                     keyboardType="decimal-pad"
                     placeholder="1"
-                    placeholderTextColor={Colors.outline}
+                    placeholderTextColor={Colors.brandSubtle}
                     value={p.shareText}
                     onChangeText={(v) => setShare(i, v)}
                   />
                 ) : (
                   <TextInput
-                    className="w-[90px] font-mono text-body-sm text-on-surface bg-surface rounded-lg border border-outline-variant px-sm py-[6px] text-right"
+                    className="w-[90px] font-mono text-body-sm text-brand-ink bg-brand-sunken rounded-lg border border-brand-line px-sm py-[6px] text-right"
                     keyboardType="decimal-pad"
                     placeholder={mode === 'percentage' ? '0%' : '0'}
-                    placeholderTextColor={Colors.outline}
+                    placeholderTextColor={Colors.brandSubtle}
                     value={p.shareText}
                     onChangeText={(v) => setShare(i, v)}
                   />
                 )}
                 {!p.isSelf && (
                   <TouchableOpacity className="ml-sm" onPress={() => removeParticipant(i)}>
-                    <Text className="font-inter text-body-sm text-error">✕</Text>
+                    <Text className="font-inter text-body-sm text-brand-error">✕</Text>
                   </TouchableOpacity>
                 )}
               </View>
             ))}
             {!sharesValid && (
-              <Text className="font-inter text-body-sm text-error mt-sm">
+              <Text className="font-inter text-body-sm text-brand-error mt-sm">
                 {mode === 'percentage' ? 'Percentages must add up to exactly 100%.' : 'Shares must add up to the total.'}
               </Text>
             )}
@@ -413,46 +413,46 @@ export function SplitCreateScreen({ route, navigation }: MainStackScreenProps<'S
         )}
 
         {upiMissing && (
-          <View className="mt-xl bg-surface-container-lowest rounded-xl border border-outline-variant px-md py-md">
-            <Text className="font-inter-medium text-body-md text-on-surface">Add your UPI ID</Text>
-            <Text className="font-inter text-body-sm text-on-surface-variant mt-xs">
+          <View className="mt-xl bg-brand-surface rounded-xl border border-brand-line px-md py-md">
+            <Text className="font-inter-medium text-body-md text-brand-ink">Add your UPI ID</Text>
+            <Text className="font-inter text-body-sm text-brand-muted mt-xs">
               Friends get a pay link and QR for it. You can skip this and add it later.
             </Text>
             <View className="flex-row items-center mt-sm">
               <TextInput
-                className="flex-1 font-inter text-body-sm text-on-surface bg-surface rounded-lg border border-outline-variant px-sm py-[8px]"
+                className="flex-1 font-inter text-body-sm text-brand-ink bg-brand-sunken rounded-lg border border-brand-line px-sm py-[8px]"
                 placeholder="name@bank"
-                placeholderTextColor={Colors.outline}
+                placeholderTextColor={Colors.brandSubtle}
                 value={upiDraft}
                 onChangeText={setUpiDraft}
                 autoCapitalize="none"
                 autoCorrect={false}
               />
               <TouchableOpacity
-                className={`ml-sm px-md py-[8px] bg-primary rounded-lg ${!upiValid || upiSaving ? 'opacity-40' : ''}`}
+                className={`ml-sm px-md py-[8px] bg-brand-green rounded-lg ${!upiValid || upiSaving ? 'opacity-40' : ''}`}
                 disabled={!upiValid || upiSaving}
                 onPress={saveUpi}
               >
-                <Text className="font-inter-medium text-body-sm text-on-primary">Save</Text>
+                <Text className="font-inter-medium text-body-sm text-white">Save</Text>
               </TouchableOpacity>
             </View>
           </View>
         )}
 
         <TouchableOpacity
-          className={`mt-xl py-md items-center bg-primary rounded-xl ${!canSave ? 'opacity-40' : ''}`}
+          className={`mt-xl py-md items-center bg-brand-green rounded-xl ${!canSave ? 'opacity-40' : ''}`}
           onPress={goToReview}
           disabled={!canSave}
         >
-          <Text className="font-inter-medium text-body-md text-on-primary">Save split</Text>
+          <Text className="font-inter-medium text-body-md text-white">Save split</Text>
         </TouchableOpacity>
       </KeyboardAwareScrollView>
 
-      <BottomSheet visible={linkSheetVisible} onClose={() => setLinkSheetVisible(false)}>
+      <BottomSheet light visible={linkSheetVisible} onClose={() => setLinkSheetVisible(false)}>
         <View className="px-container-margin pb-lg">
-          <Text className="font-inter-bold text-title-md text-on-surface mb-md">Link a transaction</Text>
+          <Text className="font-inter-bold text-title-md text-brand-ink mb-md">Link a transaction</Text>
           {expenseCandidates.length === 0 && (
-            <Text className="font-inter text-body-sm text-on-surface-variant">No expense transactions found.</Text>
+            <Text className="font-inter text-body-sm text-brand-muted">No expense transactions found.</Text>
           )}
           {expenseCandidates.map((t) => (
             <TouchableOpacity
@@ -467,10 +467,10 @@ export function SplitCreateScreen({ route, navigation }: MainStackScreenProps<'S
               }}
             >
               <View>
-                <Text className="font-inter text-body-sm text-on-surface">{t.merchantDisplay ?? t.bankName}</Text>
-                <Text className="font-inter text-body-sm text-on-surface-variant">{new Date(t.timestamp).toLocaleDateString()}</Text>
+                <Text className="font-inter text-body-sm text-brand-ink">{t.merchantDisplay ?? t.bankName}</Text>
+                <Text className="font-inter text-body-sm text-brand-muted">{new Date(t.timestamp).toLocaleDateString()}</Text>
               </View>
-              <Text className="font-mono text-body-sm text-on-surface">{formatAmount(t.amount)}</Text>
+              <Text className="font-mono text-body-sm text-brand-ink">{formatAmount(t.amount)}</Text>
             </TouchableOpacity>
           ))}
         </View>

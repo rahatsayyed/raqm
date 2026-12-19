@@ -392,18 +392,18 @@ export function TransactionDetailScreen({
 
   if (deleting && snapshot) {
     return (
-      <View className="flex-1 bg-background">
+      <View className="flex-1 bg-brand-canvas">
         <View className="flex-row justify-between items-center px-container-margin pt-sm pb-sm">
           <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={8}>
-            <BackIcon color={Colors.onSurface} size={22} />
+            <BackIcon color={Colors.brandInk} size={22} />
           </TouchableOpacity>
         </View>
-        <View className="absolute left-container-margin right-container-margin bottom-xl flex-row justify-between items-center bg-bg-surface-raised rounded-xl px-md py-md border border-border-subtle">
-          <Text className="font-inter text-body-standard text-ink-headline">
+        <View className="absolute left-container-margin right-container-margin bottom-xl flex-row justify-between items-center bg-brand-surface rounded-xl px-md py-md border border-brand-line">
+          <Text className="font-inter text-body-standard text-brand-ink">
             Transaction deleted
           </Text>
           <TouchableOpacity onPress={() => handleUndo(snapshot.id)}>
-            <Text className="font-inter-medium text-body-standard text-primary">
+            <Text className="font-inter-medium text-body-standard text-brand-green">
               UNDO
             </Text>
           </TouchableOpacity>
@@ -414,18 +414,18 @@ export function TransactionDetailScreen({
 
   if (!tx) {
     if (!fallbackChecked) {
-      return <View className="flex-1 bg-background" />;
+      return <View className="flex-1 bg-brand-canvas" />;
     }
     return (
-      <View className="flex-1 bg-background">
+      <View className="flex-1 bg-brand-canvas">
         <TouchableOpacity
           onPress={() => navigation.goBack()}
           className="flex-row justify-between items-center px-container-margin pt-sm pb-sm"
           hitSlop={8}
         >
-          <BackIcon color={Colors.onSurface} size={22} />
+          <BackIcon color={Colors.brandInk} size={22} />
         </TouchableOpacity>
-        <Text className="font-inter-bold text-headline-sm text-on-surface mt-md mx-container-margin">
+        <Text className="font-inter-bold text-headline-sm text-brand-ink mt-md mx-container-margin">
           Transaction not found
         </Text>
       </View>
@@ -573,16 +573,16 @@ export function TransactionDetailScreen({
   };
 
   return (
-    <View className="flex-1 bg-background">
+    <View className="flex-1 bg-brand-canvas">
       <View className="flex-row justify-between items-center px-container-margin pt-sm pb-sm">
         <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={8}>
-          <BackIcon color={Colors.onSurface} size={22} />
+          <BackIcon color={Colors.brandInk} size={22} />
         </TouchableOpacity>
-        <Text className="font-inter-semibold text-section-header text-on-surface uppercase">
+        <Text className="font-inter-semibold text-section-header text-brand-ink uppercase">
           Transaction
         </Text>
         <TouchableOpacity onPress={() => setActionsVisible(true)} hitSlop={8}>
-          <MoreVertIcon color={Colors.onSurface} size={22} />
+          <MoreVertIcon color={Colors.brandInk} size={22} />
         </TouchableOpacity>
       </View>
 
@@ -595,7 +595,7 @@ export function TransactionDetailScreen({
         keyboardShouldPersistTaps="handled"
       >
         {/* Hero */}
-        <Text className="font-inter-semibold text-label-caps text-primary mb-lg">
+        <Text className="font-inter-semibold text-label-caps text-brand-green mb-lg">
           TRANSACTION STORY
         </Text>
         
@@ -603,7 +603,7 @@ export function TransactionDetailScreen({
           onPress={() => setMerchantSheetVisible(true)}
           activeOpacity={0.7}
         >
-          <Text className="font-Inter text-xl text-on-surface mt-xs">
+          <Text className="font-Inter text-xl text-brand-ink mt-xs">
             {tx.merchantDisplay || accountLabel(tx.bankName, tx.accountLast4, accountLabels)}
           </Text>
         </TouchableOpacity>
@@ -615,7 +615,7 @@ export function TransactionDetailScreen({
             amount={tx.amount}
             currency={tx.currency}
             scope="detail"
-            className={`font-mono-medium text-metric-hero ${credit ? "text-primary" : "text-on-surface"}`}
+            className={`font-mono-medium text-metric-hero ${credit ? "text-brand-green" : "text-brand-ink"}`}
           />
         </TouchableOpacity>
         <View className="flex-row items-center gap-sm flex-wrap">
@@ -624,8 +624,8 @@ export function TransactionDetailScreen({
             onPress={() => setCategorySheetVisible(true)}
             hitSlop={4}
           >
-            <CategoryIcon color={Colors.onSurfaceVariant} size={16} />
-            <Text className="font-inter text-supporting-text text-on-surface-variant">
+            <CategoryIcon color={Colors.brandMuted} size={16} />
+            <Text className="font-inter text-supporting-text text-brand-muted">
               {category?.name ??
                 (tx.type === TransactionType.EXPENSE
                   ? "Uncategorized"
@@ -633,17 +633,17 @@ export function TransactionDetailScreen({
             </Text>
           </TouchableOpacity>
           {/* <View className="w-[4px] h-[4px] rounded-sm bg-outline-variant" /> */}
-          <Text className="font-inter text-supporting-text text-on-surface-variant">
+          <Text className="font-inter text-supporting-text text-brand-muted">
             •
           </Text>
           <TouchableOpacity onPress={openDateEdit} hitSlop={4} className="flex-row gap-sm">
-            <Text className="font-inter text-supporting-text text-on-surface-variant">
+            <Text className="font-inter text-supporting-text text-brand-muted">
               {shortDate(tx.timestamp)}{" "}
             </Text>
-            <Text className="font-inter text-supporting-text text-on-surface-variant">
+            <Text className="font-inter text-supporting-text text-brand-muted">
               •
             </Text>
-            <Text className="font-inter text-supporting-text text-on-surface-variant">
+            <Text className="font-inter text-supporting-text text-brand-muted">
               {shortTime(tx.timestamp)}
             </Text>
           </TouchableOpacity>
@@ -659,7 +659,7 @@ export function TransactionDetailScreen({
         )}
 
         {/* Paid from */}
-        <View className="flex-row items-center justify-between bg-surface-container-low rounded-sm border border-border-subtle p-md mt-[60px] mb-[48px]">
+        <View className="flex-row items-center justify-between bg-brand-surface rounded-sm border border-brand-line p-md mt-[60px] mb-[48px]">
           <View className="flex-row items-center gap-md flex-1 min-w-0">
             <View className="w-10 h-10 rounded-sm bg-ink-headline items-center justify-center shrink-0">
               <BankIcon color={Colors.background} size={22} />
@@ -667,13 +667,13 @@ export function TransactionDetailScreen({
             <View className="flex-1 min-w-0">
               <View className="flex-row items-baseline gap-sm">
                 <Text
-                  className="font-inter-medium text-insight-reading text-on-surface shrink"
+                  className="font-inter-medium text-insight-reading text-brand-ink shrink"
                   numberOfLines={1}
                 >
                   {accountLabel(tx.bankName, tx.accountLast4, accountLabels)}
                 </Text>
                 {tx.accountLast4 && (
-                  <Text className="font-mono text-[13px] leading-[20px] text-on-surface-variant">
+                  <Text className="font-mono text-[13px] leading-[20px] text-brand-muted">
                     {tx.accountLast4}
                   </Text>
                 )}
@@ -690,14 +690,14 @@ export function TransactionDetailScreen({
             </View>
           </View>
           <View className="flex-row items-center gap-sm shrink-0 ml-md">
-            <Text className="font-inter text-annotation text-on-surface-variant">
+            <Text className="font-inter text-annotation text-brand-muted">
               {credit ? "Income" : "Expense"}
             </Text>
             <Switch
               value={countsToward}
               onValueChange={toggleCountsToward}
               disabled={tx.linkType === "self_transfer"}
-              trackColor={{ false: Colors.surfaceBright, true: Colors.primary }}
+              trackColor={{ false: Colors.surfaceBright, true: Colors.brandGreen }}
               thumbColor={Colors.inkHeadline}
             />
           </View>
@@ -705,23 +705,23 @@ export function TransactionDetailScreen({
 
         {/* Merchant history */}
         {merchantInsight && (
-          <View className="bg-surface-container-low rounded-sm border border-border-subtle p-lg mb-[24px] overflow-hidden">
+          <View className="bg-brand-surface rounded-sm border border-brand-line p-lg mb-[24px] overflow-hidden">
             <View className="absolute top-xl right-xl opacity-5">
-              <StorefrontIcon color={Colors.onSurface} size={80} />
+              <StorefrontIcon color={Colors.brandInk} size={80} />
             </View>
-            <Text className="font-inter-semibold text-section-header text-primary mb-md">
+            <Text className="font-inter-semibold text-section-header text-brand-green mb-md">
               MERCHANT HISTORY
             </Text>
-            <Text className="font-inter-medium text-insight-reading text-on-surface leading-[26px]">
+            <Text className="font-inter-medium text-insight-reading text-brand-ink leading-[26px]">
               You've spent{" "}
-              <Text className="text-secondary">
+              <Text className="text-brand-green">
                 {formatAmount(merchantInsight.total, tx.currency)}
               </Text>{" "}
               across {merchantInsight.count} transactions since{" "}
               {merchantInsight.since}.
             </Text>
             {merchantInsight.lastAmount != null && (
-              <Text className="font-inter text-supporting-text text-on-surface-variant mt-sm">
+              <Text className="font-inter text-supporting-text text-brand-muted mt-sm">
                 Last visit was {merchantInsight.daysAgo} day
                 {merchantInsight.daysAgo === 1 ? "" : "s"} ago for{" "}
                 {formatAmount(merchantInsight.lastAmount, tx.currency)}.
@@ -735,10 +735,10 @@ export function TransactionDetailScreen({
                 }
                 hitSlop={4}
               >
-                <Text className="font-inter-semibold text-[11px] leading-[14px] tracking-[0.55px] text-primary">
+                <Text className="font-inter-semibold text-[11px] leading-[14px] tracking-[0.55px] text-brand-green">
                   VIEW MERCHANT
                 </Text>
-                <ChevronRightIcon color={Colors.primary} size={16} />
+                <ChevronRightIcon color={Colors.brandGreen} size={16} />
               </TouchableOpacity>
             )}
           </View>
@@ -746,16 +746,16 @@ export function TransactionDetailScreen({
 
         {/* Notes */}
         <View className="mb-[24px]">
-          <Text className="font-inter-semibold text-section-header text-on-surface-variant mb-md">
+          <Text className="font-inter-semibold text-section-header text-brand-muted mb-md">
             NOTES
           </Text>
           {/* minHeight here (not just on the TextInput) guarantees the border matches
               the input's height even in the empty/placeholder-only state — RN Android
               doesn't always respect a multiline TextInput's own minHeight until it has
               real wrapped text, but a plain View's minHeight always holds. */}
-          <View className="border-l-2 border-outline-variant pl-md min-h-[40px] justify-center">
+          <View className="border-l-2 border-brand-line pl-md min-h-[40px] justify-center">
             <TextInput
-              className="font-inter italic text-body-standard text-on-surface-variant py-xs px-0 min-h-[40px]"
+              className="font-inter italic text-body-standard text-brand-muted py-xs px-0 min-h-[40px]"
               style={{ textAlignVertical: "top" }}
               placeholder="Tap to add"
               placeholderTextColor={Colors.inkLabel}
@@ -770,29 +770,29 @@ export function TransactionDetailScreen({
         {/* Tags */}
         <View className="mb-[48px]">
           <View className="flex-row justify-between items-center mb-md">
-            <Text className="font-inter-semibold text-section-header text-on-surface-variant">
+            <Text className="font-inter-semibold text-section-header text-brand-muted">
               TAGS
             </Text>
             <TouchableOpacity onPress={() => setAddingTag(true)} hitSlop={8}>
-              <AddIcon color={Colors.onSurface} size={22} />
+              <AddIcon color={Colors.brandInk} size={22} />
             </TouchableOpacity>
           </View>
           <View className="flex-row flex-wrap gap-sm pl-sm">
             {tagsDraft.length === 0 && !addingTag && (
-              <Text className="font-inter text-supporting-text text-ink-label">
+              <Text className="font-inter text-supporting-text text-brand-subtle">
                 No tags yet
               </Text>
             )}
             {tagsDraft.map((tag) => (
               <View
                 key={tag}
-                className="flex-row items-center gap-[6px] bg-surface-container-highest rounded-xs px-3 py-xs"
+                className="flex-row items-center gap-[6px] bg-brand-sunken rounded-xs px-3 py-xs"
               >
-                <Text className="font-inter text-annotation text-on-surface leading-[20px]">
+                <Text className="font-inter text-annotation text-brand-ink leading-[20px]">
                   #{tag}
                 </Text>
                 <TouchableOpacity onPress={() => removeTag(tag)} hitSlop={4}>
-                  <Text className="font-inter text-annotation text-ink-label">
+                  <Text className="font-inter text-annotation text-brand-subtle">
                     ✕
                   </Text>
                 </TouchableOpacity>
@@ -803,9 +803,9 @@ export function TransactionDetailScreen({
             <View className="mt-md pl-sm">
               <TextInput
                 ref={newTagInputRef}
-                className="font-inter text-body-standard text-on-surface bg-surface-container-highest rounded-xs px-3 py-xs"
+                className="font-inter text-body-standard text-brand-ink bg-brand-sunken rounded-xs px-3 py-xs"
                 placeholder="Tag name…"
-                placeholderTextColor={Colors.inkLabel}
+                placeholderTextColor={Colors.brandSubtle}
                 value={newTag}
                 onChangeText={setNewTag}
                 onSubmitEditing={commitTag}
@@ -818,14 +818,14 @@ export function TransactionDetailScreen({
 
         {/* Other info */}
         <View className="mb-[64px]">
-          <Text className="font-inter-semibold text-section-header text-on-surface-variant mb-md">
+          <Text className="font-inter-semibold text-section-header text-brand-muted mb-md">
             OTHER INFO
           </Text>
           <View className="px-md">
             <Text className="font-inter-semibold text-[10px] leading-[14px] tracking-[0.55px] text-[#bdcac099] mb-xs">
               ORIGINAL SMS
             </Text>
-            <Text className="font-inter text-[15px] leading-[24px] text-on-surface-variant">
+            <Text className="font-inter text-[15px] leading-[24px] text-brand-muted">
               {tx.rawSms ?? "No raw SMS stored (manual entry)."}
             </Text>
             {tx.reference && (
@@ -834,7 +834,7 @@ export function TransactionDetailScreen({
                 <Text className="font-inter-semibold text-[10px] leading-[14px] tracking-[0.55px] text-[#bdcac099] mb-xs">
                   REFERENCE NO.
                 </Text>
-                <Text className="font-mono text-numeric-sm tracking-[0.5px] text-on-surface">
+                <Text className="font-mono text-numeric-sm tracking-[0.5px] text-brand-ink">
                   {tx.reference}
                 </Text>
               </>
@@ -854,23 +854,23 @@ export function TransactionDetailScreen({
         {/* Linked partner (contextual state, not an action-sheet item) */}
         {tx.linkType && partner && (
           <>
-            <Text className="font-inter-semibold text-section-header text-on-surface-variant mb-md">
+            <Text className="font-inter-semibold text-section-header text-brand-muted mb-md">
               LINKED WITH
             </Text>
-            <View className="bg-surface-container-low rounded-md border border-border-subtle mb-lg overflow-hidden">
+            <View className="bg-brand-surface rounded-md border border-brand-line mb-lg overflow-hidden">
               <View className="p-md gap-sm">
-                <Text className="font-inter-medium text-insight-reading text-ink-headline">
+                <Text className="font-inter-medium text-insight-reading text-brand-ink">
                   {partner.merchantDisplay || accountLabel(partner.bankName, partner.accountLast4, accountLabels)}
                 </Text>
-                <Text className="font-inter text-supporting-text text-ink-body">
+                <Text className="font-inter text-supporting-text text-brand-muted">
                   Type: {tx.linkType}
                 </Text>
                 <View className="flex-row gap-sm">
                   <TouchableOpacity
-                    className="bg-bg-surface-raised rounded-full px-md py-2 self-start"
+                    className="bg-brand-surface rounded-full px-md py-2 self-start"
                     onPress={toggleSettled}
                   >
-                    <Text className="font-inter text-annotation text-on-surface">
+                    <Text className="font-inter text-annotation text-brand-ink">
                       {tx.linkSettled ? "✓ Settled" : "Mark Settled"}
                     </Text>
                   </TouchableOpacity>
@@ -878,7 +878,7 @@ export function TransactionDetailScreen({
                     className="bg-[#C1666B30] rounded-full px-md py-2 self-start"
                     onPress={handleUnlink}
                   >
-                    <Text className="font-inter text-annotation text-on-surface">
+                    <Text className="font-inter text-annotation text-brand-ink">
                       Unlink
                     </Text>
                   </TouchableOpacity>
@@ -1019,10 +1019,12 @@ export function TransactionDetailScreen({
 
 export function BottomSheet({
   visible,
+  light = false,
   onClose,
   children,
 }: {
   visible: boolean;
+  light?: boolean;
   onClose: () => void;
   children: React.ReactNode;
 }) {
@@ -1085,7 +1087,7 @@ export function BottomSheet({
       >
         <Animated.View style={{ marginBottom: marginBottomAnim }}>
         <Pressable
-          className="bg-surface-container-low rounded-t-2xl border-t border-border-subtle"
+          className={light ? "bg-brand-surface rounded-t-2xl border-t border-brand-line" : "bg-surface-container-low rounded-t-2xl border-t border-border-subtle"}
           style={{ maxHeight: maxSheetHeight }}
           onPress={(e) => e.stopPropagation()}
         >
@@ -1146,58 +1148,58 @@ function ActionsSheet({
   onDelete: () => void;
 }) {
   return (
-    <BottomSheet visible={visible} onClose={onClose}>
+    <BottomSheet light visible={visible} onClose={onClose}>
       <View className="px-lg pt-sm">
         {canSplit && (
           <TouchableOpacity
-            className="flex-row items-center gap-md py-md border-b border-[#24312880]"
+            className="flex-row items-center gap-md py-md border-b border-brand-line"
             onPress={onSplit}
           >
-            <SplitIcon color={Colors.onSurfaceVariant} size={24} />
-            <Text className="font-inter-medium text-insight-reading text-on-surface">
+            <SplitIcon color={Colors.brandMuted} size={24} />
+            <Text className="font-inter-medium text-insight-reading text-brand-ink">
               Split Transaction
             </Text>
           </TouchableOpacity>
         )}
         {canLink && (
           <TouchableOpacity
-            className="flex-row items-center gap-md py-md border-b border-[#24312880]"
+            className="flex-row items-center gap-md py-md border-b border-brand-line"
             onPress={onLink}
           >
-            <LinkIcon color={Colors.onSurfaceVariant} size={24} />
-            <Text className="font-inter-medium text-insight-reading text-on-surface">
+            <LinkIcon color={Colors.brandMuted} size={24} />
+            <Text className="font-inter-medium text-insight-reading text-brand-ink">
               Link to Original
             </Text>
           </TouchableOpacity>
         )}
         {canGroup && (
           <TouchableOpacity
-            className="flex-row items-center gap-md py-md border-b border-[#24312880]"
+            className="flex-row items-center gap-md py-md border-b border-brand-line"
             onPress={onGroup}
           >
-            <GroupWorkIcon color={Colors.onSurfaceVariant} size={24} />
-            <Text className="font-inter-medium text-insight-reading text-on-surface">
+            <GroupWorkIcon color={Colors.brandMuted} size={24} />
+            <Text className="font-inter-medium text-insight-reading text-brand-ink">
               Group with...
             </Text>
           </TouchableOpacity>
         )}
         {canSplitWithFriends && (
           <TouchableOpacity
-            className="flex-row items-center gap-md py-md border-b border-[#24312880]"
+            className="flex-row items-center gap-md py-md border-b border-brand-line"
             onPress={onSplitWithFriends}
           >
-            <PeopleIcon color={Colors.onSurfaceVariant} size={24} />
-            <Text className="font-inter-medium text-insight-reading text-on-surface">
+            <PeopleIcon color={Colors.brandMuted} size={24} />
+            <Text className="font-inter-medium text-insight-reading text-brand-ink">
               Split with Friends
             </Text>
           </TouchableOpacity>
         )}
         <TouchableOpacity
-          className="flex-row items-center gap-md py-md border-b border-[#24312880]"
+          className="flex-row items-center gap-md py-md border-b border-brand-line"
           onPress={onToggleRecurring}
         >
-          <RepeatIcon color={Colors.onSurfaceVariant} size={24} />
-          <Text className="font-inter-medium text-insight-reading text-on-surface">
+          <RepeatIcon color={Colors.brandMuted} size={24} />
+          <Text className="font-inter-medium text-insight-reading text-brand-ink">
             {recurring ? "Unmark Recurring" : "Mark as Recurring"}
           </Text>
         </TouchableOpacity>
@@ -1205,8 +1207,8 @@ function ActionsSheet({
           className="flex-row items-center gap-md py-md"
           onPress={onDelete}
         >
-          <TrashIcon color={`${Colors.error}CC`} size={24} />
-          <Text className="font-inter-medium text-insight-reading text-error">
+          <TrashIcon color={Colors.brandMuted} size={24} />
+          <Text className="font-inter-medium text-insight-reading text-brand-error">
             Delete
           </Text>
         </TouchableOpacity>
@@ -1322,7 +1324,7 @@ function CategorySheet({
   }
 
   return (
-    <BottomSheet visible={visible} onClose={onClose}>
+    <BottomSheet light visible={visible} onClose={onClose}>
       <View className="px-lg pt-sm">
         {rows.map((row, rowIndex) => (
           <View key={rowIndex}>
@@ -1338,20 +1340,20 @@ function CategorySheet({
                     key={cat.id}
                     className={`flex-1 items-center gap-xs py-sm px-sm rounded-sm border ${
                       selected
-                        ? "border-primary bg-primary/10"
+                        ? "border-brand-green bg-brand-green-soft"
                         : "border-transparent"
                     }`}
                     onPress={() => handleCategoryTap(cat)}
                   >
-                    <View className="w-12 h-12 rounded-sm items-center justify-center bg-surface-container-high">
+                    <View className="w-12 h-12 rounded-sm items-center justify-center bg-brand-sunken">
                       <Icon
-                        color={selected ? Colors.primary : Colors.onSurfaceVariant}
+                        color={selected ? Colors.brandGreen : Colors.brandMuted}
                         size={22}
                       />
                     </View>
                     <Text
                       className={`font-inter-semibold text-label-caps text-center tracking-wider ${
-                        selected ? "text-on-surface" : "text-on-surface-variant"
+                        selected ? "text-brand-ink" : "text-brand-muted"
                       }`}
                     >
                       {cat.name}
@@ -1365,18 +1367,18 @@ function CategorySheet({
                 ))}
             </View>
             {activeCategory && row.some((c) => c.id === activeCategory.id) && (
-              <View className="bg-surface-container-low rounded-lg p-md mb-md gap-md">
+              <View className="bg-brand-sunken rounded-lg p-md mb-md gap-md">
                 <View className="flex-row flex-wrap gap-sm">
                   <TouchableOpacity
                     className={`px-md py-xs rounded-xs ${
                       currentSubcategoryId == null &&
                       currentCategoryId === activeCategory.id
-                        ? "bg-primary/20"
-                        : "bg-on-tertiary-container/10"
+                        ? "bg-brand-green-soft"
+                        : "bg-brand-sunken"
                     }`}
                     onPress={() => onSelect(activeCategory.id, undefined)}
                   >
-                    <Text className="font-inter text-supporting-text text-on-surface-variant">
+                    <Text className="font-inter text-supporting-text text-brand-muted">
                       No sub-category
                     </Text>
                   </TouchableOpacity>
@@ -1385,15 +1387,15 @@ function CategorySheet({
                       key={sub.id}
                       className={`flex-row items-center rounded-xs ${
                         currentSubcategoryId === sub.id
-                          ? "bg-primary/20"
-                          : "bg-on-tertiary-container/10"
+                          ? "bg-brand-green-soft"
+                          : "bg-brand-sunken"
                       }`}
                     >
                       <TouchableOpacity
                         className="pl-md pr-xs py-xs"
                         onPress={() => onSelect(activeCategory.id, sub.id)}
                       >
-                        <Text className="font-inter text-supporting-text text-on-surface-variant">
+                        <Text className="font-inter text-supporting-text text-brand-muted">
                           {sub.name}
                         </Text>
                       </TouchableOpacity>
@@ -1404,24 +1406,24 @@ function CategorySheet({
                           onPress={() => handleDeleteSubcategory(sub)}
                         >
                           <CloseIcon
-                            color={`${Colors.onSurfaceVariant}99`}
+                            color={Colors.brandMuted}
                             size={12}
                           />
                         </TouchableOpacity>
                       )}
                     </View>
                   ))}
-                  <View className="flex-row items-center gap-xs bg-surface-container-high rounded-xs px-sm py-xs min-w-[100px]">
+                  <View className="flex-row items-center gap-xs bg-brand-sunken rounded-xs px-sm py-xs min-w-[100px]">
                     <TextInput
-                      className="flex-1 font-inter text-supporting-text text-on-surface p-0"
+                      className="flex-1 font-inter text-supporting-text text-brand-ink p-0"
                       placeholder="Add…"
-                      placeholderTextColor={`${Colors.onSurfaceVariant}66`}
+                      placeholderTextColor={Colors.brandSubtle}
                       value={newSubName}
                       onChangeText={setNewSubName}
                       onSubmitEditing={handleAddSubcategory}
                       returnKeyType="done"
                     />
-                    <AddIcon color={Colors.onSurfaceVariant} size={13} />
+                    <AddIcon color={Colors.brandMuted} size={13} />
                   </View>
                 </View>
               </View>
@@ -1429,20 +1431,20 @@ function CategorySheet({
           </View>
         ))}
 
-        <View className="border-t border-border-subtle pt-lg mt-sm">
-          <View className="flex-row items-center gap-sm bg-surface-container-high rounded-sm px-sm">
-            <SearchIcon color={`${Colors.onSurfaceVariant}99`} size={18} />
+        <View className="border-t border-brand-line pt-lg mt-sm">
+          <View className="flex-row items-center gap-sm bg-brand-sunken rounded-sm px-sm">
+            <SearchIcon color={Colors.brandMuted} size={18} />
             <TextInput
-              className="flex-1 font-inter text-body-standard text-on-surface py-sm"
+              className="flex-1 font-inter text-body-standard text-brand-ink py-sm"
               placeholder="Add new category"
-              placeholderTextColor={`${Colors.onSurfaceVariant}66`}
+              placeholderTextColor={Colors.brandSubtle}
               value={newCategoryName}
               onChangeText={setNewCategoryName}
               onSubmitEditing={handleAddCategory}
               returnKeyType="done"
             />
             <TouchableOpacity onPress={handleAddCategory}>
-              <AddIcon color={Colors.primary} size={22} />
+              <AddIcon color={Colors.brandGreen} size={22} />
             </TouchableOpacity>
           </View>
         </View>
@@ -1505,25 +1507,25 @@ function AmountSheet({
   };
 
   return (
-    <BottomSheet visible={visible} onClose={onClose}>
+    <BottomSheet light visible={visible} onClose={onClose}>
       <View className="px-lg">
-        <Text className="font-inter-medium text-insight-reading text-ink-headline mb-md">
+        <Text className="font-inter-medium text-insight-reading text-brand-ink mb-md">
           Edit amount
         </Text>
-        <View className="flex-row items-center gap-sm bg-bg-surface rounded-lg border border-border-subtle px-md">
-          <Text className="font-mono-medium text-numeric-md text-ink-label">
+        <View className="flex-row items-center gap-sm bg-brand-sunken rounded-lg border border-brand-line px-md">
+          <Text className="font-mono-medium text-numeric-md text-brand-subtle">
             {tx.currency}
           </Text>
           <TextInput
             ref={amountInputRef}
-            className="flex-1 font-mono-medium text-numeric-lg text-on-surface py-[12px]"
+            className="flex-1 font-mono-medium text-numeric-lg text-brand-ink py-[12px]"
             keyboardType="decimal-pad"
             value={amountText}
             onChangeText={setAmountText}
           />
         </View>
         {error && (
-          <Text className="font-inter text-supporting-text text-error-muted mt-xs">
+          <Text className="font-inter text-supporting-text text-brand-error mt-xs">
             {error}
           </Text>
         )}
@@ -1532,27 +1534,27 @@ function AmountSheet({
           className="flex-row justify-between items-center py-md"
           onPress={() => setShowConversion((v) => !v)}
         >
-          <Text className="font-inter text-supporting-text text-primary">
+          <Text className="font-inter text-supporting-text text-brand-green">
             Convert from another currency
           </Text>
-          <Text className="text-primary">{showConversion ? "︿" : "﹀"}</Text>
+          <Text className="text-brand-green">{showConversion ? "︿" : "﹀"}</Text>
         </TouchableOpacity>
 
         {showConversion && (
           <View className="gap-sm mb-sm">
             <View className="flex-row gap-sm">
               <TextInput
-                className="flex-1 font-inter text-body-standard text-on-surface bg-bg-surface rounded-lg border border-border-subtle px-sm py-[10px]"
+                className="flex-1 font-inter text-body-standard text-brand-ink bg-brand-sunken rounded-lg border border-brand-line px-sm py-[10px]"
                 placeholder="Foreign amount"
-                placeholderTextColor={Colors.inkLabel}
+                placeholderTextColor={Colors.brandSubtle}
                 keyboardType="decimal-pad"
                 value={foreignAmount}
                 onChangeText={setForeignAmount}
               />
               <TextInput
-                className="flex-1 font-inter text-body-standard text-on-surface bg-bg-surface rounded-lg border border-border-subtle px-sm py-[10px]"
+                className="flex-1 font-inter text-body-standard text-brand-ink bg-brand-sunken rounded-lg border border-brand-line px-sm py-[10px]"
                 placeholder={`Rate (× 1 = ${tx.currency})`}
-                placeholderTextColor={Colors.inkLabel}
+                placeholderTextColor={Colors.brandSubtle}
                 keyboardType="decimal-pad"
                 value={rate}
                 onChangeText={setRate}
@@ -1560,10 +1562,10 @@ function AmountSheet({
             </View>
             {converted != null && (
               <TouchableOpacity
-                className="bg-bg-surface rounded-lg border border-border-subtle py-sm items-center"
+                className="bg-brand-sunken rounded-lg border border-brand-line py-sm items-center"
                 onPress={applyConverted}
               >
-                <Text className="font-inter text-supporting-text text-primary">
+                <Text className="font-inter text-supporting-text text-brand-green">
                   = {formatAmount(converted, tx.currency)} · Use this amount
                 </Text>
               </TouchableOpacity>
@@ -1572,10 +1574,10 @@ function AmountSheet({
         )}
 
         <TouchableOpacity
-          className="bg-primary rounded-lg py-[10px] items-center mt-md"
+          className="bg-brand-green rounded-lg py-[10px] items-center mt-md"
           onPress={confirm}
         >
-          <Text className="font-inter-medium text-body-standard text-on-primary">
+          <Text className="font-inter-medium text-body-standard text-white">
             Save
           </Text>
         </TouchableOpacity>
@@ -1609,27 +1611,27 @@ function MerchantSheet({
   }, [visible, initialValue]);
 
   return (
-    <BottomSheet visible={visible} onClose={onClose}>
+    <BottomSheet light visible={visible} onClose={onClose}>
       <View className="px-lg">
-        <Text className="font-inter-medium text-insight-reading text-ink-headline mb-md">
+        <Text className="font-inter-medium text-insight-reading text-brand-ink mb-md">
           Edit merchant name
         </Text>
         <TextInput
           ref={nameInputRef}
-          className="font-inter text-body-standard text-on-surface bg-bg-surface rounded-lg border border-border-subtle px-md py-3 mb-md"
+          className="font-inter text-body-standard text-brand-ink bg-brand-sunken rounded-lg border border-brand-line px-md py-3 mb-md"
           placeholder="Merchant name"
-          placeholderTextColor={Colors.inkLabel}
+          placeholderTextColor={Colors.brandSubtle}
           value={name}
           onChangeText={setName}
         />
-        <Text className="font-inter text-annotation text-on-surface-variant">
+        <Text className="font-inter text-annotation text-brand-muted">
           Applies to all past and future transactions from this merchant. Clear it to restore the original name.
         </Text>
         <TouchableOpacity
-          className="bg-primary rounded-lg py-[10px] items-center mt-md"
+          className="bg-brand-green rounded-lg py-[10px] items-center mt-md"
           onPress={() => onConfirm(name.trim())}
         >
-          <Text className="font-inter-medium text-body-standard text-on-primary">
+          <Text className="font-inter-medium text-body-standard text-white">
             Save
           </Text>
         </TouchableOpacity>
@@ -1770,12 +1772,12 @@ function ApplyCategorySheet({
   onConfirm: () => void;
 }) {
   return (
-    <BottomSheet visible={visible} onClose={onSkip}>
+    <BottomSheet light visible={visible} onClose={onSkip}>
       <View className="px-lg pt-sm pb-lg gap-md">
-        <Text className="font-inter-semibold text-insight-reading text-ink-headline">
+        <Text className="font-inter-semibold text-insight-reading text-brand-ink">
           Apply "{categoryName}" to past {merchant} transactions?
         </Text>
-        <Text className="font-inter text-supporting-text text-ink-body">
+        <Text className="font-inter text-supporting-text text-brand-muted">
           {candidates.length} other transaction{candidates.length === 1 ? "" : "s"} for this
           merchant {candidates.length === 1 ? "has" : "have"} a different category.
         </Text>
@@ -1787,21 +1789,21 @@ function ApplyCategorySheet({
             const selected = selectedIds.has(item.id);
             return (
               <TouchableOpacity
-                className="flex-row items-center gap-sm py-sm border-b border-border-subtle"
+                className="flex-row items-center gap-sm py-sm border-b border-brand-line"
                 onPress={() => onToggle(item.id)}
               >
                 <View
                   className={`w-[22px] h-[22px] rounded-full border-2 items-center justify-center ${
-                    selected ? "bg-primary border-primary" : "border-ink-label"
+                    selected ? "bg-brand-green border-brand-green" : "border-brand-subtle"
                   }`}
                 >
-                  {selected && <Text className="text-on-primary text-[12px] font-inter-bold">✓</Text>}
+                  {selected && <Text className="text-white text-[12px] font-inter-bold">✓</Text>}
                 </View>
                 <View className="flex-1">
-                  <Text className="font-mono text-body-standard text-on-surface" numberOfLines={1}>
+                  <Text className="font-mono text-body-standard text-brand-ink" numberOfLines={1}>
                     {formatAmount(item.amount, item.currency)}
                   </Text>
-                  <Text className="font-inter text-annotation text-ink-label" numberOfLines={1}>
+                  <Text className="font-inter text-annotation text-brand-subtle" numberOfLines={1}>
                     {shortDate(item.timestamp)}
                   </Text>
                 </View>
@@ -1811,18 +1813,18 @@ function ApplyCategorySheet({
         />
         <View className="flex-row gap-sm mt-sm">
           <TouchableOpacity
-            className="flex-1 items-center py-md rounded-full bg-surface-container-high"
+            className="flex-1 items-center py-md rounded-full bg-brand-sunken"
             onPress={onSkip}
           >
-            <Text className="font-inter-semibold text-body-standard text-on-surface">Skip</Text>
+            <Text className="font-inter-semibold text-body-standard text-brand-ink">Skip</Text>
           </TouchableOpacity>
           <TouchableOpacity
-            className="flex-1 items-center py-md rounded-full bg-primary"
+            className="flex-1 items-center py-md rounded-full bg-brand-green"
             disabled={selectedIds.size === 0}
             style={{ opacity: selectedIds.size === 0 ? 0.5 : 1 }}
             onPress={onConfirm}
           >
-            <Text className="font-inter-semibold text-body-standard text-on-primary">
+            <Text className="font-inter-semibold text-body-standard text-white">
               Apply to {selectedIds.size}
             </Text>
           </TouchableOpacity>
