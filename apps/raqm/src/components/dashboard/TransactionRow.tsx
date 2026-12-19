@@ -7,6 +7,7 @@ import {
 } from "../../constants/categories";
 
 interface TransactionRowProps {
+  light?: boolean;
   merchant: string;
   categoryName: string | null;
   dateLabel: string;
@@ -21,6 +22,7 @@ interface TransactionRowProps {
 
 /** Single recent-activity row: category icon tile, merchant/category/date, colored amount. */
 export const TransactionRow = React.memo(function TransactionRow({
+  light = false,
   merchant,
   categoryName,
   dateLabel,
@@ -34,7 +36,7 @@ export const TransactionRow = React.memo(function TransactionRow({
 
   return (
     <TouchableOpacity
-      className={`flex-row items-center gap-[16px] py-[16px] border-b border-border-subtle ${excluded ? "opacity-40" : ""}`}
+      className={`flex-row items-center gap-[16px] py-[16px] border-b ${light ? "border-brand-line" : "border-border-subtle"} ${excluded ? "opacity-40" : ""}`}
       activeOpacity={0.7}
       onPress={onPress}
     >
@@ -48,22 +50,22 @@ export const TransactionRow = React.memo(function TransactionRow({
       </View>
       <View className="flex-1">
         <Text
-          className="font-inter text-body-standard text-on-surface"
+          className={`font-inter text-body-standard ${light ? "text-brand-ink" : "text-on-surface"}`}
           numberOfLines={1}
         >
           {merchant}
         </Text>
-        <Text className="font-inter text-annotation text-ink-label mt-[2px]">
+        <Text className={`font-inter text-annotation mt-[2px] ${light ? "text-brand-subtle" : "text-ink-label"}`}>
           {categoryName ? `${categoryName}` : "uncategorized"}
         </Text>
       </View>
       <View className="items-end">
         <Text
-          className={`font-mono text-numeric-sm ${isDebit ? "text-on-surface" : "text-primary"}`}
+          className={`font-mono text-numeric-sm ${isDebit ? (light ? "text-brand-ink" : "text-on-surface") : (light ? "text-brand-green" : "text-primary")}`}
         >
           {amountLabel}
         </Text>
-        <Text className="font-inter text-annotation text-ink-label mt-[2px]">{timeLabel}</Text>
+        <Text className={`font-inter text-annotation mt-[2px] ${light ? "text-brand-subtle" : "text-ink-label"}`}>{timeLabel}</Text>
       </View>
     </TouchableOpacity>
   );

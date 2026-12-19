@@ -83,7 +83,7 @@ function MismatchCard({
       pointerEvents={isFront ? 'auto' : 'none'}
     >
       <View
-        className="bg-bg-surface border border-secondary rounded-[12px] p-[24px]"
+        className="bg-brand-surface border border-secondary rounded-[12px] p-[24px]"
         onLayout={
           onMeasure
             ? (e: LayoutChangeEvent) => onMeasure(e.nativeEvent.layout.height)
@@ -102,7 +102,7 @@ function MismatchCard({
           <Text className="text-secondary text-body-standard">⚠</Text>
           <Text className="font-inter-semibold text-section-header text-secondary">NEEDS YOUR ATTENTION</Text>
         </View>
-        <Text className="font-inter-medium text-insight-reading text-on-surface mb-[24px]" numberOfLines={3}>
+        <Text className="font-inter-medium text-insight-reading text-brand-ink mb-[24px]" numberOfLines={3}>
           {accountLabel(mismatch.bankName, mismatch.last4, accountLabels)}
           {mismatch.last4 ? ` ••${mismatch.last4}` : ''}'s balance doesn't match what we've tracked — we may have missed a transaction.
         </Text>

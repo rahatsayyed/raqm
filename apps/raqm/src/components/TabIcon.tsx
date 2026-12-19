@@ -37,10 +37,6 @@ export function AnalyticsIcon({ color, size = 24 }: Props) {
   return <Iconify icon="material-symbols:bar-chart-rounded" size={size} color={color} />;
 }
 
-export function ChatIcon({ color, size = 24 }: Props) {
-  return <Iconify icon="material-symbols:forum-outline-rounded" size={size} color={color} />;
-}
-
 export function PersonIcon({ color, size = 24 }: Props) {
   return <Iconify icon="material-symbols:person-outline-rounded" size={size} color={color} />;
 }

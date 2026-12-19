@@ -648,14 +648,14 @@ export function DashboardScreen() {
             setPickerTxId(null);
           }}
         >
-          <View className="bg-bg-surface-raised rounded-[16px] border border-border-subtle p-[24px]">
-            <Text className="font-inter-bold text-[16px] leading-[26px] text-on-surface mb-[16px]">
+          <View className="bg-brand-surface rounded-[16px] border border-brand-line p-[24px]">
+            <Text className="font-inter-bold text-[16px] leading-[26px] text-brand-ink mb-[16px]">
               Link to which list?
             </Text>
             {activeGroceryLists.map((l) => (
               <TouchableOpacity
                 key={l.id}
-                className="py-[12px] border-b border-border-subtle"
+                className="py-[12px] border-b border-brand-line"
                 onPress={async () => {
                   if (pickerTxId !== null) await linkTxToList(l.id, pickerTxId);
                   setShowListPicker(false);
@@ -663,13 +663,13 @@ export function DashboardScreen() {
                   setLinkPromptTxId(null);
                 }}
               >
-                <Text className="font-inter text-body-standard text-on-surface">
+                <Text className="font-inter text-body-standard text-brand-ink">
                   {l.name}
                 </Text>
               </TouchableOpacity>
             ))}
             {activeGroceryLists.length === 0 && (
-              <Text className="font-inter text-[14px] leading-[20px] text-on-surface-variant py-[8px]">
+              <Text className="font-inter text-[14px] leading-[20px] text-brand-muted py-[8px]">
                 No active lists
               </Text>
             )}
@@ -678,11 +678,12 @@ export function DashboardScreen() {
       </Modal>
 
       <ScrollView
-        className="flex-1 bg-background"
-        contentContainerClassName="pb-[40px]"
+        className="flex-1 bg-brand-canvas"
+        contentContainerClassName="pb-[120px]"
         showsVerticalScrollIndicator={false}
       >
         <TopHeader
+          light
           onNotificationPress={() => navigation.navigate("DuesReminders")}
         />
 
@@ -696,12 +697,12 @@ export function DashboardScreen() {
               currency={currency}
               prefix={netIsNegative ? "−" : ""}
               className={`font-mono-medium text-metric-hero ${
-                netIsNegative ? "text-error-muted" : "text-ink-headline"
+                netIsNegative ? "text-error-muted" : "text-brand-ink"
               }`}
             />
           }
           valueColorClassName={
-            netIsNegative ? "text-error-muted" : "text-ink-headline"
+            netIsNegative ? "text-error-muted" : "text-brand-ink"
           }
           sublabel={todayLine()}
           stats={[
@@ -712,7 +713,7 @@ export function DashboardScreen() {
                   kind="expense"
                   value={metrics.monthSpent}
                   currency={currency}
-                  className="font-mono-medium text-body-standard text-on-surface"
+                  className="font-mono-medium text-body-standard text-brand-ink"
                 />
               ),
               direction: "up",
@@ -724,7 +725,7 @@ export function DashboardScreen() {
                   kind="income"
                   value={metrics.income}
                   currency={currency}
-                  className="font-mono-medium text-body-standard text-on-surface"
+                  className="font-mono-medium text-body-standard text-brand-ink"
                 />
               ),
               direction: "down",
@@ -748,7 +749,7 @@ export function DashboardScreen() {
         {metrics.safeToSpend !== null && (
           <TouchableOpacity
             activeOpacity={0.7}
-            className="mx-[24px] mb-[32px] items-center bg-surface-container-lowest rounded-xl border border-outline-variant py-[24px]"
+            className="mx-[24px] mb-[32px] items-start bg-brand-surface rounded-[24px] border border-brand-line px-[24px] py-[24px]"
             onPress={() =>
               Alert.alert(
                 "Safe to spend",
@@ -761,7 +762,7 @@ export function DashboardScreen() {
               )
             }
           >
-            <Text className="font-inter-semibold text-label-caps text-ink-label mb-[4px]">
+            <Text className="font-inter-semibold text-label-caps text-brand-subtle mb-[4px]">
               SAFE TO SPEND
             </Text>
             <MaskedValue
@@ -770,7 +771,7 @@ export function DashboardScreen() {
               currency={currency}
               prefix={metrics.safeToSpend < 0 ? "−" : ""}
               className={`font-mono-medium text-metric-hero ${
-                metrics.safeToSpend < 0 ? "text-error-muted" : "text-ink-headline"
+                metrics.safeToSpend < 0 ? "text-error-muted" : "text-brand-ink"
               }`}
             />
             {metrics.perDaySafeToSpend !== null && (
@@ -780,9 +781,9 @@ export function DashboardScreen() {
                   value={metrics.perDaySafeToSpend}
                   currency={currency}
                   prefix={metrics.perDaySafeToSpend < 0 ? "−" : ""}
-                  className="font-mono text-supporting-text text-ink-body"
+                  className="font-mono text-supporting-text text-brand-muted"
                 />
-                <Text className="font-inter text-supporting-text text-ink-body"> /day</Text>
+                <Text className="font-inter text-supporting-text text-brand-muted"> /day</Text>
               </View>
             )}
           </TouchableOpacity>
@@ -790,17 +791,17 @@ export function DashboardScreen() {
 
         {/* Recent activity */}
         <View className="mx-[24px] mb-[32px]">
-          <SectionHeader
+          <SectionHeader light
             title="RECENT ACTIVITY"
             onPress={() => navigation.navigate("Transactions", undefined)}
           />
           {recent.length === 0 ? (
-            <Text className="font-inter text-supporting-text text-ink-body">
+            <Text className="font-inter text-supporting-text text-brand-muted">
               We're still learning your financial patterns.
             </Text>
           ) : (
             recent.map((tx) => (
-              <TransactionRow
+              <TransactionRow light
                 key={tx.id}
                 merchant={tx.merchantDisplay || accountLabel(tx.bankName, tx.accountLast4, accountLabels)}
                 categoryName={categoryName(tx.categoryId)}
@@ -841,7 +842,7 @@ export function DashboardScreen() {
         {/* Dues & Reminders — detected recurring charges + manually-added reminders. Always shown
           (not just when data exists) since the header is how a user opens the screen to add one. */}
         <View className="mx-[24px] mb-[32px]">
-          <SectionHeader
+          <SectionHeader light
             title="DUES & REMINDERS"
             onPress={() => navigation.navigate("DuesReminders")}
           />
@@ -849,9 +850,9 @@ export function DashboardScreen() {
             <TouchableOpacity
               onPress={() => navigation.navigate("DuesReminders")}
               activeOpacity={0.7}
-              className="border border-dashed border-outline-variant rounded-md py-xl px-lg items-center justify-center min-h-[150px]"
+              className="border border-dashed border-brand-line rounded-md py-xl px-lg items-center justify-center min-h-[150px]"
             >
-              <Text className="font-inter text-body-sm text-ink-label text-center">
+              <Text className="font-inter text-body-sm text-brand-subtle text-center">
                 Your dues and reminders are clear.
               </Text>
             </TouchableOpacity>
@@ -862,7 +863,7 @@ export function DashboardScreen() {
               contentContainerClassName="gap-[16px] pr-[24px]"
             >
               {upcoming.map((u) => (
-                <ObligationCard
+                <ObligationCard light
                   key={u.key}
                   dueLabel={upcomingLabel(u.dueTs)}
                   soon={u.dueTs - Date.now() <= 3 * DAY_MS}
@@ -878,16 +879,16 @@ export function DashboardScreen() {
         {accounts.length > 0 && (
           <View className="mb-[32px]">
             <View className="mx-[24px]">
-              <SectionHeader title="ACCOUNTS" onPress={() => navigation.navigate("ManageAccounts")} />
+              <SectionHeader light title="ACCOUNTS" onPress={() => navigation.navigate("ManageAccounts")} />
               <View className="flex-row items-center gap-[8px] -mt-[8px] mb-[16px]">
-                <Text className="font-inter text-annotation text-on-surface-variant">
+                <Text className="font-inter text-annotation text-brand-muted">
                   Net worth
                 </Text>
                 <MaskedValue
                   kind="bank_balance"
                   value={netWorth}
                   currency={currency}
-                  className="font-mono-medium text-body-standard text-on-surface"
+                  className="font-mono-medium text-body-standard text-brand-ink"
                 />
               </View>
             </View>
@@ -931,7 +932,7 @@ export function DashboardScreen() {
           </View>
         )}
 
-        <Text className="font-inter text-supporting-text text-ink-label italic text-center mt-[24px] px-[32px]">
+        <Text className="font-inter text-supporting-text text-brand-subtle italic text-center mt-[24px] px-[32px]">
           "Wealth is the ability to fully experience life."
         </Text>
       </ScrollView>

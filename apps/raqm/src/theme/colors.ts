@@ -1,4 +1,15 @@
 export const Colors = {
+  brandCanvas: '#F6F5F0',
+  brandSurface: '#FFFFFF',
+  brandSunken: '#EDEBE3',
+  brandInk: '#12140F',
+  brandMuted: '#4B4F46',
+  brandSubtle: '#5F6358',
+  brandLine: '#E2E2DC',
+  brandGreen: '#1F4A3B',
+  brandGreenSoft: '#DCE9E3',
+  brandAmber: '#FFB448',
+
   // ── Material Design tokens (dark mode) ──────────────────────────────────
   primary: '#75daa8',
   onPrimary: '#003823',

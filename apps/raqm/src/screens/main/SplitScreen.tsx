@@ -62,7 +62,7 @@ export function SplitScreen({ navigation }: MainTabScreenProps<'Split'>) {
       )}
 
       <FlatList
-        contentContainerClassName="px-container-margin pb-[48px]"
+        contentContainerClassName="px-container-margin pb-[160px]"
         data={rows}
         keyExtractor={(r) => String(r.split.id)}
         renderItem={({ item }) => {

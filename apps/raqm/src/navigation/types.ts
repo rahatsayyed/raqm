@@ -35,7 +35,6 @@ export type MainTabParamList = {
   Home: undefined;
   Analytics: undefined;
   Split: undefined;
-  Chat: undefined;
 };
 
 // Push screens that sit on top of the tab navigator

@@ -354,7 +354,7 @@ export function AnalyticsScreen({ navigation }: MainTabScreenProps<'Analytics'>)
   }, [txs, bounds, heroTotal, cycleConfig, categories]);
 
   return (
-    <ScrollView className="flex-1 bg-background" contentContainerClassName="pb-[32px]" showsVerticalScrollIndicator={false}>
+    <ScrollView className="flex-1 bg-background" contentContainerClassName="pb-[160px]" showsVerticalScrollIndicator={false}>
       <TopHeader
         onSearchPress={() => navigation.getParent<NavigationProp<MainStackParamList>>()?.navigate('Transactions', { focusSearch: true })}
       />

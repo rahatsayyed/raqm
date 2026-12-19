@@ -1,4 +1,7 @@
 import React from 'react';
+import { View, Pressable, Text } from 'react-native';
+import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import type { NavigationProp } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { MainTabParamList, MainStackParamList } from './types';
@@ -6,7 +9,6 @@ import { DashboardScreen } from '../screens/main/DashboardScreen';
 import { TransactionsScreen } from '../screens/main/TransactionsScreen';
 import { AnalyticsScreen } from '../screens/main/AnalyticsScreen';
 import { SplitScreen } from '../screens/main/SplitScreen';
-import { ChatScreen } from '../screens/main/ChatScreen';
 import { GroceryScreen } from '../screens/main/GroceryScreen';
 import { MoreScreen } from '../screens/main/MoreScreen';
 import { TransactionDetailScreen } from '../screens/main/TransactionDetailScreen';
@@ -37,7 +39,7 @@ import { SplitCirclesScreen } from '../screens/main/SplitCirclesScreen';
 import { SplitCreateScreen } from '../screens/main/SplitCreateScreen';
 import { SplitReviewScreen } from '../screens/main/SplitReviewScreen';
 import { SplitDetailScreen } from '../screens/main/SplitDetailScreen';
-import { HomeIcon, AnalyticsIcon, PeopleIcon, ChatIcon } from '../components/TabIcon';
+import { HomeIcon, AnalyticsIcon, PeopleIcon } from '../components/TabIcon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors } from '../theme';
 import type { LaunchDeepLink } from '../../modules/sms-reader/src/SmsReader.types';
@@ -45,57 +47,36 @@ import type { LaunchDeepLink } from '../../modules/sms-reader/src/SmsReader.type
 const Tab = createBottomTabNavigator<MainTabParamList>();
 const Stack = createNativeStackNavigator<MainStackParamList>();
 
-// 4-item nav — Home / Analytics / Split / Chat. Timeline (Transactions) and More
-// are reached as push screens (via "View all" and the TopHeader avatar), not tabs.
-function TabNavigator() {
-  // A fixed tab-bar height overrides react-navigation's inset-aware sizing and
-  // pushes the bar behind the system nav — add the bottom inset back explicitly.
+function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
+  const icons = [HomeIcon, AnalyticsIcon, PeopleIcon];
   return (
-    <Tab.Navigator
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: Colors.primary,
-        tabBarInactiveTintColor: Colors.onSurfaceVariant,
-        tabBarStyle: {
-          backgroundColor: Colors.surface,
-          borderTopColor: Colors.borderSubtle,
-          borderTopWidth: 1,
-          elevation: 0,
-          shadowOpacity: 0,
-          height: 60 + insets.bottom,
-          paddingBottom: insets.bottom,
-          paddingTop: 6,
-        },
-        tabBarLabelStyle: {
-          fontFamily: 'Inter_600SemiBold',
-          fontSize: 9,
-          letterSpacing: 1.1,
-          textTransform: 'uppercase',
-          marginBottom: 6,
-        },
-      }}
-    >
-      <Tab.Screen
-        name="Home"
-        component={DashboardScreen}
-        options={{ tabBarLabel: 'HOME', tabBarIcon: ({ color }) => <HomeIcon color={color} size={22} /> }}
-      />
-      <Tab.Screen
-        name="Analytics"
-        component={AnalyticsScreen}
-        options={{ tabBarLabel: 'ANALYTICS', tabBarIcon: ({ color }) => <AnalyticsIcon color={color} size={22} /> }}
-      />
-      <Tab.Screen
-        name="Split"
-        component={SplitScreen}
-        options={{ tabBarLabel: 'SPLIT', tabBarIcon: ({ color }) => <PeopleIcon color={color} size={22} /> }}
-      />
-      <Tab.Screen
-        name="Chat"
-        component={ChatScreen}
-        options={{ tabBarLabel: 'CHAT', tabBarIcon: ({ color }) => <ChatIcon color={color} size={22} /> }}
-      />
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: insets.bottom + 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <View style={{ flex: 1, flexDirection: 'row', backgroundColor: Colors.brandSurface, borderColor: Colors.brandLine, borderWidth: 1, borderRadius: 40, padding: 4, elevation: 5 }}>
+        {state.routes.map((route, index) => {
+          const selected = state.index === index;
+          const Icon = icons[index];
+          return (
+            <Pressable key={route.key} accessibilityRole="tab" accessibilityState={{ selected }} accessibilityLabel={route.name} onPress={() => { const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true }); if (!selected && !event.defaultPrevented) navigation.navigate(route.name); }} style={{ flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'center', borderRadius: 32, backgroundColor: selected ? Colors.brandGreenSoft : 'transparent' }}>
+              <Icon color={selected ? Colors.brandGreen : Colors.brandMuted} size={21} />
+              <Text style={{ color: selected ? Colors.brandGreen : Colors.brandMuted, fontSize: 10, fontFamily: 'Inter_600SemiBold' }}>{route.name}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Add transaction" onPress={() => navigation.getParent<NavigationProp<MainStackParamList>>()?.navigate('AddTransaction')} style={{ width: 60, height: 60, borderRadius: 30, backgroundColor: Colors.brandGreen, alignItems: 'center', justifyContent: 'center', elevation: 5 }}>
+        <Text style={{ color: Colors.brandSurface, fontSize: 36, lineHeight: 42 }}>+</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+function TabNavigator() {
+  return (
+    <Tab.Navigator tabBar={(props) => <FloatingTabBar {...props} />} screenOptions={{ headerShown: false }}>
+      <Tab.Screen name="Home" component={DashboardScreen} />
+      <Tab.Screen name="Analytics" component={AnalyticsScreen} />
+      <Tab.Screen name="Split" component={SplitScreen} />
     </Tab.Navigator>
   );
 }

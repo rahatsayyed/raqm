@@ -9,6 +9,17 @@ module.exports = {
   theme: {
     extend: {
       colors: {
+        'brand-canvas': '#F6F5F0',
+        'brand-surface': '#FFFFFF',
+        'brand-sunken': '#EDEBE3',
+        'brand-ink': '#12140F',
+        'brand-muted': '#4B4F46',
+        'brand-subtle': '#5F6358',
+        'brand-line': '#E2E2DC',
+        'brand-green': '#1F4A3B',
+        'brand-green-soft': '#DCE9E3',
+        'brand-amber': '#FFB448',
+
         // ── Material Design tokens (dark mode) — mirrors src/theme/colors.ts ──
         primary: '#75daa8',
         'on-primary': '#003823',
