@@ -13,6 +13,7 @@ import { invalidateAmountRulesCache } from '../../store/amountRulesStore';
 import { reloadHiddenBalances } from '../../store/hiddenBalanceStore';
 import { cleanupOldExports } from '../../utils/cacheCleanup';
 import { runExclusive } from '../rescan';
+import { syncCardDueReminders } from '../cardDueReminders';
 import { logEvent } from '../logger';
 import {
   assertFitsSchema, buildPayload, decodeBackup, encodeBackup, isEncrypted,
@@ -127,6 +128,7 @@ async function refreshAfterRestore(payload: BackupPayload): Promise<string[]> {
       (await getNotificationSourceEnabled()) ? await getMonitoredNotificationPackages() : [],
     )],
     ['summary reminders', scheduleSummaries],
+    ['card reminders', syncCardDueReminders],
   ];
   const failed: string[] = [];
   for (const [label, step] of steps) {
