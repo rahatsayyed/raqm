@@ -10,16 +10,16 @@ const PREHEADER = "We'll email you once, when Raqm launches. Nothing else.";
 
 const POINTS = [
   ['Private by design', 'Your bank SMS and transactions stay on your phone.'],
-  ['No account needed', 'No sign-up, no analytics, no ads.'],
+  ['Read and sorted on-device', 'Auto-categorized on your phone, nothing uploaded.'],
   ['One email from us', "We'll write once, on launch day."],
 ];
 
 const TEXT = [
-  "You're on the list.",
+  "You're in. Share nothing.",
   '',
-  'Thanks for joining the Raqm waitlist.',
+  'Thanks for joining the Raqm waitlist. Raqm turns the bank SMS already on your phone into a clean budget.',
   '',
-  ...POINTS.map(([title, body]) => `- ${title}: ${body}`),
+  ...POINTS.map(([title, body], i) => `0${i + 1}  ${title}: ${body}`),
   '',
   `How Raqm handles your data: ${PRIVACY_URL}`,
   '',
@@ -28,13 +28,21 @@ const TEXT = [
   'Team Raqm',
 ].join('\n');
 
-// Brand tokens mirror the Moss palette; email clients need inline styles and tables.
-const FONT = "-apple-system,'Segoe UI',Helvetica,Arial,sans-serif";
+// Card theme (docs/content/linkedin/post-1): dark inverse, amber accent, mono labels; inline styles for email clients.
+const FONT = "'Helvetica Neue',Helvetica,Arial,sans-serif";
+const MONO = "'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace";
+const BG = '#101A15';
+const INK = '#F2F4EF';
+const MUTED = '#989D98';
+const FAINT = '#8C928D';
+const LINE = '#2D3531';
+const AMBER = '#FFB448';
 
 const pointRows = POINTS.map(
-  ([title, body]) => `<tr>
-<td width="28" valign="top" style="padding:0 12px 16px 0"><div style="width:20px;height:20px;border-radius:10px;background:#DCE9E3;color:#1F4A3B;text-align:center;font:700 12px/20px ${FONT}">&#10003;</div></td>
-<td style="padding:0 0 16px;font:15px/1.5 ${FONT};color:#4B4F46"><strong style="color:#12140F">${title}</strong><br>${body}</td>
+  ([title, body], i) => `<tr>
+<td width="26" valign="top" style="padding:22px 0;border-bottom:1px solid ${LINE};font:400 18px/1.2 ${MONO};color:${AMBER}">+</td>
+<td valign="top" style="padding:22px 0;border-bottom:1px solid ${LINE};font:300 18px/1.35 ${FONT};color:${INK}">${title}<br><span style="font:300 14px/1.5 ${FONT};color:${FAINT}">${body}</span></td>
+<td width="36" align="right" valign="top" style="padding:24px 0;border-bottom:1px solid ${LINE};font:400 11px/1 ${MONO};letter-spacing:.14em;color:${FAINT}">0${i + 1}</td>
 </tr>`
 ).join('\n');
 
@@ -43,33 +51,40 @@ const HTML = `<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light">
+<meta name="color-scheme" content="dark light">
+<meta name="supported-color-schemes" content="dark light">
 <title>${SUBJECT}</title>
 </head>
-<body style="margin:0;padding:0;background:#F6F5F0">
+<body style="margin:0;padding:0;background:${BG}" bgcolor="${BG}">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">${PREHEADER}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F6F5F0">
-<tr><td align="center" style="padding:32px 16px">
-<table role="presentation" width="480" cellpadding="0" cellspacing="0" style="width:100%;max-width:480px">
-<tr><td style="padding:0 0 20px">
-<table role="presentation" cellpadding="0" cellspacing="0"><tr>
-<td style="padding-right:12px"><img src="${ICON_URL}" width="40" height="40" alt="" style="display:block;border-radius:10px;border:0"></td>
-<td style="font:700 20px/1 ${FONT};color:#12140F">Raqm</td>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${BG}" style="background:${BG}">
+<tr><td align="center" style="padding:40px 20px">
+<table role="presentation" width="520" cellpadding="0" cellspacing="0" style="width:100%;max-width:520px">
+<tr><td style="padding:0 0 56px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+<td><table role="presentation" cellpadding="0" cellspacing="0"><tr>
+<td style="padding-right:12px"><img src="${ICON_URL}" width="36" height="36" alt="" style="display:block;border-radius:9px;border:0"></td>
+<td style="font:500 22px/1 ${FONT};color:${INK}">Raqm</td>
+</tr></table></td>
+<td align="right" style="font:400 11px/1 ${MONO};letter-spacing:.14em;text-transform:uppercase;color:${INK}"><span style="color:${AMBER}">&#9632;</span>&nbsp; Waitlist confirmed</td>
 </tr></table>
 </td></tr>
-<tr><td style="background:#FFFFFF;border:1px solid #E4E2DA;border-radius:24px;padding:32px 28px">
-<h1 style="margin:0 0 12px;font:700 26px/1.2 ${FONT};color:#12140F">You're on the list.</h1>
-<p style="margin:0 0 24px;font:16px/1.6 ${FONT};color:#4B4F46">Thanks for joining the Raqm waitlist. Raqm is a private personal finance tracker that works fully on your phone.</p>
-<table role="presentation" cellpadding="0" cellspacing="0" width="100%">
+<tr><td style="padding:0 0 20px;font:300 44px/1.05 ${FONT};letter-spacing:-0.03em;color:${INK}">You're in.<br><span style="color:${FAINT}">Share nothing.</span></td></tr>
+<tr><td style="padding:0 0 36px;font:300 17px/1.55 ${FONT};color:${MUTED}">Thanks for joining the Raqm waitlist. Raqm turns the bank SMS already on your phone into a clean budget. <span style="color:${INK};font-weight:400">No bank login. No account.</span></td></tr>
+<tr><td style="padding:0 0 48px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid ${LINE}">
 ${pointRows}
 </table>
-<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 0"><tr>
-<td style="background:#1F4A3B;border-radius:999px"><a href="${PRIVACY_URL}" style="display:inline-block;padding:12px 24px;font:600 15px/1 ${FONT};color:#FFFFFF;text-decoration:none">How Raqm handles your data</a></td>
+</td></tr>
+<tr><td style="padding:0 0 16px">
+<table role="presentation" cellpadding="0" cellspacing="0"><tr>
+<td bgcolor="${INK}" style="background:${INK};border-radius:999px"><a href="${PRIVACY_URL}" style="display:inline-block;padding:16px 28px;font:500 16px/1 ${FONT};color:${BG};text-decoration:none">How Raqm handles your data <span style="color:#B87A1E">&rarr;</span></a></td>
 </tr></table>
 </td></tr>
-<tr><td style="padding:20px 8px 0;font:13px/1.6 ${FONT};color:#5F6358">
+<tr><td style="padding:0 0 40px;font:400 11px/1 ${MONO};letter-spacing:.14em;text-transform:uppercase;color:${FAINT}">On-device &middot; No account &middot; Free</td></tr>
+<tr><td style="padding:20px 0 0;border-top:1px solid ${LINE};font:300 13px/1.6 ${FONT};color:${FAINT}">
 You're getting this because this email joined the Raqm waitlist. Questions? Just reply to this email.<br>
-Team Raqm
+<span style="color:${INK}">Team Raqm</span> &middot; raqm.money
 </td></tr>
 </table>
 </td></tr>
