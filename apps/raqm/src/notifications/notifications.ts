@@ -90,6 +90,38 @@ export async function postBudgetAlert(title: string, body: string): Promise<void
   });
 }
 
+const CARD_DUE_PREFIX = 'raqm-card-due-';
+
+export async function canPostNotifications(): Promise<boolean> {
+  return (await Notifications.getPermissionsAsync()).granted;
+}
+
+/** Cancels scheduled card reminders whose identifier is no longer wanted. */
+export async function cancelCardDueNotifications(keep: Set<string>): Promise<void> {
+  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+  await Promise.all(
+    scheduled
+      .filter((n) => n.identifier.startsWith(CARD_DUE_PREFIX) && !keep.has(n.identifier))
+      .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
+  );
+}
+
+/** `date` null posts immediately; reusing an identifier replaces the earlier schedule. */
+export async function scheduleCardDueNotification(
+  identifier: string,
+  title: string,
+  body: string,
+  date: Date | null,
+): Promise<void> {
+  await Notifications.scheduleNotificationAsync({
+    identifier,
+    content: { title, body, data: { screen: 'DuesReminders' } },
+    trigger: date
+      ? { type: Notifications.SchedulableTriggerInputTypes.DATE, date, channelId: TX_CHANNEL_ID }
+      : null,
+  });
+}
+
 /** Posts the "couldn't read a bank SMS" alert; tapping it opens the Needs Attention screen. */
 export async function postParseFailureNotification(sender: string): Promise<void> {
   await Notifications.scheduleNotificationAsync({
@@ -158,6 +190,8 @@ export function attachNotificationHandlers(
         navigateWhenReady(() => {
           if (data.screen === 'NeedsAttention') {
             navRef.navigate('NeedsAttention');
+          } else if (data.screen === 'DuesReminders') {
+            navRef.navigate('DuesReminders');
           } else if (typeof data.txId === 'number') {
             navRef.navigate('TransactionDetail', { transactionId: data.txId });
           } else {

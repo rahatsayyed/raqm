@@ -7,6 +7,7 @@ import { getSetting, setSetting } from '../../db/database';
 import { scheduleSummaries } from '../../notifications/notifications';
 import { SUB_NUDGES_SETTING } from '../../services/subscriptionNudges';
 import { LOW_BALANCE_ALERTS_SETTING } from '../../services/alerts';
+import { CARD_DUE_SETTING, syncCardDueReminders } from '../../services/cardDueReminders';
 
 export function NotificationSettingsScreen({ navigation }: MainStackScreenProps<'NotificationSettings'>) {
   const [notifDaily, setNotifDaily] = useState(true);
@@ -14,15 +15,18 @@ export function NotificationSettingsScreen({ navigation }: MainStackScreenProps<
   const [notifMonthly, setNotifMonthly] = useState(true);
   const [notifSubNudges, setNotifSubNudges] = useState(true);
   const [notifLowBalance, setNotifLowBalance] = useState(true);
+  const [notifCardDue, setNotifCardDue] = useState(true);
 
   const reload = useCallback(async () => {
-    const [daily, weekly, monthly, subNudges, lowBalance] = await Promise.all([
+    const [daily, weekly, monthly, subNudges, lowBalance, cardDue] = await Promise.all([
       getSetting('notif_daily'),
       getSetting('notif_weekly'),
       getSetting('notif_monthly'),
       getSetting(SUB_NUDGES_SETTING),
       getSetting(LOW_BALANCE_ALERTS_SETTING),
+      getSetting(CARD_DUE_SETTING),
     ]);
+    setNotifCardDue(cardDue !== '0');
     setNotifLowBalance(lowBalance !== '0');
     setNotifDaily(daily !== '0');
     setNotifWeekly(weekly !== '0');
@@ -99,6 +103,19 @@ export function NotificationSettingsScreen({ navigation }: MainStackScreenProps<
               onValueChange={(v) => {
                 setNotifLowBalance(v);
                 setSetting(LOW_BALANCE_ALERTS_SETTING, v ? '1' : '0');
+              }}
+              trackColor={{ true: Colors.primary, false: Colors.surfaceVariant }}
+            />
+          </View>
+          <View className="h-[1px] bg-outline-variant" />
+          <View className="flex-row justify-between items-center py-[10px]">
+            <Text className="font-inter text-body-standard text-on-surface">Card bill reminders (3 days before)</Text>
+            <Switch
+              value={notifCardDue}
+              onValueChange={async (v) => {
+                setNotifCardDue(v);
+                await setSetting(CARD_DUE_SETTING, v ? '1' : '0');
+                await syncCardDueReminders();
               }}
               trackColor={{ true: Colors.primary, false: Colors.surfaceVariant }}
             />

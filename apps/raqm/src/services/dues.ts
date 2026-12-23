@@ -1,4 +1,4 @@
-import type { TxRecord, Reminder, Split, SplitParticipant } from '../db/database';
+import type { TxRecord, Reminder, Split, SplitParticipant, Account } from '../db/database';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -15,7 +15,7 @@ export interface DueItem {
   dueTs: number;
   currency?: string | null;
   rawMerchant?: string;
-  source: 'detected' | 'manual' | 'split';
+  source: 'detected' | 'manual' | 'split' | 'card';
   reminderId?: number;
   splitId?: number;
 }
@@ -71,6 +71,44 @@ export function splitDues(splits: Split[], participantsBySplit: Map<number, Spli
       source: 'split',
       splitId: split.id,
     });
+  }
+  return items;
+}
+
+/** Day of month from the free-text card due date ("5th of month", "15/01", "2026-01-05"). */
+export function parseDueDay(text: string | null): number | null {
+  const match = text?.match(/\d{4}-\d{1,2}-(\d{1,2})/) ?? text?.match(/(?<!\d)(\d{1,2})(?!\d)/);
+  const day = match ? Number(match[1]) : 0;
+  return day >= 1 && day <= 31 ? day : null;
+}
+
+/** Next `count` monthly due dates from today on, clamped to short months. */
+export function upcomingDueDates(day: number, now: number, count: number): number[] {
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  const dates: number[] = [];
+  for (let i = 0; dates.length < count; i++) {
+    const lastDay = new Date(today.getFullYear(), today.getMonth() + i + 1, 0).getDate();
+    // Noon keeps day-rounded labels reading "Today" for the whole due date.
+    const due = new Date(today.getFullYear(), today.getMonth() + i, Math.min(day, lastDay), 12);
+    if (due.getTime() >= today.getTime()) dates.push(due.getTime());
+  }
+  return dates;
+}
+
+/** Visible credit cards with a readable due date; amount is 0 because the bill total isn't known. */
+export function cardDues(accounts: Account[], now: number = Date.now(), cycles: number = 1): DueItem[] {
+  const items: DueItem[] = [];
+  for (const account of accounts) {
+    const day = parseDueDay(account.dueDate);
+    if (!account.isCard || account.hiddenAt != null || day == null) continue;
+    const label = account.nickname || account.bankName;
+    const name = `${label}${account.last4 ? ` xx${account.last4}` : ''} card bill`;
+    for (const dueTs of upcomingDueDates(day, now, cycles)) {
+      const d = new Date(dueTs);
+      const key = `raqm-card-due-${account.id}-${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+      items.push({ key, name, amount: 0, dueTs, source: 'card' });
+    }
   }
   return items;
 }

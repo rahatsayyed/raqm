@@ -4,6 +4,7 @@ import { Colors } from '../../theme';
 import { MainStackScreenProps } from '../../navigation/types';
 import { useTxStore } from '../../store/txStore';
 import { getAccounts, updateAccount, softDeleteAccountTxs, restoreAccountTxs, loadDeletedTxRecords, Account } from '../../db/database';
+import { syncCardDueReminders } from '../../services/cardDueReminders';
 import { TransactionType } from '@rahatsayyed/bank-sms-parser';
 import type { TxRecord } from '../../db/database';
 import { formatAmount } from '../../utils/format';
@@ -89,6 +90,7 @@ export function AccountDetailScreen({ route, navigation }: MainStackScreenProps<
       const accounts = await getAccounts();
       const refreshed = accounts.find(a => a.id === account.id) ?? null;
       setAccount(refreshed);
+      syncCardDueReminders();
     } finally {
       setSaving(false);
     }

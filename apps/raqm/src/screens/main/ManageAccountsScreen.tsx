@@ -6,6 +6,7 @@ import {
   getAccounts, setAccountHidden, mergeAccounts, updateAccount, setAccountLowBalanceThreshold, setAccountOrder, type Account,
 } from '../../db/database';
 import { checkLowBalanceAlerts } from '../../services/alerts';
+import { syncCardDueReminders } from '../../services/cardDueReminders';
 import { formatAmount } from '../../utils/format';
 import { useTxStore } from '../../store/txStore';
 import { AddAccountModal } from '../../components/AddAccountModal';
@@ -50,6 +51,7 @@ export function ManageAccountsScreen({ navigation }: MainStackScreenProps<'Manag
     setBusyId(account.id);
     try {
       await setAccountHidden(account.id, account.hiddenAt == null);
+      syncCardDueReminders();
       await load();
       await useTxStore.getState().refresh();
     } finally {
@@ -73,6 +75,7 @@ export function ManageAccountsScreen({ navigation }: MainStackScreenProps<'Manag
             setBusyId(source.id);
             try {
               await mergeAccounts(source.id, target.id);
+              syncCardDueReminders();
               await load();
               await useTxStore.getState().refresh();
             } finally {
@@ -193,7 +196,7 @@ export function ManageAccountsScreen({ navigation }: MainStackScreenProps<'Manag
       </ScrollView>
       )}
 
-      <AddAccountModal visible={addVisible} onClose={() => setAddVisible(false)} onAdded={load} />
+      <AddAccountModal visible={addVisible} onClose={() => setAddVisible(false)} onAdded={() => { load(); syncCardDueReminders(); }} />
 
       <EditFieldSheet
         visible={aliasTarget != null}
