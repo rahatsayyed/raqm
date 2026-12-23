@@ -272,18 +272,6 @@ class SmsReaderModule : Module() {
         .absolutePath
     }
 
-    // Builds and posts the "₹500 at Swiggy" notification with all three actions — Category,
-    // Add note, Not An Expense/Income — attached from the very first post, entirely natively.
-    // expo-notifications' JS category API has no way to point an action's PendingIntent
-    // anywhere but the app's launch intent (needed for Category to open CategoryPickerActivity
-    // directly instead of MainActivity), and routing Add note/Not An Expense through
-    // expo-task-manager to reach JS requires booting a full RN engine from a killed process —
-    // exactly the kind of expensive wake-up aggressive OEM battery managers (MIUI, ColorOS,
-    // etc.) are most likely to kill mid-flight. All three are handled natively instead:
-    // Category by CategoryPickerActivity, the other two by NotificationActionReceiver — both
-    // read/write SQLite directly, no JS involved. See TxNotifier.kt for why this posts the
-    // whole notification in one call rather than posting via expo-notifications and patching
-    // actions on afterward (that had an inherent race/delay window; this doesn't).
     AsyncFunction("recognizeText") { uri: String, promise: Promise ->
       try {
         val context = requireNotNull(appContext.reactContext)
@@ -304,6 +292,18 @@ class SmsReaderModule : Module() {
       }
     }
 
+    // Builds and posts the "₹500 at Swiggy" notification with all three actions — Category,
+    // Add note, Not An Expense/Income — attached from the very first post, entirely natively.
+    // expo-notifications' JS category API has no way to point an action's PendingIntent
+    // anywhere but the app's launch intent (needed for Category to open CategoryPickerActivity
+    // directly instead of MainActivity), and routing Add note/Not An Expense through
+    // expo-task-manager to reach JS requires booting a full RN engine from a killed process —
+    // exactly the kind of expensive wake-up aggressive OEM battery managers (MIUI, ColorOS,
+    // etc.) are most likely to kill mid-flight. All three are handled natively instead:
+    // Category by CategoryPickerActivity, the other two by NotificationActionReceiver — both
+    // read/write SQLite directly, no JS involved. See TxNotifier.kt for why this posts the
+    // whole notification in one call rather than posting via expo-notifications and patching
+    // actions on afterward (that had an inherent race/delay window; this doesn't).
     AsyncFunction("postTxNotification") { title: String, body: String, color: String?, txId: Int, notExpenseLabel: String ->
       val context = appContext.reactContext ?: return@AsyncFunction ""
       TxNotifier.post(context, title, body, color, txId, notExpenseLabel)
