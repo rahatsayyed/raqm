@@ -2,6 +2,7 @@
 
 import { submitWaitlistEmail, type WaitlistResult } from '@/lib/waitlist';
 import { createServerSupabaseClient } from '@/lib/supabase-server';
+import { sendWaitlistConfirmation } from '@/lib/send-confirmation';
 
 export async function waitlistSignupAction(
   _prevState: WaitlistResult | null,
@@ -15,9 +16,20 @@ export async function waitlistSignupAction(
     return { status: 'success' };
   }
 
+  let result: WaitlistResult;
   try {
-    return await submitWaitlistEmail(email, source, createServerSupabaseClient());
+    result = await submitWaitlistEmail(email, source, createServerSupabaseClient());
   } catch {
     return { status: 'error', message: 'Something went wrong. Please try again.' };
   }
+
+  if (result.status === 'success') {
+    try {
+      await sendWaitlistConfirmation(email);
+    } catch (error) {
+      console.error('Waitlist confirmation email failed', error);
+    }
+  }
+
+  return result;
 }
