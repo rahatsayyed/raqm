@@ -111,3 +111,12 @@ export function matchPattern(pattern: string, text: string): { amount: number; c
   if (!Number.isFinite(amount) || amount <= 0) return null;
   return { amount, currency: found.currency, merchant: match?.groups?.merchant?.trim() || null };
 }
+
+/** "VM-HDFCBK-S" and "AD-HDFCBK" are one sender; the prefix only names the telecom route. */
+export function smsRuleKey(sender: string): string {
+  return `sms:${sender.toUpperCase().replace(/^[A-Z]{2}-/, '').replace(/-[A-Z]$/, '')}`;
+}
+
+export function accountLast4In(text: string): string | null {
+  return /(?:a\/c|acct|account|card)(?:\s*(?:no\.?|number|ending(?:\s+with)?))?[\s:.]*[x*]*(\d{4})(?!\d)/i.exec(text)?.[1] ?? null;
+}

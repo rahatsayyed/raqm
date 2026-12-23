@@ -2,6 +2,7 @@ import { BankParserFactory, TransactionType, type ParsedTransaction } from '@rah
 import { useTxStore } from '../store/txStore';
 import { postTxNotification, cancelTxNotification, postParseFailureNotification } from '../notifications/notifications';
 import { captureParseFailure } from './parseFailures';
+import { matchTaughtSms } from './smsRules';
 import { accountLabel } from '../utils/accountLabel';
 import { getCategories, linkTxs, getTxById } from '../db/database';
 import { findSelfTransferPartner } from './txIntelligence';
@@ -112,7 +113,9 @@ async function markAlerted(body: string): Promise<void> {
  * separate "live" listener anymore (see SmsBroadcastReceiver.kt for why that was retired).
  */
 export async function processIncomingSms(data: { body: string; sender: string; timestamp: number }): Promise<ProcessedSms | null> {
-  const tx = BankParserFactory.parse(data.body, data.sender, data.timestamp);
+  const tx =
+    BankParserFactory.parse(data.body, data.sender, data.timestamp) ??
+    (await matchTaughtSms(data.body, data.sender, data.timestamp).catch(() => null));
   logEvent('sms.parsed', tx ? `success bank=${tx.bankName} type=${tx.type}` : 'failed');
   if (!tx) {
     try {

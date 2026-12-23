@@ -90,7 +90,7 @@ export type MainStackParamList = {
   ManageTags: undefined;
   SmsInbox: undefined;
   NeedsAttention: undefined;
-  ConfirmPayment: { suggestionId: number };
+  ConfirmPayment: { suggestionId: number } | { failedSmsId: number };
   SmsThread: { key: string };
   CategoryOverview: undefined;
   SpendDetail:

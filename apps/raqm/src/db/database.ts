@@ -1472,7 +1472,16 @@ export async function getNotificationRules(packageName: string): Promise<Notific
 
 export async function getTaughtNotificationPackages(): Promise<string[]> {
   const database = await getDb();
-  const rows = await database.getAllAsync<{ p: string }>(`SELECT DISTINCT package_name AS p FROM notification_rules`);
+  const rows = await database.getAllAsync<{ p: string }>(`SELECT DISTINCT package_name AS p FROM notification_rules WHERE package_name NOT LIKE 'sms:%'`);
+  return rows.map((r) => r.p);
+}
+
+/** Rule keys (`sms:SENDER`) of the SMS formats the user taught. */
+export async function getTaughtSmsKeys(): Promise<string[]> {
+  const database = await getDb();
+  const rows = await database.getAllAsync<{ p: string }>(
+    `SELECT DISTINCT package_name AS p FROM notification_rules WHERE package_name LIKE 'sms:%'`,
+  );
   return rows.map((r) => r.p);
 }
 
@@ -1515,9 +1524,26 @@ export async function getFailedSms(): Promise<FailedSms[]> {
   );
 }
 
-export async function dismissFailedSms(id: number): Promise<void> {
+/** False when another tap already dismissed it. */
+export async function dismissFailedSms(id: number): Promise<boolean> {
   const database = await getDb();
-  await database.runAsync(`UPDATE failed_sms SET dismissed_at = ? WHERE id = ?`, [Date.now(), id]);
+  const res = await database.runAsync(
+    `UPDATE failed_sms SET dismissed_at = ? WHERE id = ? AND dismissed_at IS NULL`,
+    [Date.now(), id],
+  );
+  return res.changes > 0;
+}
+
+export async function reopenFailedSms(id: number): Promise<void> {
+  const database = await getDb();
+  await database.runAsync(`UPDATE failed_sms SET dismissed_at = NULL WHERE id = ?`, [id]);
+}
+
+export async function dismissFailedSmsByBody(bodies: string[]): Promise<void> {
+  const database = await getDb();
+  for (const body of bodies) {
+    await database.runAsync(`UPDATE failed_sms SET dismissed_at = ? WHERE body = ? AND dismissed_at IS NULL`, [Date.now(), body]);
+  }
 }
 
 export async function dismissAllFailedSms(): Promise<void> {

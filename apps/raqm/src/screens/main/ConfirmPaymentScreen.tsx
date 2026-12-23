@@ -5,13 +5,15 @@ import { KeyboardAwareScrollView } from '../../components/KeyboardAwareScrollVie
 import { BackIcon } from '../../components/TabIcon';
 import { Colors, Spacing } from '../../theme';
 import {
+  dismissFailedSms,
+  getFailedSms,
   getNotificationSuggestions,
   hasTxNear,
   resolveNotificationSuggestion,
-  type NotificationSuggestion,
 } from '../../db/database';
-import { confirmSuggestion } from '../../services/notificationProcessing';
-import type { Direction } from '../../services/notificationText';
+import { confirmSuggestion, type SuggestionChoice, type ConfirmResult } from '../../services/notificationProcessing';
+import { confirmFailedSms, smsBankName } from '../../services/smsRules';
+import { findAmount, guessDirection, type Direction } from '../../services/notificationText';
 import { currencySymbol } from '../../utils/format';
 import { cn } from '../../utils/cn';
 
@@ -22,9 +24,50 @@ const DIRECTIONS: { value: Direction; label: string }[] = [
 
 const INPUT_CLASS = 'bg-surface-container-lowest border border-border-subtle rounded-lg py-[10px] px-md';
 
+/** One form for both sources: a notification suggestion or an unparsed SMS. */
+interface Draft {
+  source: string;
+  body: string;
+  currency: string;
+  amount: number | null;
+  direction: Direction;
+  timestamp: number;
+  confirm: (choice: SuggestionChoice) => Promise<ConfirmResult>;
+  dismiss: () => Promise<unknown>;
+}
+
+async function loadDraft(params: MainStackScreenProps<'ConfirmPayment'>['route']['params']): Promise<Draft | null> {
+  if ('failedSmsId' in params) {
+    const sms = (await getFailedSms()).find((s) => s.id === params.failedSmsId);
+    if (!sms) return null;
+    const found = findAmount(sms.body);
+    return {
+      source: smsBankName(sms.sender),
+      body: sms.body,
+      currency: found?.currency ?? 'INR',
+      amount: found?.amount ?? null,
+      direction: guessDirection(sms.body),
+      timestamp: sms.timestamp,
+      confirm: (choice) => confirmFailedSms(sms, choice),
+      dismiss: () => dismissFailedSms(sms.id),
+    };
+  }
+  const s = (await getNotificationSuggestions()).find((n) => n.id === params.suggestionId);
+  if (!s) return null;
+  return {
+    source: s.appName,
+    body: s.body,
+    currency: s.currency,
+    amount: s.amount,
+    direction: s.direction,
+    timestamp: s.timestamp,
+    confirm: (choice) => confirmSuggestion(s, choice),
+    dismiss: () => resolveNotificationSuggestion(s.id),
+  };
+}
+
 export function ConfirmPaymentScreen({ navigation, route }: MainStackScreenProps<'ConfirmPayment'>) {
-  const { suggestionId } = route.params;
-  const [suggestion, setSuggestion] = useState<NotificationSuggestion | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
   const [amount, setAmount] = useState('');
   const [merchant, setMerchant] = useState('');
   const [direction, setDirection] = useState<Direction>('expense');
@@ -34,14 +77,14 @@ export function ConfirmPaymentScreen({ navigation, route }: MainStackScreenProps
 
   useEffect(() => {
     (async () => {
-      const found = (await getNotificationSuggestions()).find((s) => s.id === suggestionId);
+      const found = await loadDraft(route.params);
       if (!found) return;
-      setSuggestion(found);
-      setAmount(String(found.amount));
+      setDraft(found);
+      setAmount(found.amount != null ? String(found.amount) : '');
       setDirection(found.direction);
-      setPossibleDuplicate(await hasTxNear(found.amount, found.timestamp));
+      if (found.amount != null) setPossibleDuplicate(await hasTxNear(found.amount, found.timestamp));
     })();
-  }, [suggestionId]);
+  }, [route.params]);
 
   const run = async (action: () => Promise<void>) => {
     if (busy.current) return;
@@ -58,22 +101,22 @@ export function ConfirmPaymentScreen({ navigation, route }: MainStackScreenProps
   const handleConfirm = () =>
     run(async () => {
       const value = Number(amount.replace(/,/g, ''));
-      if (!suggestion) return;
+      if (!draft) return;
       if (!Number.isFinite(value) || value <= 0) {
         Alert.alert('Check the amount', 'Enter an amount above zero.');
         return;
       }
-      const result = await confirmSuggestion(suggestion, { amount: value, merchant, direction, remember });
+      const result = await draft.confirm({ amount: value, merchant, direction, remember });
       if (result === 'duplicate') Alert.alert('Not added', 'This payment is already recorded, or its payee is hidden.');
       if (result === 'booked-not-learned') {
-        Alert.alert('Added', 'This message has too little fixed text to recognise next time.');
+        Alert.alert('Added', 'Messages like this could not be learned, so the next one will still ask.');
       }
       navigation.goBack();
     });
 
   const handleDismiss = () =>
     run(async () => {
-      await resolveNotificationSuggestion(suggestionId);
+      await draft?.dismiss();
       navigation.goBack();
     });
 
@@ -87,15 +130,15 @@ export function ConfirmPaymentScreen({ navigation, route }: MainStackScreenProps
         <View className="w-[22px]" />
       </View>
 
-      {suggestion && (
+      {draft && (
         <KeyboardAwareScrollView
           enableOnAndroid
           extraScrollHeight={Spacing.lg}
           keyboardShouldPersistTaps="handled"
           contentContainerClassName="pb-[32px]"
         >
-          <Text className="font-inter text-annotation text-on-surface-variant mb-xs">{suggestion.appName}</Text>
-          <Text className="font-inter text-body-standard text-on-surface mb-md">{suggestion.body}</Text>
+          <Text className="font-inter text-annotation text-on-surface-variant mb-xs">{draft.source}</Text>
+          <Text className="font-inter text-body-standard text-on-surface mb-md">{draft.body}</Text>
           {possibleDuplicate && (
             <Text className="font-inter text-annotation text-error-muted mb-md">
               A transaction with this amount was recorded around the same time. Check before adding.
@@ -103,7 +146,7 @@ export function ConfirmPaymentScreen({ navigation, route }: MainStackScreenProps
           )}
 
           <Text className="font-inter text-annotation text-on-surface-variant mb-xs">
-            Amount ({currencySymbol(suggestion.currency)})
+            Amount ({currencySymbol(draft.currency)})
           </Text>
           <TextInput
             className={cn(INPUT_CLASS, 'font-mono text-body-standard text-on-surface mb-md')}

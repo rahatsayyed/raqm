@@ -7,6 +7,8 @@ import {
   dismissFailedSms,
   dismissAllFailedSms,
   getNotificationSuggestions,
+  getTaughtSmsKeys,
+  deleteNotificationRules,
   type FailedSms,
   type NotificationSuggestion,
 } from '../../db/database';
@@ -37,9 +39,10 @@ interface RowProps {
   body: string;
   timestamp: number;
   onDismiss: (id: number) => void;
+  onAdd: (id: number) => void;
 }
 
-const FailedSmsRow = memo(function FailedSmsRow({ id, sender, body, timestamp, onDismiss }: RowProps) {
+const FailedSmsRow = memo(function FailedSmsRow({ id, sender, body, timestamp, onDismiss, onAdd }: RowProps) {
   return (
     <View className="bg-surface-container-lowest border border-border-subtle rounded-lg p-md mb-sm">
       <Text className="font-inter text-annotation text-on-surface-variant mb-xs">
@@ -47,6 +50,9 @@ const FailedSmsRow = memo(function FailedSmsRow({ id, sender, body, timestamp, o
       </Text>
       <Text className="font-inter text-body-standard text-on-surface">{body}</Text>
       <View className="flex-row gap-md mt-md">
+        <TouchableOpacity onPress={() => onAdd(id)} hitSlop={8}>
+          <Text className="font-inter-semibold text-annotation text-primary">ADD</Text>
+        </TouchableOpacity>
         <TouchableOpacity onPress={() => reportFailedSms({ id, sender, body, timestamp })} hitSlop={8}>
           <Text className="font-inter-semibold text-annotation text-primary">REPORT</Text>
         </TouchableOpacity>
@@ -88,12 +94,14 @@ const SuggestionRow = memo(function SuggestionRow({ id, appName, body, amount, c
 export function NeedsAttentionScreen({ navigation }: MainStackScreenProps<'NeedsAttention'>) {
   const [items, setItems] = useState<FailedSms[]>([]);
   const [suggestions, setSuggestions] = useState<NotificationSuggestion[]>([]);
+  const [taughtKeys, setTaughtKeys] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
-      Promise.all([getFailedSms(), getNotificationSuggestions()]).then(([rows, pending]) => {
+      Promise.all([getFailedSms(), getNotificationSuggestions(), getTaughtSmsKeys()]).then(([rows, pending, keys]) => {
+        setTaughtKeys(keys);
         setItems(rows);
         setSuggestions(pending);
         setLoaded(true);
@@ -131,11 +139,29 @@ export function NeedsAttentionScreen({ navigation }: MainStackScreenProps<'Needs
     [navigation],
   );
 
+  const handleAdd = useCallback(
+    (failedSmsId: number) => navigation.navigate('ConfirmPayment', { failedSmsId }),
+    [navigation],
+  );
+
+  const handleForget = useCallback((key: string) => {
+    Alert.alert('Forget learned format?', 'New messages like it will wait here again.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Forget',
+        onPress: async () => {
+          await deleteNotificationRules(key);
+          setTaughtKeys((prev) => prev.filter((k) => k !== key));
+        },
+      },
+    ]);
+  }, []);
+
   const renderItem = useCallback(
     ({ item }: { item: FailedSms }) => (
-      <FailedSmsRow id={item.id} sender={item.sender} body={item.body} timestamp={item.timestamp} onDismiss={handleDismiss} />
+      <FailedSmsRow id={item.id} sender={item.sender} body={item.body} timestamp={item.timestamp} onDismiss={handleDismiss} onAdd={handleAdd} />
     ),
-    [handleDismiss],
+    [handleDismiss, handleAdd],
   );
 
   return (
@@ -169,6 +195,21 @@ export function NeedsAttentionScreen({ navigation }: MainStackScreenProps<'Needs
               />
             ))}
           </View>
+        }
+        ListFooterComponent={
+          taughtKeys.length > 0 ? (
+            <View className="mt-md">
+              <Text className="font-inter text-annotation text-on-surface-variant mb-sm">Learned SMS formats</Text>
+              {taughtKeys.map((key) => (
+                <View key={key} className="flex-row items-center justify-between py-sm">
+                  <Text className="font-inter text-body-standard text-on-surface">{key.slice(4)}</Text>
+                  <TouchableOpacity onPress={() => handleForget(key)} hitSlop={8}>
+                    <Text className="font-inter-semibold text-annotation text-primary">FORGET</Text>
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </View>
+          ) : null
         }
         contentContainerClassName="pb-[32px]"
         showsVerticalScrollIndicator={false}

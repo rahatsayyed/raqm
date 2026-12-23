@@ -2,7 +2,8 @@ import { SmsReader } from '../native/SmsReader';
 import { BankParserFactory } from '@rahatsayyed/bank-sms-parser';
 import type { ParsedTransaction } from '@rahatsayyed/bank-sms-parser';
 import { dropScannedMessages, SCAN_MATCH_WINDOW_MS } from './scanIdentity';
-import { insertParsedTxs, getScannedRows } from '../db/database';
+import { insertParsedTxs, getScannedRows, dismissFailedSmsByBody, type NotificationRule } from '../db/database';
+import { matchTaughtSms } from './smsRules';
 import { useTxStore } from '../store/txStore';
 import { runDetectionJobs, matchSplitPayments } from './txIntelligence';
 import { runAlertChecks } from './alerts';
@@ -48,12 +49,18 @@ async function scanMissing(from: number, to: number = Date.now()): Promise<Resca
     const messages = dropScannedMessages(inbox, rows);
 
     const parsed: ParsedTransaction[] = [];
+    const rules = new Map<string, NotificationRule[]>();
+    const taughtBodies: string[] = [];
     for (const msg of messages) {
       if (!BankParserFactory.isKnownBankSender(msg.sender)) continue; // S5
-      const tx = BankParserFactory.parse(msg.body, msg.sender, msg.timestamp);
+      let tx = BankParserFactory.parse(msg.body, msg.sender, msg.timestamp);
       if (!tx) {
-        await captureParseFailure(msg.sender, msg.body, msg.timestamp).catch(() => false);
-        continue;
+        tx = await matchTaughtSms(msg.body, msg.sender, msg.timestamp, rules);
+        if (!tx) {
+          await captureParseFailure(msg.sender, msg.body, msg.timestamp).catch(() => false);
+          continue;
+        }
+        taughtBodies.push(msg.body);
       }
       const identity = `${tx.bankName}|${tx.amount}|${tx.timestamp}`;
       if (seen.has(identity)) continue; // already present (or user-deleted) — skip
@@ -63,6 +70,7 @@ async function scanMissing(from: number, to: number = Date.now()): Promise<Resca
 
     if (parsed.length > 0) {
       await insertParsedTxs(parsed);
+      await dismissFailedSmsByBody(taughtBodies);
       await runDetectionJobs();
       await matchSplitPayments();
     }
