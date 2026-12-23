@@ -386,6 +386,14 @@ export function AnalyticsScreen({ navigation }: MainTabScreenProps<'Analytics'>)
         />
       )}
 
+      <TouchableOpacity
+        className="mx-[24px] mb-[32px] flex-row items-center justify-between bg-brand-surface border border-brand-line rounded-md p-lg"
+        onPress={() => navigation.getParent<NavigationProp<MainStackParamList>>()?.navigate('Insights')}
+      >
+        <Text className="font-inter-semibold text-body-sm text-brand-ink">Income vs spend, tags, weekdays</Text>
+        <ChevronRightIcon color={Colors.brandMuted} size={18} />
+      </TouchableOpacity>
+
       {/* Recent activity — same component/data pattern as DashboardScreen's Home tab. */}
       <View className="mx-[24px] mb-[32px]">
         <SectionHeader
