@@ -7,7 +7,10 @@ import {
   matchesPattern,
   amountMatchesThreshold,
   getCategoryIdByName,
+  ruleTargetFor,
 } from '../db/database';
+import { evaluateRules, matchesRule, type SmartRule } from './smartRules';
+import { runExclusive } from './rescan';
 import { useTxStore } from '../store/txStore';
 
 // Serialized the same way rescan.ts serializes scans, so a rule reapply can't race a
@@ -104,4 +107,30 @@ export function reapplyExcludeFromBudgetRule(): Promise<void> {
   return serialize(async () => {
     await useTxStore.getState().refresh();
   });
+}
+
+export async function countSmartRuleMatches(rule: SmartRule): Promise<number> {
+  return (await loadTxRecords()).filter((tx) => !tx.deletedAt && matchesRule(rule, ruleTargetFor(tx))).length;
+}
+
+/** Applies one rule to the ledger; linked transactions keep their type and totals state. */
+export function reapplySmartRule(rule: SmartRule): Promise<number> {
+  return serialize(() => runExclusive(async () => {
+    let count = 0;
+    for (const tx of await loadTxRecords()) {
+      if (tx.deletedAt || !matchesRule(rule, ruleTargetFor(tx))) continue;
+      const out = evaluateRules([rule], ruleTargetFor(tx));
+      const free = tx.linkType == null;
+      await updateTx(tx.id, {
+        ...(out.categoryId != null ? { categoryId: out.categoryId, subcategoryId: null } : {}),
+        ...(out.tags.length > 0 ? { tags: [...new Set([...tx.tags, ...out.tags])] } : {}),
+        ...(out.note != null && !tx.notes ? { notes: out.note } : {}),
+        ...(out.transfer && free ? { type: TransactionType.TRANSFER } : {}),
+        ...(out.exclude && free ? { linkSettled: true } : {}),
+      });
+      count++;
+    }
+    await useTxStore.getState().refresh();
+    return count;
+  }));
 }

@@ -21,8 +21,9 @@ import { Colors, Spacing } from '../../theme';
 import { TrashIcon } from '../../components/TabIcon';
 import { KeyboardAwareScrollView } from '../../components/KeyboardAwareScrollView';
 import { homeCurrency } from '../../utils/homeCurrency';
+import { SmartRulesSection } from '../../components/SmartRulesSection';
 
-type Section = 'category' | 'word_match' | 'merchant' | 'amount' | 'privacy';
+type Section = 'category' | 'word_match' | 'merchant' | 'amount' | 'privacy' | 'custom';
 
 const SECTIONS: { key: Section; label: string }[] = [
   { key: 'category', label: 'Category' },
@@ -30,6 +31,7 @@ const SECTIONS: { key: Section; label: string }[] = [
   { key: 'merchant', label: 'Merchant' },
   { key: 'amount', label: 'Amount' },
   { key: 'privacy', label: 'Privacy' },
+  { key: 'custom', label: 'Custom' },
 ];
 
 function renderSeparator() {
@@ -320,6 +322,8 @@ export function RulesScreen({ navigation, route }: MainStackScreenProps<'Rules'>
           </TouchableOpacity>
         ))}
       </View>
+
+      {section === 'custom' && <SmartRulesSection onOpen={(ruleId) => navigation.navigate('SmartRule', { ruleId })} />}
 
       {section === 'category' && (
         <>

@@ -13,6 +13,7 @@ import type { BackupCell, BackupTables, DbSchema } from '../services/backup/code
 import { accountKey, sortByAccountOrder } from '../utils/accountOrder';
 import { nextDueDate, type BillFrequency } from '../services/billMath';
 import { isMoneyOut, type LoanEntry, type LoanKind } from '../services/loanMath';
+import { evaluateRules, type RuleAction, type RuleTarget, type SmartRule } from '../services/smartRules';
 
 
 // Older manual credit-to-expense links were never netted
@@ -873,6 +874,28 @@ async function runMigrations(database: SQLite.SQLiteDatabase): Promise<void> {
          )`,
       );
       await database.runAsync(`INSERT INTO schema_migrations VALUES (30)`);
+      await database.runAsync(`COMMIT`);
+    } catch (e) {
+      await database.runAsync(`ROLLBACK`);
+      throw e;
+    }
+  }
+
+  if (current < 31) {
+    await database.runAsync(`BEGIN`);
+    try {
+      await database.runAsync(
+        `CREATE TABLE IF NOT EXISTS smart_rules (
+           id INTEGER PRIMARY KEY AUTOINCREMENT,
+           name TEXT NOT NULL,
+           match_mode TEXT NOT NULL,
+           conditions TEXT NOT NULL,
+           actions TEXT NOT NULL,
+           enabled INTEGER NOT NULL DEFAULT 1,
+           created_at INTEGER NOT NULL
+         )`,
+      );
+      await database.runAsync(`INSERT INTO schema_migrations VALUES (31)`);
       await database.runAsync(`COMMIT`);
     } catch (e) {
       await database.runAsync(`ROLLBACK`);
@@ -2103,7 +2126,13 @@ export async function insertParsedTx(
   if (forcedTransfer && categoryId === null) {
     categoryId = await getCategoryIdByName('Transfer');
   }
-  const autoTags = getAutoTags(tx.merchant);
+  const ruled = evaluateRules(await getSmartRules(), ruleTargetFor(tx));
+  if (ruled.categoryId != null) {
+    categoryId = ruled.categoryId;
+    subcategoryId = null;
+  }
+  const finalType = ruled.transfer ? TransactionType.TRANSFER : effectiveTx.type;
+  const autoTags = [...new Set([...getAutoTags(tx.merchant), ...ruled.tags])];
   const notifApp = source === 'notification' ? tx.sender : null;
 
   // A retried notification must not book twice
@@ -2137,7 +2166,7 @@ export async function insertParsedTx(
     if (source === 'sms') {
       await updateTx(crossDup.id, {
         amount: tx.amount,
-        type: effectiveTx.type,
+        type: finalType,
         merchant: tx.merchant ?? crossDup.merchant,
         timestamp: Math.min(crossDup.timestamp, tx.timestamp),
         rawSms: tx.smsBody,
@@ -2163,7 +2192,7 @@ export async function insertParsedTx(
 
   const newId = await insertTx({
     amount: tx.amount,
-    type: effectiveTx.type,
+    type: finalType,
     merchant: tx.merchant ?? null,
     bankName: tx.bankName,
     accountLast4: tx.accountLast4 ?? null,
@@ -2177,6 +2206,8 @@ export async function insertParsedTx(
     rawSms: tx.smsBody,
     reference: tx.reference ?? null,
     tags: autoTags.length > 0 ? autoTags : undefined,
+    notes: ruled.note,
+    linkSettled: ruled.exclude,
     isManual: false,
     source,
     notifApps: notifApp,
@@ -2233,6 +2264,7 @@ export async function insertParsedTxs(
   const privacyRules = await getMerchantPrivacyRules();
 
   const hiddenKeys = await getHiddenAccountKeys();
+  const smartRules = await getSmartRules();
 
   const database = await getDb();
   await database.runAsync('BEGIN');
@@ -2306,15 +2338,17 @@ export async function insertParsedTxs(
         );
         continue;
       }
-      const { categoryId, subcategoryId } = decisions[i];
-      const autoTags = getAutoTags(tx.merchant);
+      const ruled = evaluateRules(smartRules, ruleTargetFor(tx));
+      const categoryId = ruled.categoryId ?? decisions[i].categoryId;
+      const subcategoryId = ruled.categoryId != null ? null : decisions[i].subcategoryId;
+      const autoTags = [...new Set([...getAutoTags(tx.merchant), ...ruled.tags])];
       await database.runAsync(
         `INSERT INTO transactions
            (amount, type, merchant, bankName, accountLast4, timestamp, balance, currency, isFromCard,
-            category_id, subcategory_id, tags, raw_sms, reference, account_currency, is_manual)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
+            category_id, subcategory_id, tags, raw_sms, reference, account_currency, is_manual, notes, link_settled)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
         tx.amount,
-        forcedTransfers[i] ? TransactionType.TRANSFER : tx.type,
+        forcedTransfers[i] || ruled.transfer ? TransactionType.TRANSFER : tx.type,
         tx.merchant ?? null,
         tx.bankName,
         tx.accountLast4 ?? null,
@@ -2328,6 +2362,8 @@ export async function insertParsedTxs(
         tx.smsBody ?? null,
         tx.reference ?? null,
         tx.accountCurrency ?? null,
+        ruled.note,
+        ruled.exclude ? 1 : 0,
       );
     }
     await database.runAsync('COMMIT');
@@ -2813,6 +2849,7 @@ function clearCategoryCaches(): void {
   categoryIdByNameCache.clear();
   wordMatchRulesCache = null;
   wordMatchLowerCache = null;
+  smartRulesCache = null;
 }
 
 export async function renameCategory(id: number, name: string): Promise<void> {
@@ -2879,6 +2916,14 @@ export async function deleteCategory(id: number, replacementId: number | null): 
     }
     await database.runAsync(`DELETE FROM budgets WHERE category_id = ?`, [id]);
     await database.runAsync(`UPDATE reminders SET category_id = ? WHERE category_id = ?`, [replacementId, id]);
+    for (const rule of await getSmartRules()) {
+      if (!rule.actions.some((a) => a.type === 'category' && a.categoryId === id)) continue;
+      const actions = rule.actions.flatMap((a): RuleAction[] => {
+        if (a.type !== 'category' || a.categoryId !== id) return [a];
+        return replacementId == null ? [] : [{ type: 'category', categoryId: replacementId }];
+      });
+      await database.runAsync(`UPDATE smart_rules SET actions = ? WHERE id = ?`, [JSON.stringify(actions), rule.id]);
+    }
     await database.runAsync(`DELETE FROM subcategories WHERE category_id = ?`, [id]);
     await database.runAsync(`DELETE FROM categories WHERE id = ?`, [id]);
     await database.runAsync('COMMIT');
@@ -5218,4 +5263,72 @@ export async function removeLoanEntry(id: number): Promise<void> {
     await database.runAsync('ROLLBACK');
     throw e;
   }
+}
+
+// ── Custom rules ───────────────────────────────────────────────────────────
+
+let smartRulesCache: SmartRule[] | null = null;
+
+export async function getSmartRules(): Promise<SmartRule[]> {
+  if (smartRulesCache) return smartRulesCache;
+  const database = await getDb();
+  const rows = await database.getAllAsync<Record<string, unknown>>(`SELECT * FROM smart_rules ORDER BY id ASC`);
+  const parse = <T>(raw: unknown): T[] => {
+    try {
+      const value: unknown = JSON.parse(raw as string);
+      return Array.isArray(value) ? (value as T[]) : [];
+    } catch {
+      return [];
+    }
+  };
+  smartRulesCache = rows.map((r) => ({
+    id: r.id as number,
+    name: r.name as string,
+    match: r.match_mode === 'any' ? 'any' : 'all',
+    conditions: parse(r.conditions),
+    actions: parse<RuleAction>(r.actions),
+    enabled: r.enabled === 1,
+  }));
+  return smartRulesCache;
+}
+
+export async function saveSmartRule(id: number | null, rule: Omit<SmartRule, 'id'>): Promise<void> {
+  const database = await getDb();
+  const values = [rule.name, rule.match, JSON.stringify(rule.conditions), JSON.stringify(rule.actions), rule.enabled ? 1 : 0];
+  if (id != null) {
+    await database.runAsync(
+      `UPDATE smart_rules SET name = ?, match_mode = ?, conditions = ?, actions = ?, enabled = ? WHERE id = ?`,
+      [...values, id],
+    );
+  } else {
+    await database.runAsync(
+      `INSERT INTO smart_rules (name, match_mode, conditions, actions, enabled, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+      [...values, Date.now()],
+    );
+  }
+  smartRulesCache = null;
+}
+
+export async function deleteSmartRule(id: number): Promise<void> {
+  const database = await getDb();
+  await database.runAsync(`DELETE FROM smart_rules WHERE id = ?`, id);
+  smartRulesCache = null;
+}
+
+export function ruleTargetFor(tx: {
+  merchant?: string | null;
+  smsBody?: string | null;
+  rawSms?: string | null;
+  bankName: string;
+  accountLast4?: string | null;
+  amount: number;
+  type: TransactionType;
+}): RuleTarget {
+  return {
+    merchant: tx.merchant ?? null,
+    sms: tx.smsBody ?? tx.rawSms ?? null,
+    account: `${tx.bankName} ${tx.accountLast4 ?? ''}`,
+    amount: tx.amount,
+    isDebit: !isCreditType(tx.type),
+  };
 }

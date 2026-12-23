@@ -89,7 +89,8 @@ export type MainStackParamList = {
     participants: { name: string; phoneNumber: string | null; shareAmount: number; isSelf: boolean }[];
   };
   SplitDetail: { splitId: number };
-  Rules: { section?: 'category' | 'merchant' | 'amount' | 'word_match' | 'privacy' } | undefined;
+  Rules: { section?: 'category' | 'merchant' | 'amount' | 'word_match' | 'privacy' | 'custom' } | undefined;
+  SmartRule: { ruleId?: number } | undefined;
   ManageAccounts: undefined;
   ManageCategories: undefined;
   ManageTags: undefined;
