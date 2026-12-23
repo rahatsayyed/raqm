@@ -43,6 +43,8 @@ export async function pickBackupFolder(): Promise<string | null> {
 export async function enableAutoBackup(folderUri: string, everyDays: number, passphrase: string | null): Promise<void> {
   const secret = passphrase ? await deriveBackupKey(passphrase, Crypto.getRandomBytes) : null;
   await store({ folderUri, everyDays, secret, lastSuccessAt: null, lastError: null });
+  // An older run still in flight was for the previous setup
+  await running?.catch(() => {});
   await runAutoBackup();
 }
 
@@ -55,21 +57,37 @@ export function runAutoBackup(): Promise<void> {
   running ??= (async () => {
     const config = await getAutoBackup();
     if (!config) return;
+    // Re-read, so a run never overwrites a newer setup or re-enables a turned-off one
+    const record = async (result: Partial<Pick<AutoBackup, 'lastSuccessAt' | 'lastError'>>) => {
+      const latest = await getAutoBackup();
+      const same = latest && JSON.stringify([latest.folderUri, latest.secret]) === JSON.stringify([config.folderUri, config.secret]);
+      if (same) await store({ ...latest, ...result });
+    };
     try {
       const bytes = await createBackupBytes(config.secret);
       const folder = new Directory(config.folderUri);
       const file = folder.createFile(autoBackupName(Date.now()), 'application/octet-stream');
-      file.write(bytes);
-      if (file.size !== bytes.length) throw new Error('The backup file was not fully written.');
+      try {
+        file.write(bytes);
+        if (file.size !== bytes.length) throw new Error('The backup file was not fully written.');
+      } catch (e) {
+        // A partial file would count as the newest backup and push a good one out
+        try {
+          file.delete();
+        } catch {
+          logEvent('backup.auto.cleanupFailed');
+        }
+        throw e;
+      }
       for (const uri of staleBackups(folder.list().filter((e) => e instanceof File).map((e) => e.uri))) {
         new File(uri).delete();
       }
-      await store({ ...config, lastSuccessAt: Date.now(), lastError: null });
+      await record({ lastSuccessAt: Date.now(), lastError: null });
       logEvent('backup.auto.done');
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
       logEvent('backup.auto.failed', message);
-      await store({ ...config, lastError: message });
+      await record({ lastError: message });
       throw e;
     }
   })().finally(() => {
