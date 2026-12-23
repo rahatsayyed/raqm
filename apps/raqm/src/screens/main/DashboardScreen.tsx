@@ -70,6 +70,9 @@ import {
 import { AccountLiquidityCard } from "../../components/AccountLiquidityCard";
 import { RefreshAccountSheet } from "../../components/RefreshAccountSheet";
 import { homeCurrency } from '../../utils/homeCurrency';
+import { homeValue } from '../../services/fx';
+import { getFxRates } from '../../services/money';
+import { UnconvertedNote } from '../../components/UnconvertedNote';
 import { investmentValues, sumByCurrency } from '../../services/netWorthMath';
 
 const GROCERY_KEYWORDS = /grocer|bigbasket|blinkit|zepto|dmart|instamart/i;
@@ -197,6 +200,7 @@ export function DashboardScreen() {
   const navigation =
     useNavigation<NativeStackNavigationProp<MainStackParamList>>();
   const txs = useTxStore((s) => s.txs);
+  const moneyTxs = useTxStore((s) => s.moneyTxs);
   const accountLabels = useTxStore((s) => s.accountLabels);
   const [newTxLabel, setNewTxLabel] = React.useState<string | null>(null);
   const toastAnim = useRef(new Animated.Value(0)).current;
@@ -324,7 +328,7 @@ export function DashboardScreen() {
     const sign = isDebit(top.type) ? "-" : "+";
     const txBankLabel = accountLabel(top.bankName, top.accountLast4, accountLabels);
     const label = top.merchant
-      ? `${sign}₹${top.amount.toLocaleString("en-IN")} · ${top.merchantDisplay}`
+      ? `${sign}${formatAmount(top.amount, top.currency)} · ${top.merchantDisplay}`
       : `New transaction from ${txBankLabel}`;
     setNewTxLabel(label);
 
@@ -374,7 +378,7 @@ export function DashboardScreen() {
       if (!cancelled) setMonthBounds({ from, to });
 
       const catSpend = new Map<number, number>();
-      for (const tx of toSpendRows(txs)) {
+      for (const tx of toSpendRows(moneyTxs)) {
         if (tx.timestamp < from || tx.timestamp > to) continue;
         if (tx.categoryId != null) {
           catSpend.set(
@@ -383,10 +387,10 @@ export function DashboardScreen() {
           );
         }
       }
-      const monthSpent = spentIn(txs, from, to);
+      const monthSpent = spentIn(moneyTxs, from, to);
       const last = getCycleBounds(new Date(from - 1), cycleConfig);
       const { income, isLastMonth: incomeIsLastMonth } = resolveDisplayIncome(
-        txs,
+        moneyTxs,
         { from, to },
         last,
         categories.find((c) => c.key === "Salary")?.id ?? null,
@@ -394,7 +398,7 @@ export function DashboardScreen() {
       const net = income - monthSpent;
 
       const day = getDayBounds(now);
-      const spentToday = spentIn(txs, day.from, day.to);
+      const spentToday = spentIn(moneyTxs, day.from, day.to);
 
       const daysElapsed = Math.max(
         1,
@@ -411,7 +415,7 @@ export function DashboardScreen() {
 
       // Same span last cycle: from last period's start, the same number of ms elapsed.
       const lastSpanSpent = spentIn(
-        txs,
+        moneyTxs,
         last.from,
         last.from + (now.getTime() - from),
       );
@@ -439,16 +443,21 @@ export function DashboardScreen() {
       // has no budget of its own — a user who only budgets "Food" but spends heavily
       // elsewhere would see a misleadingly small remaining number. A top-level plan (set
       // once in Budgets) fixes that by comparing against total month spend directly.
-      const statuses = await getBudgetStatuses(now, txs);
+      const statuses = await getBudgetStatuses(now, moneyTxs);
       const budgetRemaining = statuses.reduce(
         (sum, s) => sum + Math.max(0, s.limit - s.spent),
         0,
       );
       const bills7d = mergeDues(
-        detectRecurringDues(txs, 7 * DAY_MS),
+        detectRecurringDues(moneyTxs, 7 * DAY_MS),
         reminders,
       ).filter((d) => d.dueTs >= now.getTime());
-      const upcomingBillsSum = bills7d.reduce((sum, d) => sum + d.amount, 0);
+      const home = homeCurrency(moneyTxs);
+      const rates = await getFxRates();
+      const upcomingBillsSum = bills7d.reduce(
+        (sum, d) => sum + (homeValue({ amount: d.amount, currency: d.currency ?? home, rawSms: null }, home, rates) ?? 0),
+        0,
+      );
 
       const plannedStr = await getSetting("planned_monthly_expense");
       const plannedMonthlyExpense =
@@ -489,7 +498,7 @@ export function DashboardScreen() {
     return () => {
       cancelled = true;
     };
-  }, [txs, categories, reminders]);
+  }, [moneyTxs, categories, reminders]);
 
   // Recompute when txs change.
   useEffect(() => {
@@ -540,7 +549,7 @@ export function DashboardScreen() {
     }
     // Same debit convention as the rest of this screen (EXPENSE + TRANSFER + INVESTMENT).
     if (monthBounds) {
-      for (const tx of toSpendRows(txs, isDebit)) {
+      for (const tx of toSpendRows(moneyTxs, isDebit)) {
         if (tx.timestamp < monthBounds.from || tx.timestamp > monthBounds.to)
           continue;
         const key = `${tx.bankName}|${tx.accountLast4 ?? ""}`;
@@ -550,7 +559,7 @@ export function DashboardScreen() {
     }
     const bySpend = Array.from(map.values()).sort((a, b) => b.monthSpend - a.monthSpend);
     return sortByAccountOrder(bySpend, (a) => accountKey(a.bankName, a.last4), accountOrder);
-  }, [txs, monthBounds, accountOrder]);
+  }, [txs, moneyTxs, monthBounds, accountOrder]);
 
   const [investments, setInvestments] = useState<Investment[]>([]);
   useFocusEffect(
@@ -772,6 +781,8 @@ export function DashboardScreen() {
         />
 
         {/* Personal advisor */}
+        <UnconvertedNote from={monthBounds?.from} to={monthBounds?.to} />
+
         <AdvisorCard
           insight={advisorLine}
           footnote={

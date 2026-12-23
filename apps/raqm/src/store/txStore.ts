@@ -17,6 +17,7 @@ import {
 import { getCurrentCoords } from '../services/location';
 import { isDuplicateSms } from '../services/txIntelligence';
 import { runAlertChecks } from '../services/alerts';
+import { mirrorForWidgets, toMoneyView } from '../services/money';
 import { refreshWidgets } from '../../modules/sms-reader/src/SmsReaderModule';
 
 async function loadAccountLabels(): Promise<Map<string, string>> {
@@ -30,6 +31,10 @@ async function loadAccountLabels(): Promise<Map<string, string>> {
 
 interface TxStore {
   txs: TxRecord[];
+  /** Same rows with foreign amounts converted; use these for every sum. */
+  moneyTxs: TxRecord[];
+  /** Foreign rows with no rate, shown apart from totals. */
+  unconverted: TxRecord[];
   ready: boolean;
   /** bankName+last4 -> account alias, kept in sync with txs so every screen shows the same label. */
   accountLabels: Map<string, string>;
@@ -45,18 +50,24 @@ interface TxStore {
 
 export const useTxStore = create<TxStore>((set, get) => ({
   txs: [],
+  moneyTxs: [],
+  unconverted: [],
   ready: false,
   accountLabels: new Map(),
 
   load: async () => {
     await seedDefaults();
     const [txs, accountLabels] = await Promise.all([loadTxRecords(), loadAccountLabels()]);
-    set({ txs, accountLabels, ready: true });
+    const view = await toMoneyView(txs);
+    set({ txs, moneyTxs: view.rows, unconverted: view.unconverted, accountLabels, ready: true });
+    await mirrorForWidgets(txs, view).catch(() => {});
   },
 
   refresh: async () => {
     const [txs, accountLabels] = await Promise.all([loadTxRecords(), loadAccountLabels()]);
-    set({ txs, accountLabels });
+    const view = await toMoneyView(txs);
+    set({ txs, moneyTxs: view.rows, unconverted: view.unconverted, accountLabels });
+    await mirrorForWidgets(txs, view).catch(() => {});
     // Every insert/update/restore path funnels through here, so this one call covers them
     // all. Fire-and-forget on purpose: widget refresh must never delay or break the caller,
     // which on the live-SMS path is racing to post a notification.
@@ -148,7 +159,8 @@ export const useTxStore = create<TxStore>((set, get) => ({
   remove: async (id) => {
     const wasTransfer = get().txs.find((t) => t.id === id)?.linkType === 'self_transfer';
     await softDeleteTx(id);
-    set((s) => ({ txs: s.txs.filter((t) => t.id !== id) }));
+    const keep = (t: TxRecord) => t.id !== id;
+    set((s) => ({ txs: s.txs.filter(keep), moneyTxs: s.moneyTxs.filter(keep), unconverted: s.unconverted.filter(keep) }));
     // Deleting one side of a transfer changes the other side too
     if (wasTransfer) return get().refresh();
     // remove() prunes in place rather than calling refresh(), so it needs its own nudge —

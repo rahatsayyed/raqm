@@ -13,7 +13,8 @@ import { nettedPartner } from './txIntelligenceCore';
 import { currentCycleBounds, getCycleConfig } from './cycle';
 import { periodLabelDate, LAST_WORKING_DAY } from '../utils/period';
 import { buildYearlySummary, type YearPeriod } from './yearlyReport';
-import { homeCurrency } from '../utils/homeCurrency';
+import { toMoneyView } from './money';
+import { unconvertedSummary } from './fx';
 import { formatAmount } from '../utils/format';
 import { cleanupOldExports } from '../utils/cacheCleanup';
 
@@ -36,7 +37,7 @@ function isCredit(tx: TxRecord): boolean {
 export async function buildMonthlySummary(ref: Date): Promise<MonthlySummary> {
   const { from, to } = await currentCycleBounds(ref);
 
-  const txs = await loadTxRecords();
+  const { rows: txs } = await toMoneyView();
   const categories = await getCategories();
   const categoryById = new Map(categories.map(c => [c.id, c]));
   const byId = new Map(txs.map(t => [t.id, t]));
@@ -115,8 +116,11 @@ export async function exportCsv(): Promise<void> {
     for (const sub of subs) subcategoryById.set(sub.id, sub.name);
   }
 
+  const view = await toMoneyView(txs);
+  const inHome = new Map(view.rows.map(t => [t.id, t.amount]));
+
   const header = [
-    'id', 'date', 'amount', 'type', 'merchant', 'bank', 'accountLast4',
+    'id', 'date', 'amount', 'currency', 'amountInHomeCurrency', 'type', 'merchant', 'bank', 'accountLast4',
     'category', 'subcategory', 'notes', 'tags', 'isManual', 'location',
   ].join(',');
 
@@ -124,6 +128,8 @@ export async function exportCsv(): Promise<void> {
     String(tx.id),
     new Date(tx.timestamp).toISOString(),
     String(tx.amount),
+    tx.currency,
+    inHome.has(tx.id) ? String(inHome.get(tx.id)) : '',
     tx.type,
     tx.merchantDisplay ?? '',
     tx.bankName,
@@ -158,9 +164,15 @@ function escapeHtml(s: string): string {
     .replace(/'/g, '&#39;');
 }
 
+function unconvertedHtml(rows: TxRecord[], from: number, to: number): string {
+  const summary = unconvertedSummary(rows.filter((t) => t.timestamp >= from && t.timestamp <= to));
+  return summary ? `<p class="meta">Not in totals, no exchange rate: ${escapeHtml(summary)}</p>` : '';
+}
+
 export async function exportPdf(ref: Date): Promise<void> {
   const summary = await buildMonthlySummary(ref);
   const txs = await loadTxRecords();
+  const view = await toMoneyView(txs);
   const monthTxs = txs
     .filter(t => t.timestamp >= summary.from && t.timestamp <= summary.to)
     .sort((a, b) => a.timestamp - b.timestamp);
@@ -168,7 +180,8 @@ export async function exportPdf(ref: Date): Promise<void> {
   const cycle = await getCycleConfig();
   const labelDate = cycle.mode === 'calendar' && cycle.monthStartDay === LAST_WORKING_DAY ? periodLabelDate(summary.from, LAST_WORKING_DAY) : ref;
   const monthLabel = labelDate.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
-  const currency = monthTxs[0]?.currency;
+  const currency = view.home;
+  const apart = unconvertedHtml(view.unconverted, summary.from, summary.to);
 
   const categoryRowsHtml = summary.topCategories
     .map(c => `<tr><td>${escapeHtml(`${c.emoji} ${c.name}`)}</td><td style="text-align:right">${formatAmount(c.total, currency)}</td></tr>`)
@@ -193,6 +206,7 @@ export async function exportPdf(ref: Date): Promise<void> {
           <div><div class="label">Expense</div><div class="value">${formatAmount(summary.expense, currency)}</div></div>
           <div><div class="label">Savings rate</div><div class="value">${summary.savingsRate.toFixed(1)}%</div></div>
         </div>
+        ${apart}
         <h3>Top categories</h3>
         <table><tbody>${categoryRowsHtml || '<tr><td>No categorized spend this month</td></tr>'}</tbody></table>
         <h3>Transactions</h3>
@@ -205,10 +219,9 @@ export async function exportPdf(ref: Date): Promise<void> {
 }
 
 export async function exportYearlyPdf(period: YearPeriod): Promise<void> {
-  const txs = await loadTxRecords();
+  const { home: currency, rows, unconverted } = await toMoneyView();
   const categoryById = new Map((await getCategories()).map((c) => [c.id, c]));
-  const currency = homeCurrency(txs);
-  const year = buildYearlySummary(txs, currency, period);
+  const year = buildYearlySummary(rows, currency, period);
   const money = (n: number) => `${n < 0 ? '−' : ''}${formatAmount(n, currency)}`;
   const right = (v: string) => `<td style="text-align:right">${v}</td>`;
   const monthRows = year.months
@@ -229,6 +242,7 @@ export async function exportYearlyPdf(period: YearPeriod): Promise<void> {
       <div><div class="label">Expense</div><div class="value">${money(year.expense)}</div></div>
       <div><div class="label">Savings rate</div><div class="value">${year.savingsRate.toFixed(1)}%</div></div>
     </div>
+    ${unconvertedHtml(unconverted, year.from, year.to)}
     <h3>Month by month</h3>
     <table><thead><tr><th>Month</th><th>Income</th><th>Expense</th><th>Saved</th></tr></thead><tbody>${monthRows}</tbody></table>
     <h3>Top categories</h3>

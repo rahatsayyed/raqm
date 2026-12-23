@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { UnconvertedNote } from '../../components/UnconvertedNote';
 import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
 import { Colors } from '../../theme';
 import { MainStackScreenProps } from '../../navigation/types';
@@ -28,7 +29,7 @@ function parsePeriod(period: string | undefined): PeriodBounds | null {
 
 export function CategoryDetailScreen({ route, navigation }: MainStackScreenProps<'CategoryDetail'>) {
   const { categoryId, categoryName, period } = route.params;
-  const { txs } = useTxStore();
+  const { txs, moneyTxs } = useTxStore();
   const [subcategories, setSubcategories] = useState<Subcategory[]>([]);
   const [budgetStatuses, setBudgetStatuses] = useState<BudgetStatus[]>([]);
   const parsedBounds = useMemo(() => parsePeriod(period), [period]);
@@ -73,11 +74,11 @@ export function CategoryDetailScreen({ route, navigation }: MainStackScreenProps
   const spendRows = useMemo(
     () =>
       bounds
-        ? toSpendRows(txs).filter(
+        ? toSpendRows(moneyTxs).filter(
             (tx) => tx.categoryId === categoryId && tx.timestamp >= bounds.from && tx.timestamp <= bounds.to,
           )
         : [],
-    [txs, categoryId, bounds],
+    [moneyTxs, categoryId, bounds],
   );
 
   const total = useMemo(() => Math.max(0, spendRows.reduce((s, tx) => s + tx.amount, 0)), [spendRows]);
@@ -109,6 +110,7 @@ export function CategoryDetailScreen({ route, navigation }: MainStackScreenProps
       <Text className="font-inter text-supporting-text text-on-surface-variant mt-[4px]">
         {categoryTxs.length} transaction{categoryTxs.length !== 1 ? 's' : ''} this period
       </Text>
+      <UnconvertedNote from={bounds?.from} to={bounds?.to} />
 
       {budget && (
         <View className="mt-xl">

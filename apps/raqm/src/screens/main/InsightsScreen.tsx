@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
+import { UnconvertedNote } from '../../components/UnconvertedNote';
 import { View, Text, TouchableOpacity, FlatList } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -73,7 +74,7 @@ function GroupBars({ title, groups, selected, currency, hidden, onSelect }: {
 }
 
 export function InsightsScreen({ navigation }: MainStackScreenProps<'Insights'>) {
-  const txs = useTxStore((s) => s.txs);
+  const txs = useTxStore((s) => s.moneyTxs);
   const accountLabels = useTxStore((s) => s.accountLabels);
   const currency = homeCurrency(txs);
   const hideExpense = useHiddenBalanceStore((s) => s.hidden.expense || !s.hydrated);
@@ -138,6 +139,7 @@ export function InsightsScreen({ navigation }: MainStackScreenProps<'Insights'>)
         <Text className="font-inter text-body-md text-primary">← Back</Text>
       </TouchableOpacity>
       <Text className="font-inter-bold text-headline-sm text-on-surface">Insights</Text>
+      <UnconvertedNote from={bounds.from} to={bounds.to} />
 
       <View className={CARD}>
         <Text className="font-inter-semibold text-section-header text-ink-label uppercase tracking-widest">Income vs spend per cycle</Text>

@@ -1,6 +1,8 @@
 import React, { useState, useCallback } from 'react';
+import { UnconvertedNote } from '../../components/UnconvertedNote';
 import { View, Text, TouchableOpacity, Switch, TextInput } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
+import { currentCycleBounds } from '../../services/cycle';
 import { Colors, Spacing } from '../../theme';
 import { MainStackScreenProps } from '../../navigation/types';
 import { KeyboardAwareScrollView } from '../../components/KeyboardAwareScrollView';
@@ -52,6 +54,9 @@ export function BudgetsScreen({ navigation }: MainStackScreenProps<'Budgets'>) {
   // This screen stays mounted beneath pushed screens (e.g. CategoryPicker reached from
   // elsewhere), so a mount-only read can show stale categories/budgets when the user comes
   // back here — same class of bug fixed for the old combined SettingsScreen.
+  const [cycle, setCycle] = useState<{ from: number; to: number } | null>(null);
+  useFocusEffect(useCallback(() => { currentCycleBounds().then(setCycle); }, []));
+
   useFocusEffect(
     useCallback(() => {
       reload();
@@ -118,6 +123,7 @@ export function BudgetsScreen({ navigation }: MainStackScreenProps<'Budgets'>) {
         <Text className="font-inter text-body-md text-primary">← Back</Text>
       </TouchableOpacity>
       <Text className="font-inter-bold text-headline-sm text-on-surface mb-lg">Budgets</Text>
+      <UnconvertedNote from={cycle?.from} to={cycle?.to} />
 
       <View className="bg-surface-container-lowest rounded-xl border border-outline-variant p-md mb-lg">
         <Text className="font-inter-medium text-body-standard text-on-surface mb-[4px]">Monthly plan</Text>

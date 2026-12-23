@@ -27,6 +27,7 @@ import { CategoryDetailScreen } from '../screens/main/CategoryDetailScreen';
 import { DeletedTransactionsScreen } from '../screens/main/DeletedTransactionsScreen';
 import { ImportScreen } from '../screens/main/ImportScreen';
 import { StatementImportScreen } from '../screens/main/StatementImportScreen';
+import { ExchangeRatesScreen } from '../screens/main/ExchangeRatesScreen';
 import { AxioImportScreen } from '../screens/main/AxioImportScreen';
 import { GPayPdfImportScreen } from '../screens/main/GPayPdfImportScreen';
 import { DuesRemindersScreen } from '../screens/main/DuesRemindersScreen';
@@ -146,6 +147,7 @@ export function MainNavigator({ launchDeepLink = null }: { launchDeepLink?: Laun
       <Stack.Screen name="DeletedTransactions" component={DeletedTransactionsScreen} options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="Import" component={ImportScreen} options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="StatementImport" component={StatementImportScreen} options={{ animation: 'slide_from_right' }} />
+      <Stack.Screen name="ExchangeRates" component={ExchangeRatesScreen} options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="AxioImport" component={AxioImportScreen} options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="GPayPdfImport" component={GPayPdfImportScreen} options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="DuesReminders" component={DuesRemindersScreen} options={{ animation: 'slide_from_right' }} />

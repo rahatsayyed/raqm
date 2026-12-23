@@ -68,6 +68,7 @@ export type MainStackParamList = {
   DeletedTransactions: undefined;
   Import: undefined;
   StatementImport: undefined;
+  ExchangeRates: undefined;
   AxioImport: undefined;
   GPayPdfImport: undefined;
   Grocery: undefined;

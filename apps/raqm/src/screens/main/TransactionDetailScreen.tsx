@@ -43,6 +43,7 @@ import {
 import type { Category, Subcategory, TxRecord } from "../../db/database";
 import { TransactionType } from "@rahatsayyed/bank-sms-parser";
 import { countsTowardTotals } from "../../services/txIntelligence";
+import { homeCurrency } from "../../utils/homeCurrency";
 import { runExclusive } from "../../services/rescan";
 import { moveToCash } from "../../db/database";
 import { txTypeLabel } from "./TransactionsScreen";
@@ -116,6 +117,7 @@ export function TransactionDetailScreen({
   const { transactionId } = route.params;
   const storeTx = useTxStore((s) => s.txs.find((t) => t.id === transactionId));
   const allTxs = useTxStore((s) => s.txs);
+  const moneyTxs = useTxStore((s) => s.moneyTxs);
   const accountLabels = useTxStore((s) => s.accountLabels);
   const removeTx = useTxStore((s) => s.remove);
   const restoreTx = useTxStore((s) => s.restore);
@@ -282,7 +284,7 @@ export function TransactionDetailScreen({
   const merchantInsight = useMemo(() => {
     if (!tx?.merchant) return null;
     const name = tx.merchant.toLowerCase();
-    const relevant = allTxs.filter(
+    const relevant = moneyTxs.filter(
       (t) =>
         !t.deletedAt &&
         t.merchant &&
@@ -305,7 +307,7 @@ export function TransactionDetailScreen({
         ? Math.max(0, Math.round((tx.timestamp - last.timestamp) / DAY_MS))
         : null,
     };
-  }, [allTxs, tx?.id, tx?.merchant, tx?.timestamp]);
+  }, [moneyTxs, tx?.id, tx?.merchant, tx?.timestamp]);
 
   // Other transactions for this same merchant that don't already carry the category just
   // applied this visit — candidates for the "apply to past transactions" bottom sheet.
@@ -734,7 +736,7 @@ export function TransactionDetailScreen({
             <Text className="font-inter-medium text-insight-reading text-brand-ink leading-[26px]">
               You've spent{" "}
               <Text className="text-brand-green">
-                {formatAmount(merchantInsight.total, tx.currency)}
+                {formatAmount(merchantInsight.total, homeCurrency(allTxs))}
               </Text>{" "}
               across {merchantInsight.count} transactions since{" "}
               {merchantInsight.since}.
@@ -743,7 +745,7 @@ export function TransactionDetailScreen({
               <Text className="font-inter text-supporting-text text-brand-muted mt-sm">
                 Last visit was {merchantInsight.daysAgo} day
                 {merchantInsight.daysAgo === 1 ? "" : "s"} ago for{" "}
-                {formatAmount(merchantInsight.lastAmount, tx.currency)}.
+                {formatAmount(merchantInsight.lastAmount, homeCurrency(allTxs))}.
               </Text>
             )}
             {tx.merchant && (

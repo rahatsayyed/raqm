@@ -27,6 +27,7 @@ import {
   iconForCategoryName, FALLBACK_CATEGORY_ICON, type CategoryIconComponent,
 } from '../../constants/categories';
 import { homeCurrency } from '../../utils/homeCurrency';
+import { unconvertedSummary } from '../../services/fx';
 
 const DAY_MS = 86_400_000;
 
@@ -151,6 +152,8 @@ export function TransactionsScreen() {
   }, [route.params?.initialQuery, route.params?.focusSearch, navigation]);
 
   const currency = homeCurrency(txs);
+  const moneyTxs = useTxStore((s) => s.moneyTxs);
+  const unconverted = useTxStore((s) => s.unconverted);
 
   // BALANCE_UPDATE rows are ₹0 internal bookkeeping markers (manual balance corrections /
   // balance-inquiry SMS) that balanceIntegrity.ts's mismatch detection needs present in the
@@ -164,8 +167,8 @@ export function TransactionsScreen() {
     let expense = 0;
     let income = 0;
     if (selected.size > 0) {
-      const byId = new Map(realTxs.map((t) => [t.id, t]));
-      for (const t of realTxs) {
+      const byId = new Map(moneyTxs.map((t) => [t.id, t]));
+      for (const t of moneyTxs) {
         if (!selected.has(t.id) || !countsTowardTotals(t)) continue;
         if (isRefundCredit(t)) expense -= nettedPartner(t, byId) ? t.amount : 0;
         else if (isCredit(t.type)) income += t.amount;
@@ -173,7 +176,12 @@ export function TransactionsScreen() {
       }
     }
     return { expense, income, net: income - expense };
-  }, [realTxs, selected]);
+  }, [moneyTxs, selected]);
+
+  const selectedUnconverted = useMemo(
+    () => (selected.size > 0 ? unconvertedSummary(unconverted.filter((t) => selected.has(t.id))) : ''),
+    [unconverted, selected],
+  );
 
   const sorted = useMemo(
     () => [...realTxs].sort((a, b) => b.timestamp - a.timestamp),
@@ -470,6 +478,10 @@ export function TransactionsScreen() {
             <Text className="font-mono text-[13px] leading-[20px] text-brand-subtle">In {formatAmount(selectionTotals.income, currency)}</Text>
           </View>
         </View>
+      )}
+
+      {selectMode && selectedUnconverted !== '' && (
+        <Text className="px-[24px] pb-sm font-inter text-supporting-text text-brand-muted">Not in totals: {selectedUnconverted}</Text>
       )}
 
       {!searchOpen && (

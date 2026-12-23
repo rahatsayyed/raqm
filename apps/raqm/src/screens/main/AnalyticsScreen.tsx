@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { UnconvertedNote } from '../../components/UnconvertedNote';
 import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NavigationProp } from '@react-navigation/native';
@@ -53,7 +54,7 @@ function upcomingLabel(ts: number): string {
 }
 
 export function AnalyticsScreen({ navigation }: MainTabScreenProps<'Analytics'>) {
-  const { txs, accountLabels } = useTxStore();
+  const { txs, moneyTxs, accountLabels } = useTxStore();
   const currency = homeCurrency(txs);
   const [cycleConfig, setCycleConfig] = useState<CycleConfig>({ mode: 'calendar', monthStartDay: 1, days: 30, anchor: Date.now() });
   const [categories, setCategories] = useState<Category[]>([]);
@@ -94,12 +95,12 @@ export function AnalyticsScreen({ navigation }: MainTabScreenProps<'Analytics'>)
   const bounds: PeriodBounds = useMemo(() => getCycleBounds(new Date(), cycleConfig), [cycleConfig]);
 
   const periodTxs = useMemo(
-    () => txs.filter((tx) => tx.timestamp >= bounds.from && tx.timestamp <= bounds.to && isCounted(tx)),
-    [txs, bounds],
+    () => moneyTxs.filter((tx) => tx.timestamp >= bounds.from && tx.timestamp <= bounds.to && isCounted(tx)),
+    [moneyTxs, bounds],
   );
 
   // Refund-netted EXPENSE rows; every spend figure below sums these
-  const spendRows = useMemo(() => toSpendRows(txs), [txs]);
+  const spendRows = useMemo(() => toSpendRows(moneyTxs), [moneyTxs]);
 
   // Merchant snapshot — top merchant by spend + most frequent merchant by order count, both
   // period-filtered, each compared against the immediately preceding period of equal length.
@@ -128,7 +129,7 @@ export function AnalyticsScreen({ navigation }: MainTabScreenProps<'Analytics'>)
 
     const prevDurationMs = bounds.to - bounds.from;
     const prevBounds = { from: bounds.from - prevDurationMs, to: bounds.from };
-    const prevTxs = txs.filter((tx) => tx.timestamp >= prevBounds.from && tx.timestamp < prevBounds.to && isCounted(tx));
+    const prevTxs = moneyTxs.filter((tx) => tx.timestamp >= prevBounds.from && tx.timestamp < prevBounds.to && isCounted(tx));
     const prevSpend = spendByMerchant(prevBounds.from, prevBounds.to - 1);
     const prevCount = countByMerchant(prevTxs);
 
@@ -147,7 +148,7 @@ export function AnalyticsScreen({ navigation }: MainTabScreenProps<'Analytics'>)
           }
         : null,
     };
-  }, [periodTxs, txs, spendRows, bounds, accountLabels]);
+  }, [periodTxs, moneyTxs, spendRows, bounds, accountLabels]);
 
   // Dues & Reminders — detected recurring charges + manually-added reminders, soonest
   // first. Detection logic is shared with DashboardScreen and DuesRemindersScreen.
@@ -188,7 +189,7 @@ export function AnalyticsScreen({ navigation }: MainTabScreenProps<'Analytics'>)
     const accounts = Array.from(map.values()).sort((a, b) => b.monthSpend - a.monthSpend);
     const { total } = sumByCurrency(accounts.map((acc) => ({ amount: acc.balance, currency: acc.currency })), homeCurrency(txs));
     return { accounts, total };
-  }, [txs, bounds]);
+  }, [txs, spendRows, bounds]);
 
   // Shift by category — top 6 categories by this-month-to-date spend, vs. the same categories'
   // full prior month, independent of the period picker above (like V9's trend line). The mini
@@ -377,6 +378,8 @@ export function AnalyticsScreen({ navigation }: MainTabScreenProps<'Analytics'>)
         data={heroSparkline}
         currency={currency}
       />
+
+      <UnconvertedNote from={bounds.from} to={bounds.to} />
 
       {narrativeComparison && (
         <NarrativeAdvisor

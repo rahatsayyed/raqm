@@ -48,12 +48,13 @@ class RecentTransactionsWidget : GlanceAppWidget() {
   override suspend fun provideGlance(context: Context, id: GlanceId) {
     val txs = WidgetData.recentTransactions(context, ROW_LIMIT)
     val total = WidgetData.periodSpendTotal(context)
+    val partial = WidgetData.hasUnconverted(context)
     val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
-    provideContent { Content(context, txs, total, appWidgetId) }
+    provideContent { Content(context, txs, total, partial, appWidgetId) }
   }
 
   @Composable
-  private fun Content(context: Context, txs: List<RecentTx>, periodTotal: Double, appWidgetId: Int) {
+  private fun Content(context: Context, txs: List<RecentTx>, periodTotal: Double, partial: Boolean, appWidgetId: Int) {
     Column(
       modifier = GlanceModifier
         .fillMaxSize()
@@ -75,7 +76,7 @@ class RecentTransactionsWidget : GlanceAppWidget() {
             ),
           )
           Text(
-            text = "${WidgetData.formatAmount(periodTotal)} this period",
+            text = "${WidgetData.formatAmount(periodTotal)} this period" + if (partial) " · excl. foreign" else "",
             style = TextStyle(color = ColorProvider(WidgetTheme.OnSurface), fontSize = 14.sp),
             maxLines = 1,
           )
@@ -141,7 +142,7 @@ class RecentTransactionsWidget : GlanceAppWidget() {
         )
       }
       Text(
-        text = (if (tx.isCredit) "+" else "−") + WidgetData.formatAmount(tx.amount),
+        text = (if (tx.isCredit) "+" else "−") + WidgetData.formatIn(tx.amount, tx.currency),
         style = TextStyle(
           color = ColorProvider(if (tx.isCredit) WidgetTheme.Primary else WidgetTheme.OnSurface),
           fontSize = 13.sp,

@@ -303,6 +303,7 @@ export function MoreScreen() {
       rows: [
         { key: 'permissions', label: 'Permissions', Icon: GearIcon, onPress: () => Linking.openSettings() },
         { key: 'app-lock', label: 'App Lock', Icon: LockIcon, toggle: { value: appLock, onValueChange: handleToggleAppLock } },
+        { key: 'exchange-rates', label: 'Exchange Rates', Icon: WalletIcon, onPress: () => navigation.navigate('ExchangeRates') },
         { key: 'hide-balances', label: 'Hide Balances', Icon: WalletIcon, onPress: () => navigation.navigate('HideBalances') },
         {
           key: 'notification-apps',

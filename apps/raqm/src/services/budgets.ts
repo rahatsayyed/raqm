@@ -1,8 +1,9 @@
 import {
-  getBudgets, getCategories, getNamedBudgets, type NamedBudget, loadTxRecords, getSetting, setSetting, getMerchantPrivacyRules,
+  getBudgets, getCategories, getNamedBudgets, type NamedBudget, getSetting, setSetting, getMerchantPrivacyRules,
   isMerchantExcludedFromBudget, type Budget, type TxRecord, type MerchantPrivacyRule,
 } from '../db/database';
 import { sumSpend } from './budgetMath';
+import { toMoneyView } from './money';
 import { getCycleBounds, type PeriodBounds } from '../utils/period';
 import { getCycleConfig, currentCycleBounds } from './cycle';
 import { postBudgetAlert } from '../notifications/notifications';
@@ -31,9 +32,9 @@ function previousCycleBounds(bounds: PeriodBounds, cfg: Awaited<ReturnType<typeo
 // long that scan took. Standalone callers (screens) that
 // have no fresh array on hand keep loading it themselves by simply not passing one.
 export async function getBudgetStatuses(now: Date = new Date(), txs?: TxRecord[]): Promise<BudgetStatus[]> {
-  const [budgets, resolvedTxs, privacyRules, cycleConfig] = await Promise.all([
+  const [budgets, { rows: resolvedTxs }, privacyRules, cycleConfig] = await Promise.all([
     getBudgets(),
-    txs ?? loadTxRecords(),
+    toMoneyView(txs),
     getMerchantPrivacyRules(),
     getCycleConfig(),
   ]);
@@ -70,9 +71,9 @@ export interface NamedBudgetStatus {
 }
 
 export async function getNamedBudgetStatuses(now: Date = new Date(), txs?: TxRecord[]): Promise<NamedBudgetStatus[]> {
-  const [budgets, resolvedTxs, privacyRules, cycleConfig] = await Promise.all([
+  const [budgets, { rows: resolvedTxs }, privacyRules, cycleConfig] = await Promise.all([
     getNamedBudgets(),
-    txs ?? loadTxRecords(),
+    toMoneyView(txs),
     getMerchantPrivacyRules(),
     getCycleConfig(),
   ]);
@@ -91,7 +92,7 @@ export interface BudgetCycle extends PeriodBounds {
 
 /** Spend in earlier cycles that have any transactions, newest first. */
 export async function getBudgetHistory(categoryIds: number[], count: number = 6): Promise<BudgetCycle[]> {
-  const [txs, privacyRules, cycleConfig] = await Promise.all([loadTxRecords(), getMerchantPrivacyRules(), getCycleConfig()]);
+  const [{ rows: txs }, privacyRules, cycleConfig] = await Promise.all([toMoneyView(), getMerchantPrivacyRules(), getCycleConfig()]);
   const byId = new Map(txs.map((t) => [t.id, t]));
   const ids = new Set(categoryIds);
   const oldest = txs.reduce((min, t) => Math.min(min, t.timestamp), Infinity);

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { UnconvertedNote } from '../../components/UnconvertedNote';
 import { View, Text, ScrollView, TouchableOpacity, FlatList } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { TransactionType } from '@rahatsayyed/bank-sms-parser';
@@ -81,6 +82,7 @@ interface BreakdownRow {
 export function SpendDetailScreen({ route, navigation }: MainStackScreenProps<'SpendDetail'>) {
   const params = route.params;
   const txs = useTxStore((s) => s.txs);
+  const moneyTxs = useTxStore((s) => s.moneyTxs);
   const accountLabels = useTxStore((s) => s.accountLabels);
 
   const [refDate, setRefDate] = useState(() => new Date());
@@ -178,7 +180,7 @@ export function SpendDetailScreen({ route, navigation }: MainStackScreenProps<'S
     [txs, activeBounds, inBounds, passesFilters],
   );
 
-  const spendRows = useMemo(() => toSpendRows(txs), [txs]);
+  const spendRows = useMemo(() => toSpendRows(moneyTxs), [moneyTxs]);
 
   // EXPENSE-only (not all debits) to match categoryBreakdown/accountBreakdown below and the
   // budget/Analytics convention documented in CLAUDE.md — TRANSFER/INVESTMENT don't count
@@ -360,6 +362,7 @@ export function SpendDetailScreen({ route, navigation }: MainStackScreenProps<'S
       </Text>
       <Text className="font-inter text-supporting-text text-on-surface-variant mt-[2px]">{subtitle}</Text>
       <Text className="font-mono-medium text-numeric-lg text-on-surface mt-sm">{formatAmount(total)}</Text>
+      <UnconvertedNote from={activeBounds.from} to={activeBounds.to} />
       <View className="flex-row items-center gap-sm mt-[4px]">
         <Text className="font-inter text-supporting-text text-on-surface-variant">
           {filteredTxs.length} transaction{filteredTxs.length !== 1 ? 's' : ''} this period

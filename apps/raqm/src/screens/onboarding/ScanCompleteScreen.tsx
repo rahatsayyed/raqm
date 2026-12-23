@@ -5,7 +5,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { OnboardingScreenProps } from '../../navigation/types';
 import { useOnboardingStore } from '../../store/onboardingStore';
 import { formatAmount, currencySymbol } from '../../utils/format';
-import { loadTxRecords, getCategories, getAccounts, getSetting, softDeleteAccountTxs } from '../../db/database';
+import { getCategories, getAccounts, getSetting, softDeleteAccountTxs } from '../../db/database';
 import { toSpendRows } from '../../services/txIntelligenceCore';
 import { getMonthBounds } from '../../utils/period';
 import { logEvent } from '../../services/logger';
@@ -17,6 +17,7 @@ import { Icon } from '../../components/Icon';
 import { useOnbColors } from '../../theme/onboardingColors';
 import { cn } from '../../utils/cn';
 import { homeCurrency } from '../../utils/homeCurrency';
+import { toMoneyView } from '../../services/money';
 
 // Account-grouping shape, carried over from the now-merged AccountSelectionScreen
 // (item 6 of the fix list — that screen's own route is no longer navigated to).
@@ -75,7 +76,7 @@ export function ScanCompleteScreen({ navigation }: OnboardingScreenProps<'ScanCo
   // Root-cause fix (set 5): the old code summed `transactions` (the raw, un-deduped,
   // un-filtered scan output — every type, every date the scan covered) for the
   // top-line figure, while the category cards below summed a completely different
-  // query (loadTxRecords, EXPENSE-only, deduped, averaged over the whole scan span).
+  // query (EXPENSE-only, deduped, averaged over the whole scan span).
   // Two different queries over two different date ranges can never agree. Fixed by
   // computing BOTH from the exact same query + the exact same "last month" window
   // (getMonthBounds, honoring the user's month-start-day setting — defaults to 1
@@ -96,8 +97,8 @@ export function ScanCompleteScreen({ navigation }: OnboardingScreenProps<'ScanCo
         // it honors the custom month-start-day setting too.
         const { from: prevFrom, to: prevTo } = getMonthBounds(new Date(from - 1), monthStartDay);
 
-        const [records, categories, dbAccounts] = await Promise.all([
-          loadTxRecords(),
+        const [{ rows: records }, categories, dbAccounts] = await Promise.all([
+          toMoneyView(),
           getCategories('expense'),
           getAccounts(),
         ]);

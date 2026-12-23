@@ -8,6 +8,7 @@ import java.io.File
 import java.text.NumberFormat
 import java.util.Calendar
 import java.util.Locale
+import org.json.JSONObject
 import kotlin.math.max
 
 data class BudgetStatus(
@@ -33,6 +34,7 @@ data class RecentTx(
   val emoji: String,
   val timestamp: Long,
   val isCredit: Boolean,
+  val currency: String?,
 )
 
 data class UpcomingBill(val name: String, val amount: String, val due: String, val overdue: Boolean)
@@ -72,6 +74,7 @@ object WidgetData {
   private fun <T> withDb(context: Context, fallback: T, block: (SQLiteDatabase) -> T): T {
     val db = openDb(context) ?: return fallback
     return try {
+      loadFx(db)
       block(db)
     } catch (e: Exception) {
       DiagnosticLog.write(context, "WidgetData", "Query failed: ${e.message}")
@@ -79,6 +82,57 @@ object WidgetData {
     } finally {
       try { db.close() } catch (e: Exception) { /* ignore */ }
     }
+  }
+
+  // --- currency (amounts are converted in JS, see services/money.ts) --------------------
+
+  @Volatile private var homeSymbol = "₹"
+  @Volatile private var converted = JSONObject()
+
+  private fun symbolOf(currency: String?): String {
+    val code = currency?.trim().orEmpty()
+    return when (code.uppercase()) {
+      "", "INR", "RS", "RS.", "₹" -> "₹"
+      "USD" -> "$"
+      "EUR" -> "€"
+      "GBP" -> "£"
+      "AED" -> "د.إ"
+      "SAR" -> "﷼"
+      "THB" -> "฿"
+      else -> code
+    }
+  }
+
+  private fun loadFx(db: SQLiteDatabase) {
+    try {
+      db.rawQuery("SELECT value FROM app_settings WHERE key = 'fx_widget_amounts'", null).use { c ->
+        val data = if (c.moveToFirst()) JSONObject(c.getString(0)) else JSONObject()
+        homeSymbol = symbolOf(data.optString("home"))
+        converted = data.optJSONObject("values") ?: JSONObject()
+      }
+    } catch (e: Exception) {
+      homeSymbol = "₹"
+      converted = JSONObject()
+    }
+  }
+
+  /** Null when the amount is foreign and has no rate. */
+  private fun homeAmount(id: Int, amount: Double, currency: String?): Double? {
+    if (symbolOf(currency) == homeSymbol) return amount
+    val value = converted.optDouble(id.toString())
+    return if (value.isNaN()) null else value
+  }
+
+  /** True when this period's totals leave out foreign spend for want of a rate. */
+  fun hasUnconverted(context: Context): Boolean = withDb(context, false) { db ->
+    val (from, to) = monthBounds(System.currentTimeMillis(), MonthStartDay.get(context))
+    var found = false
+    db.rawQuery(TX_IN_BOUNDS, arrayOf(from.toString(), to.toString())).use { c ->
+      while (!found && c.moveToNext()) {
+        found = c.getString(2) == "EXPENSE" && homeAmount(c.getInt(0), c.getDouble(1), c.getString(7)) == null
+      }
+    }
+    found
   }
 
   // --- period math (port of src/utils/period.ts) ---------------------------------------
@@ -162,14 +216,14 @@ object WidgetData {
     }
 
   /** "₹8,064.65" — en-IN grouping, decimals only when present, capped at 2. */
-  fun formatAmount(value: Double): String = "₹" + amountFormat.format(Math.abs(value))
+  fun formatAmount(value: Double): String = homeSymbol + amountFormat.format(Math.abs(value))
 
   // --- shared query --------------------------------------------------------------------
 
   // Mirrors loadTxRecords(): soft-deleted rows and rows on hidden accounts are excluded
   // everywhere in the app, so they are excluded here too.
   private const val TX_IN_BOUNDS = """
-    SELECT t.id, t.amount, t.type, t.category_id, t.link_type, t.link_partner_id, t.link_settled
+    SELECT t.id, t.amount, t.type, t.category_id, t.link_type, t.link_partner_id, t.link_settled, t.currency
     FROM transactions t
     WHERE t.deleted_at IS NULL
       AND t.timestamp >= ? AND t.timestamp <= ?
@@ -194,9 +248,10 @@ object WidgetData {
     val rows = mutableListOf<TxRow>()
     db.rawQuery(TX_IN_BOUNDS, arrayOf(from.toString(), to.toString())).use { c ->
       while (c.moveToNext()) {
+        val amount = homeAmount(c.getInt(0), c.getDouble(1), c.getString(7)) ?: continue
         rows.add(
           TxRow(
-            amount = c.getDouble(1),
+            amount = amount,
             type = c.getString(2) ?: "",
             categoryId = if (c.isNull(3)) null else c.getInt(3),
             linkType = if (c.isNull(4)) null else c.getString(4),
@@ -225,11 +280,15 @@ object WidgetData {
     val partnerId = row.linkPartnerId ?: return null
     return try {
       db.rawQuery(
-        """SELECT category_id FROM transactions
+        """SELECT category_id, id, amount, currency FROM transactions
            WHERE id = ? AND deleted_at IS NULL AND IFNULL(link_settled, 0) = 0
              AND IFNULL(link_type, '') NOT IN ('self_transfer', 'loan')""",
         arrayOf(partnerId.toString()),
-      ).use { c -> if (c.moveToFirst()) Partner(if (c.isNull(0)) null else c.getInt(0)) else null }
+      ).use { c ->
+        if (c.moveToFirst() && homeAmount(c.getInt(1), c.getDouble(2), c.getString(3)) != null) {
+          Partner(if (c.isNull(0)) null else c.getInt(0))
+        } else null
+      }
     } catch (e: Exception) {
       null
     }
@@ -384,7 +443,7 @@ object WidgetData {
       val rows = mutableListOf<RecentTx>()
       db.rawQuery(
         """
-        SELECT t.id, t.amount, t.type, t.merchant, t.bankName, t.timestamp, c.emoji
+        SELECT t.id, t.amount, t.type, t.merchant, t.bankName, t.timestamp, c.emoji, t.currency
         FROM transactions t
         LEFT JOIN categories c ON c.id = t.category_id
         WHERE t.deleted_at IS NULL
@@ -411,6 +470,7 @@ object WidgetData {
               emoji = if (c.isNull(6)) "💰" else (c.getString(6) ?: "💰"),
               timestamp = c.getLong(5),
               isCredit = isCreditType(type),
+              currency = c.getString(7),
             )
           )
         }
@@ -465,14 +525,6 @@ object WidgetData {
     rows
   }
 
-  private fun formatIn(value: Double, currency: String?): String {
-    val symbol = when (currency?.trim()?.uppercase()) {
-      null, "", "INR", "RS", "RS.", "₹" -> "₹"
-      "USD" -> "$"
-      "EUR" -> "€"
-      "GBP" -> "£"
-      else -> currency
-    }
-    return symbol + amountFormat.format(Math.abs(value))
-  }
+  fun formatIn(value: Double, currency: String?): String =
+    symbolOf(currency) + amountFormat.format(Math.abs(value))
 }

@@ -45,12 +45,13 @@ class CategoryPieWidget : GlanceAppWidget() {
 
   override suspend fun provideGlance(context: Context, id: GlanceId) {
     val slices = WidgetData.categoryTotals(context).take(6)
+    val partial = WidgetData.hasUnconverted(context)
     val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
-    provideContent { Content(context, slices, appWidgetId) }
+    provideContent { Content(context, slices, partial, appWidgetId) }
   }
 
   @Composable
-  private fun Content(context: Context, slices: List<CategorySlice>, appWidgetId: Int) {
+  private fun Content(context: Context, slices: List<CategorySlice>, partial: Boolean, appWidgetId: Int) {
     Column(
       modifier = GlanceModifier
         .fillMaxSize()
@@ -60,7 +61,7 @@ class CategoryPieWidget : GlanceAppWidget() {
         .clickable(quickAddAction(context)),
     ) {
       Text(
-        text = "This period",
+        text = if (partial) "This period · excl. foreign" else "This period",
         style = TextStyle(
           color = ColorProvider(WidgetTheme.OnSurfaceVariant),
           fontSize = 11.sp,

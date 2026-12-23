@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { UnconvertedNote } from '../../components/UnconvertedNote';
 import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
 import { MainStackScreenProps } from '../../navigation/types';
 import { useTxStore } from '../../store/txStore';
@@ -18,7 +19,7 @@ const SLICE_COLORS = [
 ];
 
 export function CategoryOverviewScreen({ navigation }: MainStackScreenProps<'CategoryOverview'>) {
-  const txs = useTxStore((s) => s.txs);
+  const txs = useTxStore((s) => s.moneyTxs);
   const [categories, setCategories] = useState<Category[]>([]);
   const [bounds, setBounds] = useState<PeriodBounds | null>(null);
 
@@ -59,6 +60,7 @@ export function CategoryOverviewScreen({ navigation }: MainStackScreenProps<'Cat
       </TouchableOpacity>
 
       <Text className="font-inter-bold text-headline-sm text-on-surface mb-md">Spending by category</Text>
+      <UnconvertedNote from={bounds?.from} to={bounds?.to} />
 
       {rows.length === 0 ? (
         <Text className="font-inter text-body-md text-on-surface-variant">No spending recorded this period.</Text>
