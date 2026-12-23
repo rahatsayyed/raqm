@@ -8,7 +8,8 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { MainStackParamList } from '../../navigation/types';
 import { rescanTransactionsRange } from '../../services/rescan';
-import { buildMonthlySummary, exportCsv, exportPdf } from '../../services/export';
+import { buildMonthlySummary, exportCsv, exportPdf, exportYearlyPdf } from '../../services/export';
+import { yearPeriods } from '../../services/yearlyReport';
 import { shareDiagnosticLogs } from '../../services/diagnosticLogs';
 import { RescanModal } from '../../components/RescanModal';
 import { EditFieldSheet } from '../../components/EditFieldSheet';
@@ -191,40 +192,36 @@ export function MoreScreen() {
     }
   };
 
-  const handleExportData = async () => {
+  const runExport = async (op: () => Promise<void>) => {
     try {
-      const summary = await buildMonthlySummary(new Date());
-      Alert.alert(
-        'Export transactions',
-        `This month: income ₹${summary.income.toFixed(0)} · spent ₹${summary.expense.toFixed(0)} · savings ${summary.savingsRate.toFixed(0)}%`,
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Export CSV',
-            onPress: async () => {
-              try {
-                await exportCsv();
-              } catch (e) {
-                Alert.alert('Export failed', e instanceof Error ? e.message : 'Unknown error');
-              }
-            },
-          },
-          {
-            text: 'Export PDF (this month)',
-            onPress: async () => {
-              try {
-                await exportPdf(new Date());
-              } catch (e) {
-                Alert.alert('Export failed', e instanceof Error ? e.message : 'Unknown error');
-              }
-            },
-          },
-        ],
-      );
+      await op();
     } catch (e) {
       Alert.alert('Export failed', e instanceof Error ? e.message : 'Unknown error');
     }
   };
+
+  const pickReportYear = () => {
+    Alert.alert(
+      'Yearly report',
+      'Choose a year',
+      yearPeriods(new Date()).map((period) => ({ text: period.label, onPress: () => runExport(() => exportYearlyPdf(period)) })),
+      { cancelable: true },
+    );
+  };
+
+  const handleExportData = () => runExport(async () => {
+    const summary = await buildMonthlySummary(new Date());
+    Alert.alert(
+      'Export transactions',
+      `This month: income ₹${summary.income.toFixed(0)} · spent ₹${summary.expense.toFixed(0)} · savings ${summary.savingsRate.toFixed(0)}%`,
+      [
+        { text: 'CSV', onPress: () => runExport(exportCsv) },
+        { text: 'Month PDF', onPress: () => runExport(() => exportPdf(new Date())) },
+        { text: 'Year PDF', onPress: pickReportYear },
+      ],
+      { cancelable: true },
+    );
+  });
 
   // Android's native alert dialog supports at most 3 buttons — a 4th (Cancel + 3 ranges)
   // gets silently dropped and can misroute the remaining callbacks. Cancel is dropped here

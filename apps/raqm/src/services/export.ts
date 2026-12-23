@@ -12,6 +12,8 @@ import { countsTowardTotals } from './txIntelligence';
 import { nettedPartner } from './txIntelligenceCore';
 import { currentCycleBounds, getCycleConfig } from './cycle';
 import { periodLabelDate, LAST_WORKING_DAY } from '../utils/period';
+import { buildYearlySummary, type YearPeriod } from './yearlyReport';
+import { homeCurrency } from '../utils/homeCurrency';
 import { formatAmount } from '../utils/format';
 import { cleanupOldExports } from '../utils/cacheCleanup';
 
@@ -183,8 +185,61 @@ export async function exportPdf(ref: Date): Promise<void> {
     `)
     .join('');
 
-  // NOTE: this HTML intentionally uses a light, print-style palette (dark text on white) — the
-  // in-app dark theme tokens do not apply to the exported PDF; see Global Constraints.
+  const body = `
+        <h1>Raqm Monthly Statement</h1>
+        <div class="meta">${monthLabel}</div>
+        <div class="summary">
+          <div><div class="label">Income</div><div class="value">${formatAmount(summary.income, currency)}</div></div>
+          <div><div class="label">Expense</div><div class="value">${formatAmount(summary.expense, currency)}</div></div>
+          <div><div class="label">Savings rate</div><div class="value">${summary.savingsRate.toFixed(1)}%</div></div>
+        </div>
+        <h3>Top categories</h3>
+        <table><tbody>${categoryRowsHtml || '<tr><td>No categorized spend this month</td></tr>'}</tbody></table>
+        <h3>Transactions</h3>
+        <table>
+          <thead><tr><th>Date</th><th>Merchant</th><th>Type</th><th>Amount</th></tr></thead>
+          <tbody>${txRowsHtml || '<tr><td colspan="4">No transactions this month</td></tr>'}</tbody>
+        </table>
+  `;
+  await sharePdf(body);
+}
+
+export async function exportYearlyPdf(period: YearPeriod): Promise<void> {
+  const txs = await loadTxRecords();
+  const categoryById = new Map((await getCategories()).map((c) => [c.id, c]));
+  const currency = homeCurrency(txs);
+  const year = buildYearlySummary(txs, currency, period);
+  const money = (n: number) => `${n < 0 ? '−' : ''}${formatAmount(n, currency)}`;
+  const right = (v: string) => `<td style="text-align:right">${v}</td>`;
+  const monthRows = year.months
+    .map((m) => `<tr><td>${new Date(m.from).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}</td>${right(money(m.income))}${right(money(m.spend))}${right(money(m.income - m.spend))}</tr>`)
+    .join('');
+  const totalRows = (rows: { key: number | string | null; total: number }[], name: (key: number | string | null) => string) =>
+    rows.map((r) => `<tr><td>${escapeHtml(name(r.key))}</td>${right(money(r.total))}</tr>`).join('') || '<tr><td>No spend</td></tr>';
+  const categoryName = (key: number | string | null) => {
+    const cat = typeof key === 'number' ? categoryById.get(key) : undefined;
+    return cat ? `${cat.emoji} ${cat.name}` : 'Uncategorised';
+  };
+
+  await sharePdf(`
+    <h1>Raqm Yearly Report</h1>
+    <div class="meta">${period.label}</div>
+    <div class="summary">
+      <div><div class="label">Income</div><div class="value">${money(year.income)}</div></div>
+      <div><div class="label">Expense</div><div class="value">${money(year.expense)}</div></div>
+      <div><div class="label">Savings rate</div><div class="value">${year.savingsRate.toFixed(1)}%</div></div>
+    </div>
+    <h3>Month by month</h3>
+    <table><thead><tr><th>Month</th><th>Income</th><th>Expense</th><th>Saved</th></tr></thead><tbody>${monthRows}</tbody></table>
+    <h3>Top categories</h3>
+    <table><tbody>${totalRows(year.topCategories, categoryName)}</tbody></table>
+    <h3>Top merchants</h3>
+    <table><tbody>${totalRows(year.topMerchants, (key) => String(key))}</tbody></table>
+  `);
+}
+
+// Exported PDFs use a light print palette, not the in-app theme
+async function sharePdf(body: string): Promise<void> {
   const html = `
     <html>
       <head>
@@ -203,24 +258,10 @@ export async function exportPdf(ref: Date): Promise<void> {
           th { color: #888; font-weight: 600; text-transform: uppercase; font-size: 10px; }
         </style>
       </head>
-      <body>
-        <h1>Raqm Monthly Statement</h1>
-        <div class="meta">${monthLabel}</div>
-        <div class="summary">
-          <div><div class="label">Income</div><div class="value">${formatAmount(summary.income, currency)}</div></div>
-          <div><div class="label">Expense</div><div class="value">${formatAmount(summary.expense, currency)}</div></div>
-          <div><div class="label">Savings rate</div><div class="value">${summary.savingsRate.toFixed(1)}%</div></div>
-        </div>
-        <h3>Top categories</h3>
-        <table><tbody>${categoryRowsHtml || '<tr><td>No categorized spend this month</td></tr>'}</tbody></table>
-        <h3>Transactions</h3>
-        <table>
-          <thead><tr><th>Date</th><th>Merchant</th><th>Type</th><th>Amount</th></tr></thead>
-          <tbody>${txRowsHtml || '<tr><td colspan="4">No transactions this month</td></tr>'}</tbody>
-        </table>
-      </body>
+      <body>${body}</body>
     </html>
   `;
+
 
   const { uri } = await Print.printToFileAsync({ html });
 
