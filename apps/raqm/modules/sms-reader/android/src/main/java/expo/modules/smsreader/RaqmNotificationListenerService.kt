@@ -93,7 +93,10 @@ class RaqmNotificationListenerService : NotificationListenerService() {
 
     val combined = "$title\n$body"
     if (!AMOUNT_HINT.containsMatchIn(combined) || OTP_PATTERN.containsMatchIn(combined)) return
-    if (isRepost(sbn, "$title|$body")) return
+    if (isRepost(sbn, "$title|$body")) {
+      DiagnosticLog.write(this, "notifsrc.repost_skipped", "pkg=${sbn.packageName}")
+      return
+    }
 
     DiagnosticLog.write(this, "notifsrc.captured", "pkg=${sbn.packageName}")
     PendingNotifications.add(this, sbn.packageName, title, body, text, sbn.postTime)

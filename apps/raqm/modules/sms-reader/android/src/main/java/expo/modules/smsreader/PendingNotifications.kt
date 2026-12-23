@@ -22,7 +22,11 @@ object PendingNotifications {
       .put("text", text)
       .put("timestamp", timestamp)
       .put("attempts", 0)
-    save(context, (load(context) + item).takeLast(MAX_ITEMS))
+    val items = load(context) + item
+    if (items.size > MAX_ITEMS) {
+      DiagnosticLog.write(context, "notifsrc.dropped", "queue full, dropped=${items.size - MAX_ITEMS}")
+    }
+    save(context, items.takeLast(MAX_ITEMS))
   }
 
   @Synchronized
@@ -50,7 +54,11 @@ object PendingNotifications {
   fun markFailed(context: Context, id: String) {
     val items = load(context)
     items.filter { it.optString("id") == id }.forEach { it.put("attempts", it.optInt("attempts") + 1) }
-    save(context, items.filter { it.optInt("attempts") < MAX_ATTEMPTS })
+    val (kept, dropped) = items.partition { it.optInt("attempts") < MAX_ATTEMPTS }
+    dropped.forEach {
+      DiagnosticLog.write(context, "notifsrc.dropped", "gave up after $MAX_ATTEMPTS attempts, pkg=${it.optString("packageName")}")
+    }
+    save(context, kept)
   }
 
   private fun load(context: Context): List<JSONObject> =

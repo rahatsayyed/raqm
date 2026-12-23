@@ -22,12 +22,16 @@ object PendingShare {
 class ShareReceiverActivity : Activity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
-    try {
-      receive(intent)
-    } catch (e: Exception) {
-      DiagnosticLog.write(this, "Share", "Could not read shared content: ${e.message}")
-    }
-    finish()
+    val shared = intent
+    // Finishing only after the copy keeps the sender's URI permission alive
+    Thread {
+      try {
+        receive(shared)
+      } catch (e: Exception) {
+        DiagnosticLog.write(applicationContext, "Share", "Could not read shared content: ${e.message}")
+      }
+      runOnUiThread { finish() }
+    }.start()
   }
 
   private fun receive(shared: Intent) {
@@ -36,7 +40,7 @@ class ShareReceiverActivity : Activity() {
     val image = if (shared.type?.startsWith("image/") == true) copyImage(this, streamOf(shared)) else null
     if (text == null && image == null) return
     PendingShare.put(text, image)
-    QuickAdd.mainActivityIntent(this, quickAdd = false)?.let { startActivity(it) }
+    runOnUiThread { QuickAdd.mainActivityIntent(this, quickAdd = false)?.let { startActivity(it) } }
   }
 
   @Suppress("DEPRECATION")
@@ -47,24 +51,29 @@ class ShareReceiverActivity : Activity() {
   // Only other apps' content URIs: a file path or our own provider could name private files.
   private fun copyImage(context: Context, uri: Uri?): String? {
     if (uri == null || uri.scheme != "content") return null
-    if (uri.authority?.startsWith(context.packageName) == true) return null
+    if (uri.authority?.substringAfterLast('@')?.startsWith(context.packageName) == true) return null
     val dir = File(context.cacheDir, "shared").apply { mkdirs() }
     dir.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > DAY_MS }?.forEach { it.delete() }
     val extension = if (context.contentResolver.getType(uri) == "image/png") "png" else "jpg"
     val target = File(dir, "${UUID.randomUUID()}.$extension")
     val input = context.contentResolver.openInputStream(uri) ?: return null
     var total = 0L
-    input.use { source ->
-      target.outputStream().use { out ->
-        val buffer = ByteArray(64 * 1024)
-        while (true) {
-          val read = source.read(buffer)
-          if (read < 0) break
-          total += read
-          if (total > MAX_IMAGE) break
-          out.write(buffer, 0, read)
+    try {
+      input.use { source ->
+        target.outputStream().use { out ->
+          val buffer = ByteArray(64 * 1024)
+          while (true) {
+            val read = source.read(buffer)
+            if (read < 0) break
+            total += read
+            if (total > MAX_IMAGE) break
+            out.write(buffer, 0, read)
+          }
         }
       }
+    } catch (e: Exception) {
+      target.delete()
+      throw e
     }
     if (total == 0L || total > MAX_IMAGE) {
       target.delete()
