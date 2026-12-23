@@ -3,6 +3,7 @@ import { TransactionType } from '@rahatsayyed/bank-sms-parser';
 import type { ParsedTransaction } from '@rahatsayyed/bank-sms-parser';
 import type { ReconciliationCandidate, PlannedUpdate, PlannedInsert } from '../services/imports/reconcile';
 import type { GpayPdfRow } from '../services/imports/gpayPdf';
+import { accountKey, sortByAccountOrder } from '../utils/accountOrder';
 
 
 async function runMigrations(database: SQLite.SQLiteDatabase): Promise<void> {
@@ -4025,12 +4026,27 @@ export async function updateAccountBalanceFromTx(input: {
   }
 }
 
+const ACCOUNT_ORDER_SETTING = 'account_order';
+
+export async function getAccountOrder(): Promise<string[]> {
+  try {
+    const parsed: unknown = JSON.parse((await getSetting(ACCOUNT_ORDER_SETTING)) ?? '[]');
+    return Array.isArray(parsed) ? parsed.filter((k): k is string => typeof k === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function setAccountOrder(keys: string[]): Promise<void> {
+  await setSetting(ACCOUNT_ORDER_SETTING, JSON.stringify(keys));
+}
+
 export async function getAccounts(): Promise<Account[]> {
   const database = await getDb();
   const rows = await database.getAllAsync<Record<string, unknown>>(
     `SELECT * FROM accounts ORDER BY bank_name ASC, last4 ASC`,
   );
-  return rows.map(rowToAccount);
+  return sortByAccountOrder(rows.map(rowToAccount), (a) => accountKey(a.bankName, a.last4), await getAccountOrder());
 }
 
 export async function addAccount(input: {

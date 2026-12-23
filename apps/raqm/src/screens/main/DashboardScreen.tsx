@@ -37,10 +37,12 @@ import {
   getDismissedMismatchKeys,
   dismissMismatchKey,
   getFailedSms,
+  getAccountOrder,
 } from "../../db/database";
 import { countsTowardTotals } from "../../services/txIntelligence";
 import { detectBalanceMismatches, type BalanceMismatch } from "../../services/balanceIntegrity";
 import { detectRecurringDues, mergeDues } from "../../services/dues";
+import { accountKey, sortByAccountOrder } from "../../utils/accountOrder";
 import { getBudgetStatuses } from "../../services/budgets";
 import { getCycleBounds, getDayBounds } from "../../utils/period";
 import { getCycleConfig } from "../../services/cycle";
@@ -483,6 +485,13 @@ export function DashboardScreen() {
     }, [computeMetrics]),
   );
 
+  const [accountOrder, setAccountOrderState] = useState<string[]>([]);
+  useFocusEffect(
+    useCallback(() => {
+      getAccountOrder().then(setAccountOrderState);
+    }, []),
+  );
+
   const accounts = useMemo(() => {
     const map = new Map<
       string,
@@ -522,8 +531,9 @@ export function DashboardScreen() {
         if (acc) acc.monthSpend += tx.amount;
       }
     }
-    return Array.from(map.values()).sort((a, b) => b.monthSpend - a.monthSpend);
-  }, [txs, monthBounds]);
+    const bySpend = Array.from(map.values()).sort((a, b) => b.monthSpend - a.monthSpend);
+    return sortByAccountOrder(bySpend, (a) => accountKey(a.bankName, a.last4), accountOrder);
+  }, [txs, monthBounds, accountOrder]);
 
   const netWorth = useMemo(
     () => accounts.reduce((sum, a) => sum + a.balance, 0),

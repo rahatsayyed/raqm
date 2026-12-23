@@ -3,7 +3,7 @@ import { View, Text, ScrollView, TouchableOpacity, Alert, Modal, FlatList } from
 import { useFocusEffect } from '@react-navigation/native';
 import { MainStackScreenProps } from '../../navigation/types';
 import {
-  getAccounts, setAccountHidden, mergeAccounts, updateAccount, setAccountLowBalanceThreshold, type Account,
+  getAccounts, setAccountHidden, mergeAccounts, updateAccount, setAccountLowBalanceThreshold, setAccountOrder, type Account,
 } from '../../db/database';
 import { checkLowBalanceAlerts } from '../../services/alerts';
 import { formatAmount } from '../../utils/format';
@@ -13,6 +13,8 @@ import { EditFieldSheet } from '../../components/EditFieldSheet';
 import { Colors } from '../../theme';
 import { AddIcon, BankIcon, ChevronRightIcon, WalletIcon, MergeIcon, PencilIcon } from '../../components/TabIcon';
 import { MaskedValue } from '../../components/MaskedValue';
+import { ReorderList } from '../../components/ReorderList';
+import { accountKey, sortByAccountOrder } from '../../utils/accountOrder';
 
 function accountLabel(account: Account): string {
   return account.nickname || account.bankName;
@@ -26,6 +28,7 @@ export function ManageAccountsScreen({ navigation }: MainStackScreenProps<'Manag
   const [aliasTarget, setAliasTarget] = useState<Account | null>(null);
   const [alertTarget, setAlertTarget] = useState<Account | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [reordering, setReordering] = useState(false);
 
   const load = useCallback(async () => {
     setAccounts(await getAccounts());
@@ -37,6 +40,11 @@ export function ManageAccountsScreen({ navigation }: MainStackScreenProps<'Manag
       load();
     }, [load]),
   );
+
+  const handleReorder = useCallback((ids: string[]) => {
+    setAccounts((prev) => sortByAccountOrder(prev, (a) => accountKey(a.bankName, a.last4), ids));
+    setAccountOrder(ids).catch(() => Alert.alert('Could not save order', 'Please try again.'));
+  }, []);
 
   const handleHide = async (account: Account) => {
     setBusyId(account.id);
@@ -82,13 +90,30 @@ export function ManageAccountsScreen({ navigation }: MainStackScreenProps<'Manag
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Text className="font-inter text-body-md text-primary">← Back</Text>
         </TouchableOpacity>
-        <TouchableOpacity className="flex-row items-center gap-xs" onPress={() => setAddVisible(true)} hitSlop={8}>
-          <AddIcon color={Colors.primary} size={18} />
-          <Text className="font-inter-medium text-body-md text-primary">Add</Text>
-        </TouchableOpacity>
+        <View className="flex-row items-center gap-lg">
+          {accounts.length > 1 && (
+            <TouchableOpacity onPress={() => setReordering((v) => !v)} hitSlop={8}>
+              <Text className="font-inter-medium text-body-md text-primary">{reordering ? 'Done' : 'Reorder'}</Text>
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity className="flex-row items-center gap-xs" onPress={() => setAddVisible(true)} hitSlop={8}>
+            <AddIcon color={Colors.primary} size={18} />
+            <Text className="font-inter-medium text-body-md text-primary">Add</Text>
+          </TouchableOpacity>
+        </View>
       </View>
       <Text className="font-inter-bold text-headline-sm text-on-surface mt-md mb-md">Accounts</Text>
 
+      {reordering ? (
+        <ReorderList
+          items={accounts.map((a) => ({
+            id: accountKey(a.bankName, a.last4),
+            title: accountLabel(a),
+            subtitle: `${a.bankName}${a.last4 ? ` · xx${a.last4}` : ''}`,
+          }))}
+          onReorder={handleReorder}
+        />
+      ) : (
       <ScrollView showsVerticalScrollIndicator={false} contentContainerClassName="gap-md pb-[32px]">
         {loaded && accounts.length === 0 && (
           <View className="pt-[60px] items-center">
@@ -166,6 +191,7 @@ export function ManageAccountsScreen({ navigation }: MainStackScreenProps<'Manag
           );
         })}
       </ScrollView>
+      )}
 
       <AddAccountModal visible={addVisible} onClose={() => setAddVisible(false)} onAdded={load} />
 
