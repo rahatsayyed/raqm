@@ -1,4 +1,4 @@
-import { BankParser } from '../core/BankParser';
+import { BaseIndianBankParser } from '../core/BaseIndianBankParser';
 import { ParsedTransaction } from '../core/types';
 
 /**
@@ -12,7 +12,7 @@ import { ParsedTransaction } from '../core/types';
  *
  * Common senders: IDBIBK, IDBIBANK, variations with DLT patterns
  */
-export class IDBIBankParser extends BankParser {
+export class IDBIBankParser extends BaseIndianBankParser {
 
   getBankName(): string {
     return 'IDBI Bank';
@@ -36,7 +36,7 @@ export class IDBIBankParser extends BankParser {
 
   protected extractAmount(message: string): number | null {
     // Pattern 1: "debited with Rs 59.00"
-    const debitWithPattern = /debited\s+with\s+Rs\.?\s*([0-9,]+(?:\.\d{2})?)/i;
+    const debitWithPattern = /debited\s+with\s+(?:Rs\.?|INR|₹)\s*([0-9,]+(?:\.\d{2})?)/i;
     const debitWithMatch = message.match(debitWithPattern);
     if (debitWithMatch) {
       const amount = parseFloat(debitWithMatch[1].replace(/,/g, ''));
@@ -46,7 +46,7 @@ export class IDBIBankParser extends BankParser {
     }
 
     // Pattern 2: "debited for Rs 1040.00"
-    const debitForPattern = /debited\s+for\s+Rs\.?\s*([0-9,]+(?:\.\d{2})?)/i;
+    const debitForPattern = /debited\s+for\s+(?:Rs\.?|INR|₹)\s*([0-9,]+(?:\.\d{2})?)/i;
     const debitForMatch = message.match(debitForPattern);
     if (debitForMatch) {
       const amount = parseFloat(debitForMatch[1].replace(/,/g, ''));
@@ -56,7 +56,7 @@ export class IDBIBankParser extends BankParser {
     }
 
     // Pattern 3: "credited with Rs XXX"
-    const creditPattern = /credited\s+with\s+Rs\.?\s*([0-9,]+(?:\.\d{2})?)/i;
+    const creditPattern = /credited\s+(?:with|for|by)\s+(?:Rs\.?|INR|₹)\s*([0-9,]+(?:\.\d{2})?)/i;
     const creditMatch = message.match(creditPattern);
     if (creditMatch) {
       const amount = parseFloat(creditMatch[1].replace(/,/g, ''));
@@ -80,8 +80,8 @@ export class IDBIBankParser extends BankParser {
       }
     }
 
-    // Pattern 2: "; <merchant> credited."
-    const creditedMerchantPattern = /;\s*([^.\n]+?)\s+credited\./i;
+    // UPI debit: "Bal Rs <bal> <merchant> credited." or "; <merchant> credited."
+    const creditedMerchantPattern = /(?:(?:;\s*)?Bal\s+(?:Rs\.?|INR|₹)?\s*[0-9,]+(?:\.\d{1,2})?\s+|;\s*)([^.\n]+?)\s+credited\./i;
     const creditedMerchantMatch = message.match(creditedMerchantPattern);
     if (creditedMerchantMatch) {
       const merchant = this.cleanMerchantName(creditedMerchantMatch[1].trim());
@@ -90,7 +90,14 @@ export class IDBIBankParser extends BankParser {
       }
     }
 
-    // Pattern 3: AutoPay/Mandate specific
+    // UPI credit: "from <sender>. UPI:"
+    const fromUpiMatch = message.match(/from\s+([^.\n]+?)(?:\.\s*UPI|\s+UPI)/i);
+    if (fromUpiMatch) {
+      const merchant = this.cleanMerchantName(fromUpiMatch[1].trim());
+      if (this.isValidMerchantName(merchant)) return merchant;
+    }
+
+    // Pattern 4: AutoPay/Mandate specific
     if (message.toLowerCase().includes('autopay') ||
       message.toLowerCase().includes('mandate')) {
       // Extract merchant name before "for" if it's AutoPay
@@ -115,12 +122,14 @@ export class IDBIBankParser extends BankParser {
     const acctPatterns = [
       /IDBI\s+Bank\s+Acct\s+([X*\d]+)/i,
       /Acct\s+([X*\d]+)/i,
+      /a\/c\s+([A-Za-z0-9*X]+)/i,
     ];
 
     for (const pattern of acctPatterns) {
       const match = message.match(pattern);
       if (match) {
-        return this.extractLast4Digits(match[1]);
+        const last4 = this.extractLast4Digits(match[1]);
+        if (last4) return last4;
       }
     }
 
@@ -129,7 +138,7 @@ export class IDBIBankParser extends BankParser {
 
   protected extractReference(message: string): string | null {
     // Pattern 1: "RRN 519766155631"
-    const rrnPattern = /RRN\s+([A-Za-z0-9]+)/i;
+    const rrnPattern = /(?:RRN|Ref\s+no)\s+([A-Za-z0-9]+)/i;
     const rrnMatch = message.match(rrnPattern);
     if (rrnMatch) {
       return rrnMatch[1];
@@ -148,7 +157,7 @@ export class IDBIBankParser extends BankParser {
 
   protected extractBalance(message: string): number | null {
     // Pattern: "Bal Rs 3694.38"
-    const balancePattern = /Bal\s+Rs\.?\s*([0-9,]+(?:\.\d{2})?)/i;
+    const balancePattern = /(?:Avl\s+Bal|Bal)\s+(?:Rs\.?|INR|₹)?\s*([0-9,]+(?:\.\d{1,2})?)/i;
     const balanceMatch = message.match(balancePattern);
     if (balanceMatch) {
       const amount = parseFloat(balanceMatch[1].replace(/,/g, ''));

@@ -1,6 +1,9 @@
 import { BaseIndianBankParser } from '../core/BaseIndianBankParser';
 import { ParsedTransaction, TransactionType } from '../core/types';
 
+// "Spent USD 100 Axis Bank Card…" / "Spent Card no. XX0000 USD 10…": 1 = ISO code, 2 = amount
+const FOREIGN_SPEND = /\bSpent\s+(?:Card\s+no\.\s*\S+\s+)?([A-Z]{3})\s+((?:[0-9,]+(?:\.\d{1,2})?|\.\d{1,2}))\b/;
+
 /**
  * Parser for Axis Bank SMS messages
  */
@@ -31,7 +34,24 @@ export class AxisBankParser extends BaseIndianBankParser {
     );
   }
 
+  private foreignSpend(message: string): RegExpMatchArray | null {
+    const match = message.match(FOREIGN_SPEND);
+    return match && match[1] !== 'INR' ? match : null;
+  }
+
+  protected transactionCurrency(message: string): string {
+    return this.foreignSpend(message)?.[1] ?? this.getCurrency();
+  }
+
+  // The card's balance and limit stay in INR
+  protected accountCurrency(message: string): string | null {
+    return this.foreignSpend(message) ? this.getCurrency() : null;
+  }
+
   extractAmount(message: string): number | null {
+    const foreign = this.foreignSpend(message);
+    if (foreign) return this.parseAmount(foreign[2]);
+
     const inrDebitPattern = /INR\s+([0-9,]+(?:\.\d{2})?)\s+debited/i;
     const inrDebitMatch = message.match(inrDebitPattern);
     if (inrDebitMatch) {
@@ -82,6 +102,15 @@ export class AxisBankParser extends BaseIndianBankParser {
     const debitCardMatch = message.match(debitCardPattern);
     if (debitCardMatch) {
       const merchant = this.cleanMerchantName(debitCardMatch[1].trim());
+      if (this.isValidMerchantName(merchant)) {
+        return merchant;
+      }
+    }
+
+    // "… 17:31:29 IST at MERCHANT. Avl limit"
+    const spentAtMatch = message.match(/\bIST\s+at\s+([^\n]+?)\.?\s*(?:\n|Avl\s+L(?:imit|mt)|$)/i);
+    if (spentAtMatch) {
+      const merchant = this.cleanMerchantName(spentAtMatch[1].trim());
       if (this.isValidMerchantName(merchant)) {
         return merchant;
       }
@@ -152,7 +181,14 @@ export class AxisBankParser extends BaseIndianBankParser {
     }
 
     // Fall back to base class patterns
-    return super.extractMerchant(message, sender);
+    const generic = super.extractMerchant(message, sender);
+    if (generic !== null) return generic;
+
+    // IMPS narration names no payee, so label it by direction
+    if (/\bIMPS[/-][A-Z0-9]{3}[/-]/i.test(message)) {
+      return this.extractTransactionType(message) === TransactionType.INCOME ? 'IMPS Credit' : 'IMPS Debit';
+    }
+    return null;
   }
 
   extractAccountLast4(message: string): string | null {
@@ -189,6 +225,9 @@ export class AxisBankParser extends BaseIndianBankParser {
     if (upiRefMatch) {
       return upiRefMatch[1];
     }
+
+    const impsRefMatch = message.match(/IMPS\/[A-Z0-9]{3}\/(\d{6,})/i);
+    if (impsRefMatch) return impsRefMatch[1];
 
     return super.extractReference(message);
   }
@@ -233,11 +272,11 @@ export class AxisBankParser extends BaseIndianBankParser {
     // Axis Bank specific patterns using "INR" instead of "Rs"
     const axisCreditLimitPatterns = [
       // "Avl Limit: INR 217162.72"
-      /Avl\s+Limit:?\s*INR\s+([0-9,]+(?:\.\d{2})?)/i,
+      /Avl\s+Limit:?\s*INR\s+([0-9,]+(?:\.\d{1,2})?)/i,
       // "Avl Lmt INR 4632.87"
-      /Avl\s+Lmt\s+INR\s+([0-9,]+(?:\.\d{2})?)/i,
+      /Avl\s+Lmt\s+INR\s+([0-9,]+(?:\.\d{1,2})?)/i,
       // "Available limit INR 111,111.89"
-      /Available\s+limit:?\s*INR\s+([0-9,]+(?:\.\d{2})?)/i,
+      /Available\s+limit:?\s*INR\s+([0-9,]+(?:\.\d{1,2})?)/i,
     ];
 
     for (const pattern of axisCreditLimitPatterns) {

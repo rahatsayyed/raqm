@@ -237,10 +237,17 @@ export class FederalBankParser extends BaseIndianBankParser {
       // Credit card transactions - "at <merchant> on date" or "at <merchant> on your"
       if (message.toLowerCase().includes(' at ')) {
         // Pattern 1: "at <merchant> on your" (Scapia format)
-        const scapiaPattern = /at\s+([^.\n]+?)\s+on\s+your/i;
+        // Merchants can contain dots ("ZOMATO.COM", a VPA)
+        const scapiaPattern = /\bat\s+([^\n]+?)\s+on\s+your\b/i;
         const scapiaMatch = message.match(scapiaPattern);
         if (scapiaMatch) {
-          const merchant = this.cleanMerchantName(scapiaMatch[1].trim());
+          const captured = scapiaMatch[1].trim();
+          // A numeric VPA handle isn't a "valid" name, so return it directly
+          if (captured.includes('@')) {
+            const handle = captured.split('@')[0].trim();
+            if (handle.length > 0) return handle;
+          }
+          const merchant = this.cleanMerchantName(captured);
           if (this.isValidMerchantName(merchant)) {
             const cleanedMerchant = merchant
               .replace(/\s+(limited|ltd|pvt\s+ltd|private\s+limited)$/i, '')
@@ -293,6 +300,10 @@ export class FederalBankParser extends BaseIndianBankParser {
         return this.parseUPIMerchant(vpa);
       }
     }
+
+    // "via UPI to x@bank. Ref": the payee is the VPA, not the user's own "from a/c"
+    const upiToMatch = message.match(/\bvia\s+UPI\s+to\s+(\S+@\S*?)\.?\s+Ref\b/i);
+    if (upiToMatch) return this.parseUPIMerchant(upiToMatch[1]);
 
     // Priority 5: "to <merchant name>" (general)
     const toPattern = /to\s+([^.\n]+?)(?:\.\s*Ref|Ref\s+No|$)/i;
@@ -388,7 +399,7 @@ export class FederalBankParser extends BaseIndianBankParser {
     // Telecom
     if (cleanVPA.includes('jio')) return 'Jio';
     if (cleanVPA.includes('airtel')) return 'Airtel';
-    if (cleanVPA.includes('vodafone') || cleanVPA.includes('vi')) return 'Vi';
+    if (cleanVPA.includes('vodafone') || cleanVPA.split(/[.\-_]/).includes('vi')) return 'Vi';
     if (cleanVPA.includes('bsnl')) return 'BSNL';
 
     // Travel

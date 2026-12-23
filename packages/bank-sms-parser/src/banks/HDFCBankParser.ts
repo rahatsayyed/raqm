@@ -2,6 +2,9 @@ import { BaseIndianBankParser } from '../core/BaseIndianBankParser';
 import { ParsedTransaction, TransactionType, MandateInfo } from '../core/types';
 import { CompiledPatterns } from '../core/CompiledPatterns';
 
+const BLOCK_CC_INSTRUCTION = /\bblock\s?p?cc\b/i;
+const PIXEL_PLAY_UPI_PATTERN = /\bwas made using your\b.*\bcredit card\b.*\bvia upi\b/is;
+
 /**
  * HDFC Bank specific parser.
  * Handles HDFC's unique message formats including:
@@ -42,18 +45,27 @@ export class HDFCBankParser extends BaseIndianBankParser {
       }
     }
 
-    // Check for HDFC Bank Card debit transactions - "Spent Rs.xxx From HDFC Bank Card xxxx At [MERCHANT] On xxx"
+    // Card spends; the credit-card form pads the name with dots and marks truncation with "_"
     if (
-      /From HDFC Bank Card/i.test(message) &&
+      (/From HDFC Bank Card/i.test(message) ||
+        (/^Spent/i.test(message) && /On HDFC Bank Card/i.test(message))) &&
       / At /i.test(message) &&
       / On /i.test(message)
     ) {
       const atIndex = message.search(/ At /i);
-      const onIndex = message.search(/ On /i);
-      if (atIndex !== -1 && onIndex !== -1 && onIndex > atIndex) {
-        const merchant = message.substring(atIndex + 4, onIndex).trim();
-        if (merchant.length > 0) {
-          return this.cleanMerchantName(merchant);
+      if (atIndex !== -1) {
+        const rest = message.slice(atIndex + 4);
+        const beforeDate = rest.search(/\s+On\s+\d/i);
+        const onIndex = beforeDate !== -1 ? beforeDate : rest.search(/ On /i);
+        if (onIndex !== -1) {
+          const merchant = rest
+            .slice(0, onIndex)
+            .trim()
+            .replace(/^[._]+|[._]+$/g, '')
+            .trim();
+          if (merchant.length > 0) {
+            return this.cleanMerchantName(merchant);
+          }
         }
       }
     }
@@ -96,9 +108,9 @@ export class HDFCBankParser extends BaseIndianBankParser {
     if (
       /card/i.test(message) &&
       / at /i.test(message) &&
-      (/block cc/i.test(message) || /block pcc/i.test(message))
+      BLOCK_CC_INSTRUCTION.test(message)
     ) {
-      const atPattern = /at\s+([^@\s]+(?:@[^\s]+)?(?:\s+[^\s]+)?)(?:\s+by\s+|\s+on\s+|$)/i;
+      const atPattern = /at\s+([^@\s]+(?:@[^\s]+)?(?:\s+[^\s]+)?)(?:\s+by\s+|\s+via\s+UPI\b|\s+on\s+|$)/i;
       const atMatch = message.match(atPattern);
       if (atMatch) {
         const merchant = atMatch[1].trim();
@@ -108,8 +120,10 @@ export class HDFCBankParser extends BaseIndianBankParser {
               return /qr$/i.test(vpaName) ? vpaName.slice(0, -2) : vpaName;
             })()
           : merchant;
-        if (cleanedMerchant.length > 0) {
-          return this.cleanMerchantName(cleanedMerchant);
+        const finalMerchant = this.cleanMerchantName(cleanedMerchant);
+        // An all-digit VPA prefix is kept even though it isn't a "valid" name
+        if (finalMerchant.length > 0 && (merchant.includes('@') || this.isValidMerchantName(finalMerchant))) {
+          return finalMerchant;
         }
       }
     }
@@ -251,6 +265,9 @@ export class HDFCBankParser extends BaseIndianBankParser {
       }
     }
 
+    // Names no merchant; the generic "To <name>" rule would read "receive your"
+    if (/^Refund initiated/i.test(message)) return null;
+
     // Fall back to generic extraction
     return super.extractMerchant(message, sender);
   }
@@ -267,8 +284,13 @@ export class HDFCBankParser extends BaseIndianBankParser {
       return TransactionType.INCOME;
     }
 
-    if (lowerMessage.includes('block cc') || lowerMessage.includes('block pcc')) {
+    if (BLOCK_CC_INSTRUCTION.test(lowerMessage)) {
       return TransactionType.CREDIT;
+    }
+
+    // Before the expense keywords: an interest narration says "paid"
+    if (lowerMessage.includes('deposited in')) {
+      return TransactionType.INCOME;
     }
 
     if (lowerMessage.includes('spent on card') && !lowerMessage.includes('block dc')) {
@@ -296,6 +318,7 @@ export class HDFCBankParser extends BaseIndianBankParser {
     }
 
     if (lowerMessage.includes('debited')) return TransactionType.EXPENSE;
+    if (lowerMessage.includes('deducted')) return TransactionType.EXPENSE;
     if (lowerMessage.includes('withdrawn') && !lowerMessage.includes('block cc')) return TransactionType.EXPENSE;
     if (lowerMessage.includes('spent') && !lowerMessage.includes('card')) return TransactionType.EXPENSE;
     if (lowerMessage.includes('charged')) return TransactionType.EXPENSE;
@@ -347,8 +370,8 @@ export class HDFCBankParser extends BaseIndianBankParser {
       return plainCardMatch[1];
     }
 
-    // Pattern for "BLOCK DC ####" format
-    const blockDCPattern = /BLOCK\s+DC\s+(\d{4})/i;
+    // "BLOCK DC ####" / "BLOCKPCC ####": PIXEL cards name the card only here
+    const blockDCPattern = /BLOCK\s*(?:DC|P?CC)\s+(\d{4})\b/i;
     const blockDCMatch = message.match(blockDCPattern);
     if (blockDCMatch) {
       return blockDCMatch[1];
@@ -413,7 +436,15 @@ export class HDFCBankParser extends BaseIndianBankParser {
     return super.cleanMerchantName(merchant);
   }
 
+  // PIXEL cards can say only "used on … PIXEL Card"; the BLOCK instruction marks a card
+  detectIsCard(message: string): boolean {
+    return /\bblock\s?(?:p?cc|dc)\b/i.test(message) || super.detectIsCard(message);
+  }
+
   isTransactionMessage(message: string): boolean {
+    // Wallet movements belong to PayZappWalletParser
+    if (CompiledPatterns.HDFC.PAYZAPP_WALLET_BODY.test(message)) return false;
+
     if (this.isEMandateNotification(message)) {
       return false;
     }
@@ -476,13 +507,15 @@ export class HDFCBankParser extends BaseIndianBankParser {
       'sent',
       'deducted',
       'txn',
+      'used on',
       'refund',
       'reversed',
       'reversal',
       'payment successful',
     ];
 
-    return hdfcTransactionKeywords.some(kw => lowerMessage.includes(kw));
+    return hdfcTransactionKeywords.some(kw => lowerMessage.includes(kw)) ||
+      PIXEL_PLAY_UPI_PATTERN.test(lowerMessage);
   }
 
   // ==========================================

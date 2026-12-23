@@ -28,6 +28,7 @@ export class PNBBankParser extends BaseIndianBankParser {
       /^[A-Z]{2}-PNB-S$/.test(normalizedSender) ||
       /^[A-Z]{2}-PNBBNK$/.test(normalizedSender) ||
       /^[A-Z]{2}-PNB$/.test(normalizedSender) ||
+      /^(?:[A-Z]{2}-)?PNBCCD(?:-[ST])?$/.test(normalizedSender) || // Credit card alerts
       normalizedSender === 'PNBBNK' ||
       normalizedSender === 'PNB';
   }
@@ -41,13 +42,13 @@ export class PNBBankParser extends BaseIndianBankParser {
   }
 
   private normalizeUnicodeText(text: string): string {
-    // Use NFKD normalization to decompose Unicode, then strip non-ASCII
-    return text.normalize('NFKD').replace(/[^\x00-\x7F]/g, '');
+    // NFKD decomposes Unicode; keep ASCII and the rupee symbol
+    return text.normalize('NFKD').replace(/[^\x00-\x7F₹]/g, '');
   }
 
   extractAmount(message: string): number | null {
     // Handle "a/c no XX340 is debited for Rs 7519" pattern
-    const debitedForPattern = /debited\s+for\s+(?:Rs\.?|INR)\s*([0-9,]+(?:\.\d{2})?)/i;
+    const debitedForPattern = /debited\s+for\s+(?:Rs\.?|INR|₹)\s*([0-9,]+(?:\.\d{2})?)/i;
     const debitedForMatch = message.match(debitedForPattern);
     if (debitedForMatch) {
       const amount = parseFloat(debitedForMatch[1].replace(/,/g, ''));
@@ -55,7 +56,7 @@ export class PNBBankParser extends BaseIndianBankParser {
     }
 
     // Handle explicit debit of initial amount in auto-pay messages
-    const initialDebitPattern = /initial\s+amount\s+of\s+(?:Rs\.?|INR)\s*([0-9,]+(?:\.\d{2})?)\s+has\s+been\s+debited/i;
+    const initialDebitPattern = /initial\s+amount\s+of\s+(?:Rs\.?|INR|₹)\s*([0-9,]+(?:\.\d{2})?)\s+has\s+been\s+debited/i;
     const initialDebitMatch = message.match(initialDebitPattern);
     if (initialDebitMatch) {
       const amount = parseFloat(initialDebitMatch[1].replace(/,/g, ''));
@@ -64,7 +65,7 @@ export class PNBBankParser extends BaseIndianBankParser {
 
     // Handle debit patterns - both "Rs." and "INR" formats
     // "with" is optional for backward compatibility ("debited Rs. X" and "debited with Rs. X")
-    const debitPattern = /debited\s+(?:with\s+)?(?:Rs\.?|INR)\s*([0-9,]+(?:\.\d{2})?)/i;
+    const debitPattern = /debited\s+(?:(?:with|by)\s+)?(?:Rs\.?|INR|₹)\s*([0-9,]+(?:\.\d{2})?)/i;
     const debitMatch = message.match(debitPattern);
     if (debitMatch) {
       const amount = parseFloat(debitMatch[1].replace(/,/g, ''));
@@ -72,7 +73,7 @@ export class PNBBankParser extends BaseIndianBankParser {
     }
 
     // Handle credit patterns - both "Rs." and "INR" formats
-    const creditPattern = /(?:(?:Rs\.?|INR)\s*([0-9,]+(?:\.\d{2})?)\s+(?:has\s+been\s+)?credited|credited\s+(?:with\s+)?(?:Rs\.?|INR)\s*([0-9,]+(?:\.\d{2})?))/i;
+    const creditPattern = /(?:(?:Rs\.?|INR|₹)\s*([0-9,]+(?:\.\d{2})?)\s+(?:has\s+been\s+)?credited|credited\s+(?:(?:with|by|for)\s+)?(?:Rs\.?|INR|₹)\s*([0-9,]+(?:\.\d{2})?))/i;
     const creditMatch = message.match(creditPattern);
     if (creditMatch) {
       // Try to get the amount from either capture group (pattern 1 or pattern 2)
@@ -93,6 +94,9 @@ export class PNBBankParser extends BaseIndianBankParser {
     if (this.isUPIMandateNotification(message)) {
       return null;
     }
+
+    // Match the card as the thing debited; an account debit can also mention it
+    if (this.isCardSpend(message)) return TransactionType.CREDIT;
 
     // Auto-Pay activation can carry a real initial debit that should remain an expense.
     if (lowerMessage.includes('auto pay facility') && lowerMessage.includes('debited')) {
@@ -155,6 +159,15 @@ export class PNBBankParser extends BaseIndianBankParser {
   }
 
   extractMerchant(message: string, sender: string): string | null {
+    // Card spend: "at <payee or VPA> on <date>"
+    if (this.isCardSpend(message)) {
+      const match = message.match(/\bat\s+(.+?)\s+on\s+\d/i);
+      if (match) {
+        const payee = this.cleanMerchantName(match[1].split('@')[0]);
+        if (payee.length > 0) return payee;
+      }
+    }
+
     // Handle IMPS transactions early to avoid base class patterns matching phone numbers
     if (/IMPS/i.test(message)) {
       return 'IMPS Transfer';
@@ -185,23 +198,45 @@ export class PNBBankParser extends BaseIndianBankParser {
       return 'PNB ATM Withdrawal';
     }
 
+    if (/\bATM\b/i.test(message)) {
+      return 'ATM Transaction';
+    }
+
+    if (/thru\s+debitcard\b/i.test(message)) {
+      return super.extractMerchant(message, sender) ?? 'Debit Card Transaction';
+    }
+
     if (/NEFT/i.test(message)) {
       return 'NEFT Transfer';
     }
 
+    const upiPayee = this.matchPayee(message, /\bto\s+(.+?)\s+thru\s+UPI\s*:/i);
+    if (upiPayee) return upiPayee;
+
     if (/UPI/i.test(message)) {
-      return 'UPI Transaction';
+      return (
+        this.matchPayee(message, /\bby\s+((?:(?!\bby\b).)+?)\s+thru\s+UPI\b/i) ??
+        this.matchPayee(message, /\bfrom\s+([^/\r\n]+)\//i) ??
+        'UPI Transaction'
+      );
     }
 
     return super.extractMerchant(message, sender);
   }
 
+  private matchPayee(message: string, pattern: RegExp): string | null {
+    const match = message.match(pattern);
+    if (!match) return null;
+    const payee = this.cleanMerchantName(match[1].trim());
+    return this.isValidMerchantName(payee) ? payee : null;
+  }
+
   extractAccountLast4(message: string): string | null {
     // Handle "a/c no XX340" or "A/c XX1234" patterns - capture digits only
-    const acNoPattern = /(?:a\/c\s+no|A\/c)\s+[X*]+(\d{2,4})/i;
+    const acNoPattern = /(?:a\/c\s+(?:no\.?\s*)?|ac\s+)[X*]+(\d{2,16})\b/i;
     const acNoMatch = message.match(acNoPattern);
     if (acNoMatch) {
-      return acNoMatch[1];
+      return acNoMatch[1].slice(-4);
     }
 
     // Handle variations: Ac, Card followed by X/dots/spaces and then digits (4 to 16)
@@ -215,6 +250,9 @@ export class PNBBankParser extends BaseIndianBankParser {
   }
 
   extractReference(message: string): string | null {
+    const rrnMatch = message.match(/\bRRN\s*[-:]\s*(\d{6,})/i);
+    if (rrnMatch) return rrnMatch[1];
+
     // Handle IMPS reference: "IMPS Ref no 606701245043"
     if (/IMPS/i.test(message)) {
       // More flexible pattern: IMPS followed by any word then reference number
@@ -258,7 +296,7 @@ export class PNBBankParser extends BaseIndianBankParser {
 
   extractBalance(message: string): number | null {
     // Handle "Aval Bal", "Avl Bal", "Bal" followed by currency and amount, usually ending with CR/DR
-    const balPattern = /(?:Aval\s+Bal|Avl\s+Bal|Bal)\s*(?:INR\s*|Rs\.?\s*)?([0-9,]+(?:\.\d{2})?)(?:\s+(?:CR|DR))?/i;
+    const balPattern = /(?:Aval\s+Bal|Avl\s+Bal|Avl|Bal)\s*(?:INR\s*|Rs\.?\s*|₹\s*)?([0-9,]+(?:\.\d{2})?)(?:\s+(?:CR|DR))?/i;
     const balMatch = message.match(balPattern);
     if (balMatch) {
       const amount = parseFloat(balMatch[1].replace(/,/g, ''));
@@ -276,10 +314,26 @@ export class PNBBankParser extends BaseIndianBankParser {
     return super.extractBalance(message);
   }
 
+  // One decimal digit ("48882.5") is truncated by the base patterns
+  extractAvailableLimit(message: string): number | null {
+    const match = message.match(/Avl\s+limit\s*(?:Rs\.?|INR)\s*([0-9,]+(?:\.\d{1,2})?)/i);
+    if (match) return this.parseAmount(match[1]);
+    return super.extractAvailableLimit(message);
+  }
+
+  private isCardSpend(message: string): boolean {
+    return /PNB\s+Credit\s+Card\s+(?:XX)?\d{4}\s+debited/i.test(message);
+  }
+
   isTransactionMessage(message: string): boolean {
     const lowerMessage = message.toLowerCase();
 
     if (this.isUPIMandateNotification(message)) {
+      return false;
+    }
+
+    // The paying bank's debit already records a card bill payment
+    if (lowerMessage.includes('received as payment towards your pnb credit card')) {
       return false;
     }
 

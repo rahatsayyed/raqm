@@ -73,7 +73,7 @@ export class KarnatakaBankParser extends BankParser {
     }
 
     // Pattern 2: "from <merchant> on" for UPI
-    const fromPattern = /from\s+([^\s]+)\s+on/i;
+    const fromPattern = /from\s+(.+?)\s+on\s+\d/i;
     const fromMatch = message.match(fromPattern);
     if (fromMatch) {
       const merchant = this.cleanMerchantName(fromMatch[1].trim());
@@ -82,7 +82,16 @@ export class KarnatakaBankParser extends BankParser {
       }
     }
 
-    // Pattern 3: Check for specific transaction types
+    // UPI payee: ends at ". UPI:" / ". For" so initials stay whole
+    const trfMatch = message.match(/trf\s+to\s+(.+?)\s*\.\s*(?:UPI\b|For\b|$)/i);
+    if (trfMatch) {
+      const merchant = this.cleanMerchantName(trfMatch[1].trim());
+      if (this.isValidMerchantName(merchant)) {
+        return merchant;
+      }
+    }
+
+    // Pattern 4: Check for specific transaction types
     const lowerMessage = message.toLowerCase();
     if (lowerMessage.includes('lic of india')) {
       return 'LIC of India';
@@ -125,6 +134,9 @@ export class KarnatakaBankParser extends BankParser {
     if (upiRefMatch) {
       return upiRefMatch[1];
     }
+
+    // A masked "UPI:6*****39" would store a lone "6"
+    if (/UPI:\s*\d*\*/i.test(message)) return null;
 
     // Fall back to base class
     return super.extractReference(message);

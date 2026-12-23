@@ -57,6 +57,16 @@ export class SliceParser extends BankParser {
       return false;
     }
 
+    // A card bill payment receipt isn't income; the paying bank's debit records it
+    if (lowerMessage.includes('credit card') && /\b(?:re)?payment of\b.*\breceived\b/.test(lowerMessage)) {
+      return false;
+    }
+
+    // A failed payment moved no money
+    if (/\b(?:has|have|was)\s+(?:been\s+)?(?:failed|declined)\b/.test(lowerMessage)) {
+      return false;
+    }
+
     // UPI AutoPay mandate lifecycle notices move no money
     if (
       lowerMessage.includes('revoked') ||

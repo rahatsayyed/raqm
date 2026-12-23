@@ -69,7 +69,8 @@ export const CompiledPatterns = {
   Merchant: {
     TO_PATTERN: /to\s+([^\.\n]+?)(?:\s+on|\s+at|\s+Ref|\s+UPI)/i,
     FROM_PATTERN: /from\s+([^\.\n]+?)(?:\s+on|\s+at|\s+Ref|\s+UPI)/i,
-    AT_PATTERN: /at\s+([^\.\n]+?)(?:\s+on|\s+Ref)/i,
+    // A full date or time after "at" is a timestamp, not a payee
+    AT_PATTERN: /at\s+(?![ \t]*\d{1,2}:\d{2})(?![ \t]*\d{1,2}[/-]\d{1,2}[/-]\d{2,4})(?![ \t]*\d{4}[/-]\d{1,2}[/-]\d{1,2})(?![ \t]*\d{1,2}\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b(?=[ \t]*[,.]?[ \t]*\d))([^\.\n]+?)(?:\s+on|\s+Ref)/i,
     FOR_PATTERN: /for\s+([^\.\n]+?)(?:\s+on|\s+at|\s+Ref)/i,
     get ALL_PATTERNS(): RegExp[] {
       return [
@@ -82,6 +83,9 @@ export const CompiledPatterns = {
   },
 
   HDFC: {
+    // A movement on the PayZapp wallet itself, not a bank debit that tops it up
+    PAYZAPP_WALLET_BODY: /(?:credited\s+to\s+your|from)\s+PayZapp\s+Wallet/i,
+
     DLT_PATTERNS: [
       /^[A-Z]{2}-HDFCBK.*$/,
       /^[A-Z]{2}-HDFC.*$/,

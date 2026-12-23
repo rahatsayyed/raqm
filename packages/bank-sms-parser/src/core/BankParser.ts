@@ -2,6 +2,27 @@ import { CompiledPatterns } from './CompiledPatterns';
 import { Constants } from './constants';
 import { ParsedTransaction, TransactionType, createParsedTransaction } from './types';
 
+// A limit figure is never the transaction amount
+const CREDIT_LIMIT_CLAUSE = /\b(?:Avl|Avail|Available)\.?\s+(?:Credit\s+)?(?:Limit|Lmt)\b\s*(?:is)?\s*:?\s*(?:INR|Rs\.?|₹)?\s*[0-9,]*\.?\d+/gi;
+const COMPLETED_MONEY_VERB = /\b(debited|deducted|credited|deposited|withdrawn|spent|received|transferred|sent|charged|used|refunded|reversed|paid|purchased)\b/;
+const OTP_WORD = /(?<![a-z])otps?(?![a-z])/;
+const ASBA_WORD = /\basba\b/;
+// No digit before it, so an ad appended to a real alert doesn't drop the alert
+const LOAN_AD = /^\D*\bloan\s+(?:of\s+)?up\s?to\s+(?:rs|inr|₹)/;
+const MONEY_MOVED = /\b(?:debited|credited|refund(?:ed)?|reversed)\b/;
+const EMI_DEBIT_VERB = /\b(debited|deducted|spent|charged|withdrawn)\b/;
+const CONVERT_SPENT_OFFER = /\bconvert\s+(?:rs\.?|inr|₹)\s*[\d,]+(?:\.\d+)?\s+spent\b/;
+// Delivery report for an outgoing transfer already booked from its debit SMS
+const CREDITED_TO_BENEFICIARY = /\bcredited\s+to\s+(?:the\s+)?beneficiary\b/;
+const NSE_WORD = /\bnse\b/;
+// Whole words only: "gossip", "ankit", "hippo", "website" are names
+const SHORT_INVESTMENT_WORD = /\b(?:sip|kite|ipo|bse|elss)\b/;
+// ACH/NACH/ECS as a word, or glued to ICICI's "Info" ("InfoACH*…")
+const AUTO_PAY_RAIL = /(?:\b|info)(?:n?ach|ecs)\b/;
+const LOAN_PAYEE = /housin|home\s*loan|\bloans?\b|\bemi\b|financ/;
+// Only a loan repayment uses these, so they beat an investment keyword
+const LOAN_REPAYMENT = /\bloans?\b|\bemi\b/;
+
 /**
  * Base class for bank-specific message parsers.
  * Each bank should extend this class and implement its specific parsing logic.
@@ -69,8 +90,19 @@ export abstract class BankParser {
       timestamp,
       bankName: this.getBankName(),
       isFromCard: this.detectIsCard(smsBody),
-      currency: this.getCurrency(),
+      currency: this.transactionCurrency(smsBody),
+      ...(this.accountCurrency(smsBody) !== null ? { accountCurrency: this.accountCurrency(smsBody) } : {}),
     });
+  }
+
+  /** Currency of this message's amount; foreign-spend parsers override it. */
+  protected transactionCurrency(_message: string): string {
+    return this.getCurrency();
+  }
+
+  /** Currency of the balance/limit when it differs from the transaction's. */
+  protected accountCurrency(_message: string): string | null {
+    return null;
   }
 
   /**
@@ -96,7 +128,7 @@ export abstract class BankParser {
     const lowerMessage = message.toLowerCase();
 
     if (
-      lowerMessage.includes('otp') ||
+      OTP_WORD.test(lowerMessage) ||
       /one[-\s]?time password/.test(lowerMessage) ||
       lowerMessage.includes('verification code')
     ) {
@@ -107,7 +139,17 @@ export abstract class BankParser {
       lowerMessage.includes('offer') ||
       lowerMessage.includes('discount') ||
       lowerMessage.includes('cashback offer') ||
-      lowerMessage.includes('win ')
+      lowerMessage.includes('win ') ||
+      LOAN_AD.test(lowerMessage)
+    ) {
+      return true;
+    }
+
+    // A dropped auto-debit: the "paid" refers to the earlier payment
+    if (
+      lowerMessage.includes('not processed') &&
+      lowerMessage.includes('already paid') &&
+      !MONEY_MOVED.test(lowerMessage)
     ) {
       return true;
     }
@@ -125,7 +167,7 @@ export abstract class BankParser {
 
     if (lowerMessage.includes('have received payment')) return true;
 
-    if (lowerMessage.includes('asba') || lowerMessage.includes('is blocked in your')) {
+    if (ASBA_WORD.test(lowerMessage) || lowerMessage.includes('is blocked in your')) {
       return true;
     }
 
@@ -142,11 +184,28 @@ export abstract class BankParser {
       return true;
     }
 
+    // Convert-to-EMI offers; a completed EMI payment still parses
+    if (
+      lowerMessage.includes('convert') &&
+      (lowerMessage.includes('smartemi') || lowerMessage.includes('into emi')) &&
+      (!EMI_DEBIT_VERB.test(lowerMessage) || CONVERT_SPENT_OFFER.test(lowerMessage))
+    ) {
+      return true;
+    }
+
+    if (CREDITED_TO_BENEFICIARY.test(lowerMessage)) return true;
+
     // Future-debit intimations; the real debit arrives as its own SMS
     if (
       lowerMessage.includes('will be auto-debited') ||
-      lowerMessage.includes('will be auto debited')
+      lowerMessage.includes('will be auto debited') ||
+      lowerMessage.includes('will be debited')
     ) {
+      return true;
+    }
+
+    // Bill-due reminders; a real payment can mention a due date too
+    if (lowerMessage.includes('due on') && !COMPLETED_MONEY_VERB.test(lowerMessage)) {
       return true;
     }
 
@@ -181,8 +240,9 @@ export abstract class BankParser {
    * Extracts the transaction amount from the message.
    */
   protected extractAmount(message: string): number | null {
+    const withoutLimit = message.replace(CREDIT_LIMIT_CLAUSE, ' ');
     for (const pattern of CompiledPatterns.Amount.ALL_PATTERNS) {
-      const match = message.match(pattern);
+      const match = withoutLimit.match(pattern);
       if (match) {
         const amountStr = match[1].replace(/,/g, '');
         const parsed = parseFloat(amountStr);
@@ -228,6 +288,9 @@ export abstract class BankParser {
    * Checks if the message is for an investment transaction.
    */
   protected isInvestmentTransaction(lowerMessage: string): boolean {
+    // Edelweiss and similar names are both brokers and lenders; a loan EMI is a spend
+    if (LOAN_REPAYMENT.test(lowerMessage)) return false;
+
     const investmentKeywords = [
       // Clearing corporations
       'iccl',
@@ -236,16 +299,10 @@ export abstract class BankParser {
       'nse clearing',
       'clearing corporation',
 
-      // Auto-pay indicators
-      'nach',
-      'ach',
-      'ecs',
-
       // Investment platforms
       'groww',
       'zerodha',
       'upstox',
-      'kite',
       'kuvera',
       'paytm money',
       'etmoney',
@@ -266,9 +323,6 @@ export abstract class BankParser {
 
       // Investment types
       'mutual fund',
-      'sip',
-      'elss',
-      'ipo',
       'folio',
       'demat',
       'stockbroker',
@@ -276,13 +330,15 @@ export abstract class BankParser {
       'sovereign gold',
 
       // Stock exchanges
-      'nse',
-      'bse',
       'cdsl',
       'nsdl',
     ];
 
-    return investmentKeywords.some((kw) => lowerMessage.includes(kw));
+    if (NSE_WORD.test(lowerMessage) || SHORT_INVESTMENT_WORD.test(lowerMessage)) return true;
+    if (investmentKeywords.some((kw) => lowerMessage.includes(kw))) return true;
+
+    // A rail debit is usually a SIP, but a loan EMI to a lender is a spend
+    return AUTO_PAY_RAIL.test(lowerMessage) && !LOAN_PAYEE.test(lowerMessage);
   }
 
   /**
@@ -408,12 +464,12 @@ export abstract class BankParser {
   protected extractAvailableLimit(message: string): number | null {
     const cur = '(?:Rs\\.?|INR|₹)';
     const creditLimitPatterns = [
-      new RegExp(`Available\\s+limit\\s+${cur}\\s*([0-9,]+(?:\\.\\d{2})?)`, 'i'),
-      new RegExp(`Available\\s+limit:?\\s*${cur}\\s*([0-9,]+(?:\\.\\d{2})?)`, 'i'),
-      new RegExp(`Avl\\s+Lmt:?\\s*${cur}\\s*([0-9,]+(?:\\.\\d{2})?)`, 'i'),
-      new RegExp(`Avail\\s+Limit:?\\s*${cur}\\s*([0-9,]+(?:\\.\\d{2})?)`, 'i'),
-      new RegExp(`Available\\s+Credit\\s+Limit:?\\s*${cur}\\s*([0-9,]+(?:\\.\\d{2})?)`, 'i'),
-      new RegExp(`(?:^|\\s)Limit:?\\s*${cur}\\s*([0-9,]+(?:\\.\\d{2})?)`, 'i'),
+      new RegExp(`Available\\s+limit\\s+${cur}\\s*([0-9,]+(?:\\.\\d{1,2})?)`, 'i'),
+      new RegExp(`Available\\s+limit:?\\s*${cur}\\s*([0-9,]+(?:\\.\\d{1,2})?)`, 'i'),
+      new RegExp(`Avl\\s+Lmt:?\\s*${cur}\\s*([0-9,]+(?:\\.\\d{1,2})?)`, 'i'),
+      new RegExp(`Avail\\s+Limit:?\\s*${cur}\\s*([0-9,]+(?:\\.\\d{1,2})?)`, 'i'),
+      new RegExp(`Available\\s+Credit\\s+Limit:?\\s*${cur}\\s*([0-9,]+(?:\\.\\d{1,2})?)`, 'i'),
+      new RegExp(`(?:^|\\s)Limit:?\\s*${cur}\\s*([0-9,]+(?:\\.\\d{1,2})?)`, 'i'),
     ];
 
     for (const pattern of creditLimitPatterns) {
@@ -504,12 +560,17 @@ export abstract class BankParser {
   protected isValidMerchantName(name: string): boolean {
     const commonWords = new Set([
       'USING', 'VIA', 'THROUGH', 'BY', 'WITH', 'FOR', 'TO', 'FROM', 'AT', 'THE',
+      'BLOCK', 'BLOCK UPI', 'UPIBLOCK', 'BLOCK ACT', 'BLOCK CARD', 'BLOCK A/C', 'BLOCK ACCOUNT',
     ]);
+    const upper = name.toUpperCase().trim();
+    const isBlockInstruction = commonWords.has(upper) ||
+      ['BLOCK UPI', 'BLOCK CARD', 'BLOCK ACT', 'BLOCK A/C', 'BLOCK ACCOUNT', 'TO BLOCK', 'UPIBLOCK']
+        .some((p) => upper.startsWith(p));
 
     return (
       name.length >= Constants.Parsing.MIN_MERCHANT_NAME_LENGTH &&
       /[a-zA-Z]/.test(name) &&
-      !commonWords.has(name.toUpperCase()) &&
+      !isBlockInstruction &&
       !/^\d+$/.test(name) &&
       !name.includes('@')
     );

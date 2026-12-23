@@ -33,6 +33,8 @@ export class CityUnionBankParser extends BaseIndianBankParser {
       /credited\s+for\s+Rs\.?\s*([0-9,]+(?:\.\d{2})?)/i,
       // "credited with INR 111.00"
       /credited\s+with\s+INR\s*([0-9,]+(?:\.\d{2})?)/i,
+      // UPI Autopay: "debited with 50.00" (no currency word)
+      /debited\s+with\s+(?:Rs\.?|INR)?\s*([0-9,]+(?:\.\d{1,2})?)/i,
     ];
 
     for (const pattern of amountPatterns) {
@@ -65,6 +67,7 @@ export class CityUnionBankParser extends BaseIndianBankParser {
     if (lowerMessage.includes('is debited')) return TransactionType.EXPENSE;
     if (lowerMessage.includes('debited for')) return TransactionType.EXPENSE;
     if (lowerMessage.includes('debited from')) return TransactionType.EXPENSE;
+    if (lowerMessage.includes('debited with')) return TransactionType.EXPENSE;
 
     // Check for credit patterns
     if (lowerMessage.includes('is credited')) return TransactionType.INCOME;
@@ -116,6 +119,12 @@ export class CityUnionBankParser extends BaseIndianBankParser {
       }
 
       return 'UPI Transfer';
+    }
+
+    const autopayMatch = message.match(/towards\s+(.+?)\s+UPI\s+Autopay/i);
+    if (autopayMatch) {
+      const merchant = this.cleanMerchantName(autopayMatch[1].trim());
+      if (this.isValidMerchantName(merchant)) return merchant;
     }
 
     // Generic transfer
@@ -192,9 +201,15 @@ export class CityUnionBankParser extends BaseIndianBankParser {
       return false;
     }
 
+    // Advance notices are not money moved yet
+    if (lowerMessage.includes('will be debited') || lowerMessage.includes('will be credited')) {
+      return false;
+    }
+
     // Check for City Union Bank specific transaction patterns
     if (
       lowerMessage.includes('is debited for') ||
+      lowerMessage.includes('debited with') ||
       lowerMessage.includes('is credited for') ||
       lowerMessage.includes('credited with') ||
       lowerMessage.includes('neft trf')

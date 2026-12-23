@@ -39,3 +39,7 @@ This TypeScript package is a faithful port of PennyWise's `parser-core` Kotlin m
 | `(?im)` inline flag | Remove; use `/im` JS flag suffix |
 | `override fun getBankName()` | `getBankName(): string` |
 | `override fun canHandle(sender: String)` | `canHandle(sender: string): boolean` |
+
+## Sync log
+
+- Upstream `74750215` (from `9ff4279`): only Indian parser changes were ported. Non-Indian bank changes, app/UI changes and the `isMobileWallet` flag were skipped.

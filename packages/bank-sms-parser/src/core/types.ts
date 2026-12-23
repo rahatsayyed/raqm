@@ -56,6 +56,8 @@ export interface ParsedTransaction {
   transactionHash?: string | null;
   isFromCard?: boolean;
   currency?: string;
+  /** Currency of balance/limit when it differs from `currency` (foreign card spend). */
+  accountCurrency?: string | null;
   fromAccount?: string | null;
   toAccount?: string | null;
 }
@@ -64,8 +66,8 @@ export interface ParsedTransaction {
  * Creates a new ParsedTransaction with all required fields and sensible defaults.
  */
 export function createParsedTransaction(
-  fields: Omit<ParsedTransaction, 'creditLimit' | 'transactionHash' | 'isFromCard' | 'currency' | 'fromAccount' | 'toAccount'> &
-    Partial<Pick<ParsedTransaction, 'creditLimit' | 'transactionHash' | 'isFromCard' | 'currency' | 'fromAccount' | 'toAccount'>>
+  fields: Omit<ParsedTransaction, 'creditLimit' | 'transactionHash' | 'isFromCard' | 'currency' | 'accountCurrency' | 'fromAccount' | 'toAccount'> &
+    Partial<Pick<ParsedTransaction, 'creditLimit' | 'transactionHash' | 'isFromCard' | 'currency' | 'accountCurrency' | 'fromAccount' | 'toAccount'>>
 ): ParsedTransaction {
   return {
     creditLimit: null,

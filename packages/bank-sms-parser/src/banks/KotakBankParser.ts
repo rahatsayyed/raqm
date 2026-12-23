@@ -29,6 +29,9 @@ export class KotakBankParser extends BankParser {
   }
 
   protected extractMerchant(message: string, sender: string): string | null {
+    // "at" names only the terminal ID on debit-card ATM withdrawals
+    if (/\bwithdrawn\s+via\s+Kotak\s+Debit\s+Card\b/i.test(message)) return 'ATM Withdrawal';
+
     const refundMerchantPattern = /(?:INR|Rs\.?|₹)\s*[0-9,]+(?:\.\d{2})?\s+from\s+(.+?)\s+refunded\b/i;
     const refundMatch = message.match(refundMerchantPattern);
     if (refundMatch) {

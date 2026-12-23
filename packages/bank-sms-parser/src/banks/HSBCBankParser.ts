@@ -343,6 +343,11 @@ export class HSBCBankParser extends BankParser {
       return false;
     }
 
+    // Balance-requirement notices move no money
+    if (lowerMessage.includes('to avoid service charges') || lowerMessage.includes('quarterly trb')) {
+      return false;
+    }
+
     // Check for HSBC-specific transaction keywords
     if (
       lowerMessage.includes('is paid from') ||

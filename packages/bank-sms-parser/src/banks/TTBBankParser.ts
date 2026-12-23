@@ -14,7 +14,8 @@ export class TTBBankParser extends BaseThailandBankParser {
     return (
       upperSender === 'TTB' ||
       upperSender.includes('TMBTHANACHART') ||
-      upperSender.includes('TMB')
+      // Exact: "TMBANK" is India's Tamilnad Mercantile Bank
+      upperSender === 'TMB'
     );
   }
 }

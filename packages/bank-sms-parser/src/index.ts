@@ -25,6 +25,12 @@ export { UpiAppNotificationParser, UPI_APP_PARSERS, BUILT_IN_NOTIFICATION_APPS }
 export type { UpiAppConfig } from './apps/UpiAppNotificationParser';
 
 // Bank parsers
+export { PayZappWalletParser } from './banks/PayZappWalletParser';
+export { PhonePeWalletParser } from './banks/PhonePeWalletParser';
+export { SuryodayBankParser } from './banks/SuryodayBankParser';
+export { SVCBankParser } from './banks/SVCBankParser';
+export { TamilnadMercantileBankParser } from './banks/TamilnadMercantileBankParser';
+export { WBSCBLBankParser } from './banks/WBSCBLBankParser';
 export { AccessBankParser } from './banks/AccessBankParser';
 export { ADCBParser } from './banks/ADCBParser';
 export { AdelFiParser } from './banks/AdelFiParser';

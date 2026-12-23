@@ -110,8 +110,8 @@ export class SBIBankParser extends BaseIndianBankParser {
   }
 
   private normalizeUnicodeText(text: string): string {
-    // NFKD decomposes Unicode Math Sans-Serif characters to ASCII equivalents
-    return text.normalize('NFKD').replace(/[^\x00-\x7F]/g, '');
+    // Dashes become "-" first: stripping them glued the mobile mask to the payer's name
+    return text.normalize('NFKD').replace(/[\u2010-\u2015]/g, '-').replace(/[^\x00-\x7F]/g, '');
   }
 
   private extractCreditCardMerchant(message: string): string | null {
@@ -299,6 +299,15 @@ export class SBIBankParser extends BaseIndianBankParser {
       const location = this.cleanMerchantName(match[1].trim());
       if (this.isValidMerchantName(location)) {
         return location;
+      }
+    }
+
+    // IMPS credit: "linked to mobile XXXXXX-NAME (IMPS Ref no …)"
+    const linkedMatch = message.match(/linked\s+to\s+mobile\s+[X*\d]+\s*[-–]?\s*([^(\n]+)/i);
+    if (linkedMatch) {
+      const merchant = this.cleanMerchantName(linkedMatch[1].trim().replace(/[.,;-]+$/, ''));
+      if (this.isValidMerchantName(merchant)) {
+        return merchant;
       }
     }
 
@@ -493,6 +502,16 @@ export class SBIBankParser extends BaseIndianBankParser {
       lowerMessage.includes('sbi card application') ||
       lowerMessage.includes('process your app.no') ||
       lowerMessage.includes('track your application status')
+    ) {
+      return false;
+    }
+
+    // Biller reminders, branch-staff alerts and outgoing NEFT delivery reports
+    if (
+      lowerMessage.includes('bill pay alert') ||
+      lowerMessage.includes('fetch and pay bill') ||
+      lowerMessage.includes('retention of funds') ||
+      lowerMessage.includes('credited to beneficiary')
     ) {
       return false;
     }

@@ -9,6 +9,7 @@ import { ParsedTransaction, TransactionType } from '../core/types';
  * - Relies on base patterns for amount, balance, merchant, account, reference
  * - canHandle() includes common DLT sender variants seen in India
  */
+const INVESTMENT_WORD = /\b(?:deposit|fd|ach)\b/;
 const CARD_MASK_PATTERN = /card\s+x{2,}\d/i;
 const REFUND_MERCHANT_PATTERN = /refund\s+of\s+(?:INR|Rs\.?|₹)\s*[0-9,]+(?:\.\d{2})?\s+from\s+(.+?)\s+has\s+been\s+credited/i;
 const LEGAL_ENTITY_SUFFIX_PATTERN = /\s+(?:Limited|Ltd\.?|Pvt\.?|Private).*$/i;
@@ -44,9 +45,10 @@ export class IndusIndBankParser extends BaseIndianBankParser {
     if (lower.includes('spent')) return TransactionType.EXPENSE;
     if (lower.includes('debited')) return TransactionType.EXPENSE;
     if (lower.includes('purchase')) return TransactionType.EXPENSE;
-    if (lower.includes('deposit')) return TransactionType.INVESTMENT;
-    if (lower.includes('fd')) return TransactionType.INVESTMENT;
-    if (lower.includes('ach')) return TransactionType.INVESTMENT;
+    // Whole words, and never a credit: "received from SACHIN" is income
+    if (!lower.includes('credited') && !lower.includes('deposited') && INVESTMENT_WORD.test(lower)) {
+      return TransactionType.INVESTMENT;
+    }
     return super.extractTransactionType(message);
   }
 

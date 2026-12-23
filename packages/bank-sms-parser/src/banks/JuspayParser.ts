@@ -90,9 +90,9 @@ export class JuspayParser extends BaseIndianBankParser {
     if (lowerMessage.includes('debited')) return TransactionType.EXPENSE;
     if (lowerMessage.includes('payment')) return TransactionType.EXPENSE;
     if (lowerMessage.includes('charged')) return TransactionType.EXPENSE;
-    if (lowerMessage.includes('credited')) return TransactionType.CREDIT;
-    if (lowerMessage.includes('refunded')) return TransactionType.CREDIT;
-    if (lowerMessage.includes('received')) return TransactionType.CREDIT;
+    if (lowerMessage.includes('credited')) return TransactionType.INCOME;
+    if (lowerMessage.includes('refunded')) return TransactionType.INCOME;
+    if (lowerMessage.includes('received')) return TransactionType.INCOME;
 
     return null;
   }

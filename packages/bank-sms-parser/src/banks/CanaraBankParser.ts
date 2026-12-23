@@ -4,7 +4,9 @@ import { ParsedTransaction, TransactionType } from '../core/types';
 // The compact account-statement-style debit form: "Acct XXXX9099 Dr. INR 800.00".
 // Carries no standard transaction keyword, so both amount extraction and the
 // isTransactionMessage/extractTransactionType gates need to recognize it explicitly.
-const COMPACT_DEBIT_PATTERN = /\bDr\.?\s*(?:INR|Rs\.?|₹)\s*([\d,]+(?:\.\d{2})?)\b/i;
+const COMPACT_DEBIT_PATTERN = /\bDr\.?\s*(?:INR|Rs\.?|₹)\s*([\d,]+(?:\.\d{1,2})?)(?!\d)(?!\.\d)/i;
+// "A/c XX1234 Cr INR 1,000.00 on … from NAME; IMPS: …"
+const COMPACT_CREDIT_PATTERN = /\bCr\.?\s*(?:INR|Rs\.?|₹)\s*([\d,]+(?:\.\d{1,2})?)(?!\d)(?!\.\d)/i;
 
 /**
  * Parser for Canara Bank SMS messages
@@ -25,6 +27,9 @@ export class CanaraBankParser extends BaseIndianBankParser {
       const amount = parseFloat(compactMatch[1].replace(/,/g, ''));
       if (!isNaN(amount)) return amount;
     }
+
+    const compactCredit = message.match(COMPACT_CREDIT_PATTERN);
+    if (compactCredit) return this.parseAmount(compactCredit[1]);
 
     // Pattern: Rs.23.00 paid thru
     const upiAmountPattern = /Rs\.?\s*([\d,]+(?:\.\d{2})?)\s+paid/i;
@@ -54,6 +59,16 @@ export class CanaraBankParser extends BaseIndianBankParser {
     if (rtgsMatch) {
       const merchant = this.cleanMerchantName(rtgsMatch[1].trim());
       if (this.isValidMerchantName(merchant)) {
+        return merchant;
+      }
+    }
+
+    // "to NAME; UPI:" / "from NAME; IMPS:": the name may contain dots
+    const counterparty = message.match(/\b(?:to|from)\s+([^;]+?)\s*;\s*(?:UPI|IMPS|NEFT|RTGS)/i);
+    if (counterparty) {
+      const raw = counterparty[1].trim();
+      const merchant = this.cleanMerchantName(raw.includes('@') ? raw.split('@')[0] : raw);
+      if (merchant.length > 0 && (this.isValidMerchantName(merchant) || raw.includes('@'))) {
         return merchant;
       }
     }
@@ -111,6 +126,9 @@ export class CanaraBankParser extends BaseIndianBankParser {
       return upiRefMatch[1];
     }
 
+    const railRef = message.match(/\b(?:IMPS|NEFT|RTGS)\s*:\s*(\w+)/i);
+    if (railRef) return railRef[1];
+
     return super.extractReference(message);
   }
 
@@ -122,29 +140,19 @@ export class CanaraBankParser extends BaseIndianBankParser {
       return false;
     }
 
-    // Defer to the base class first. It accepts the standard keyword forms above AND —
-    // importantly — rejects OTP/promotional/payment-request/reminder messages.
+    // A card bill payment is a transfer from the user's own account, not income
+    if (lowerMessage.includes('received for canarabank creditcard')) {
+      return false;
+    }
+
+    // Defer to the base class first: it also rejects OTP/promo/reminder messages
     if (super.isTransactionMessage(message)) {
       return true;
     }
 
-    // The compact debit form ("Dr. INR 500") carries no standard keyword, so the base
-    // class drops it. Accept it here — but not when it appears inside an OTP/promotional
-    // body that merely quotes a "Dr. INR" figure.
-    if (COMPACT_DEBIT_PATTERN.test(message)) {
-      const looksNonTransactional =
-        lowerMessage.includes('otp') ||
-        lowerMessage.includes('one time password') ||
-        lowerMessage.includes('verification code') ||
-        lowerMessage.includes('offer') ||
-        lowerMessage.includes('discount') ||
-        lowerMessage.includes('win ') ||
-        lowerMessage.includes('has requested') ||
-        lowerMessage.includes('payment request');
-      return !looksNonTransactional;
-    }
-
-    return false;
+    // The compact "Dr."/"Cr" forms carry no standard keyword
+    return !this.isNonTransactionMessage(message) &&
+      (COMPACT_DEBIT_PATTERN.test(message) || COMPACT_CREDIT_PATTERN.test(message));
   }
 
   extractTransactionType(message: string): TransactionType | null {
@@ -158,6 +166,10 @@ export class CanaraBankParser extends BaseIndianBankParser {
 
     if (COMPACT_DEBIT_PATTERN.test(message)) {
       return TransactionType.EXPENSE;
+    }
+
+    if (COMPACT_CREDIT_PATTERN.test(message)) {
+      return TransactionType.INCOME;
     }
 
     // Fall back to base class

@@ -2,9 +2,9 @@ import { BankParserFactory } from '../BankParserFactory';
 import { TransactionType } from '../core/types';
 
 describe('BankParserFactory', () => {
-  test('loads 165 parsers', () => {
+  test('loads 171 parsers', () => {
     // Registered bank parsers (abstract UAEBankParser excluded) plus 6 package-keyed UPI app parsers.
-    expect(BankParserFactory.getAllParsers().length).toBe(165);
+    expect(BankParserFactory.getAllParsers().length).toBe(171);
   });
 
   test('isKnownBankSender identifies HDFC sender', () => {

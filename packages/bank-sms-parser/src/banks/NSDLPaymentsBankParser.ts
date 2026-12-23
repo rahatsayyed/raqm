@@ -39,7 +39,10 @@ export class NSDLPaymentsBankParser extends BaseIndianBankParser {
     const match = message.match(/for\s+linked\s+(.+?)(?:\.\s|$)/i);
     if (match) {
       let name = match[1].trim();
-      if (name.includes('@')) name = name.substring(0, name.indexOf('@'));
+      // The linked text can name the payer's account first; the payee is the VPA
+      if (name.includes('@')) {
+        name = name.split(/\s+/).filter((part) => part.includes('@')).pop()!.split('@')[0];
+      }
       name = name.replace(/[.,;]+$/, '');
       const merchant = this.cleanMerchantName(name);
       if (this.isValidMerchantName(merchant)) {

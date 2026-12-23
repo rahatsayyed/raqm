@@ -1,5 +1,8 @@
 import { BaseIndianBankParser } from '../core/BaseIndianBankParser';
-import { ParsedTransaction } from '../core/types';
+import { ParsedTransaction, TransactionType } from '../core/types';
+
+// Short form: "A/c*1234 Dr Rs166.00" / "Cr Rs500.00"
+const DR_CR = /\b(Dr|Cr)\.?\s+(?:Rs|INR)/i;
 
 /**
  * Parser for Union Bank of India SMS messages
@@ -48,6 +51,9 @@ export class UnionBankParser extends BaseIndianBankParser {
       return true;
     }
 
+    // "Dr Rs166.00" has no verb
+    if (DR_CR.test(message) && !this.isNonTransactionMessage(message)) return true;
+
     // Fall back to parent logic for non-transaction messages
     return super.isTransactionMessage(message);
   }
@@ -73,7 +79,26 @@ export class UnionBankParser extends BaseIndianBankParser {
     return super.extractAmount(message);
   }
 
+  extractTransactionType(message: string): TransactionType | null {
+    const drCr = message.match(DR_CR);
+    if (drCr) {
+      if (drCr[1].toLowerCase() !== 'dr') return TransactionType.INCOME;
+      return this.isInvestmentTransaction(message.toLowerCase())
+        ? TransactionType.INVESTMENT
+        : TransactionType.EXPENSE;
+    }
+    return super.extractTransactionType(message);
+  }
+
   extractMerchant(message: string, sender: string): string | null {
+    // "by MB <ref> PAYEE, Bal" (MB = mobile banking)
+    const mbMatch = message.match(/\bby\s+MB\s+\d+\s+([^,]+?)\s*,\s*Bal\b/i);
+    if (mbMatch) {
+      const merchant = this.cleanMerchantName(mbMatch[1].trim());
+      if (this.isValidMerchantName(merchant)) return merchant;
+    }
+    if (/\bby\s+MB\b/.test(message)) return 'Mobile Banking Transfer';
+
     // Pattern 1: Mobile Banking - "by Mob Bk"
     if (message.toLowerCase().includes('mob bk')) {
       return 'Mobile Banking Transfer';
@@ -134,6 +159,7 @@ export class UnionBankParser extends BaseIndianBankParser {
   extractReference(message: string): string | null {
     // Union Bank format: "ref no 123456789000"
     const refPatterns = [
+      /\bby\s+MB\s+(\d+)/i,
       /ref\s+no\s+([\w]+)/i,
       /ref[:#]?\s*([\w]+)/i,
       /reference[:#]?\s*([\w]+)/i,

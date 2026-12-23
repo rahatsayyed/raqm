@@ -48,28 +48,17 @@ export class EquitasBankParser extends BaseIndianBankParser {
     const isCredit = lowerMessage.includes('credited');
 
     if (isDebit) {
-      // Pattern for UPI debit: "to MERCHANT_NAME." or "to MERCHANT_NAME. Avl"
-      // Look for "to" after the date pattern (on DD-MM-YY)
-      const toPattern = /on\s+\d{2}-\d{2}-\d{2}\s+to\s+([^.]+?)(?:\.\s*Avl|\.\s*Not|\.Not|\.$)/i;
-      const match = message.match(toPattern);
-      if (match) {
-        const merchant = this.cleanMerchantName(match[1].trim());
-        if (this.isValidMerchantName(merchant)) {
-          return merchant;
-        }
-      }
+      const merchant =
+        this.matchName(message, /on\s+\d{2}-\d{2}-\d{2}\s+to\s+([^.]+?)(?:\.\s*Avl|\.\s*Not|\.Not|\.$)/i) ??
+        this.matchName(message, /to\s+([^.]+?)\s+on\s+\d{2}[-/]\d{2}[-/]\d{2,4}/i);
+      if (merchant) return merchant;
     }
 
     if (isCredit) {
-      // Pattern for UPI credit: "on DD-MM-YY from SENDER_NAME. Avl"
-      const fromPattern = /on\s+\d{2}-\d{2}-\d{2}\s+from\s+([^.]+?)(?:\.\s*Avl|\.\s*Not|\.Not|\.$)/i;
-      const match = message.match(fromPattern);
-      if (match) {
-        const merchant = this.cleanMerchantName(match[1].trim());
-        if (this.isValidMerchantName(merchant)) {
-          return merchant;
-        }
-      }
+      const merchant =
+        this.matchName(message, /on\s+\d{2}-\d{2}-\d{2}\s+from\s+([^.]+?)(?:\.\s*Avl|\.\s*Not|\.Not|\.$)/i) ??
+        this.matchName(message, /from\s+([^.]+?)\s+on\s+\d{2}[-/]\d{2}[-/]\d{2,4}/i);
+      if (merchant) return merchant;
     }
 
     // Check for UPI pattern
@@ -80,23 +69,27 @@ export class EquitasBankParser extends BaseIndianBankParser {
     return super.extractMerchant(message, sender);
   }
 
-  extractAccountLast4(message: string): string | null {
-    const parentResult = super.extractAccountLast4(message);
-    if (parentResult !== null && parentResult !== undefined) return parentResult;
+  private matchName(message: string, pattern: RegExp): string | null {
+    const match = message.match(pattern);
+    if (!match) return null;
+    const merchant = this.cleanMerchantName(match[1].trim());
+    return this.isValidMerchantName(merchant) ? merchant : null;
+  }
 
-    // Pattern: "Equitas A/c 12XX" or "A/c XX1234"
-    const acPattern = /(?:Equitas\s+)?A\/c\s+([X\d]+)/i;
-    const match = message.match(acPattern);
-    if (match) {
-      return this.extractLast4Digits(match[1]);
+  extractAccountLast4(message: string): string | null {
+    // "Equitas-1234", "Equitas A/c 12XX" or "A/c 1234"
+    for (const pattern of [/Equitas-([X\d]+)/i, /(?:Equitas\s+)?A\/c\s+([X\d]+)/i]) {
+      const match = message.match(pattern);
+      const last4 = match ? this.extractLast4Digits(match[1]) : null;
+      if (last4) return last4;
     }
 
-    return null;
+    return super.extractAccountLast4(message);
   }
 
   extractBalance(message: string): number | null {
     // Pattern: "Avl Bal is INR XX,XXX.XX" or "Avl Bal is INR XXXXX"
-    const balancePattern = /Avl\s+Bal\s+is\s+INR\s+([0-9,]+(?:\.\d{2})?)/i;
+    const balancePattern = /(?:Avl\s+Bal\s+is|Bal)\s+INR\s+([0-9,]+(?:\.\d{2})?)/i;
     const match = message.match(balancePattern);
     if (match) {
       const balanceStr = match[1].replace(/,/g, '');

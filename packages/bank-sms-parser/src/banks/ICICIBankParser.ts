@@ -71,6 +71,8 @@ export class ICICIBankParser extends BaseIndianBankParser {
       bankName: this.getBankName(),
       isFromCard: this.detectIsCard(smsBody),
       currency,
+      // ICICI cards and accounts stay in INR on a foreign spend
+      ...(currency !== 'INR' ? { accountCurrency: 'INR' } : {}),
       fromAccount: transferAccounts?.first ?? null,
       toAccount: transferAccounts?.second ?? null,
     };
@@ -113,7 +115,7 @@ export class ICICIBankParser extends BaseIndianBankParser {
    */
   private extractCurrencyFromMessage(message: string): string | null {
     // Pattern for "USD 11.80 spent" format
-    const currencySpentPattern = /([A-Z]{3})\s+(?:[0-9,]+(?:\.\d{1,2})?|\.\d{1,2})\s+spent/i;
+    const currencySpentPattern = /([A-Z]{3})\s+(?:[0-9,]+(?:\.\d{1,2})?|\.\d{1,2})\s+(?:spent|is\s+debited)/i;
     const match = message.match(currencySpentPattern);
     if (match) {
       const currency = match[1].toUpperCase();
@@ -146,7 +148,7 @@ export class ICICIBankParser extends BaseIndianBankParser {
 
   extractAmount(message: string): number | null {
     // Pattern 1: Multi-currency support - "USD 11.80 spent" or "EUR 50.00 spent"
-    const multiCurrencySpentPattern = /[A-Z]{3}\s+((?:[0-9,]+(?:\.\d{1,2})?|\.\d{1,2}))\s+spent/i;
+    const multiCurrencySpentPattern = /[A-Z]{3}\s+((?:[0-9,]+(?:\.\d{1,2})?|\.\d{1,2}))\s+(?:spent|is\s+debited)/i;
     const multiCurrencyMatch = message.match(multiCurrencySpentPattern);
     if (multiCurrencyMatch) {
       const amount = parseFloat(multiCurrencyMatch[1].replace(/,/g, ''));
@@ -204,11 +206,11 @@ export class ICICIBankParser extends BaseIndianBankParser {
   }
 
   extractMerchant(message: string, sender: string): string | null {
-    // Pattern 0: NEFT/RTGS transfer to beneficiary - use "NEFT Transfer" as merchant
-    // These are outgoing transfers where we don't know the beneficiary name
-    if (message.toLowerCase().includes('credited to the beneficiary') ||
-        message.toLowerCase().includes('credited to beneficiary')) {
-      return 'NEFT Transfer';
+    // "Info: Amazon. Available Limit" / prepaid "Info- X. The Available Balance"
+    const infoTrailerMatch = message.match(/\bInfo[:\-]\s*(.+?)\.\s+(?:The\s+)?(?:Available|Avl|Call|Not\s+you)\b/i);
+    if (infoTrailerMatch) {
+      const merchant = this.cleanMerchantName(infoTrailerMatch[1].trim());
+      if (this.isValidMerchantName(merchant)) return merchant;
     }
 
     // Incoming NEFT credit: "Info NEFT-<refcode>-<PAYER NAME>"
@@ -456,6 +458,9 @@ export class ICICIBankParser extends BaseIndianBankParser {
   }
 
   isTransactionMessage(message: string): boolean {
+    // The "inr" keyword below would otherwise accept OTPs
+    if (this.isNonTransactionMessage(message)) return false;
+
     const lowerMessage = message.toLowerCase();
 
     // Skip cash deposit confirmation messages (these are duplicates)
@@ -506,13 +511,6 @@ export class ICICIBankParser extends BaseIndianBankParser {
 
   extractTransactionType(message: string): TransactionType | null {
     const lowerMessage = message.toLowerCase();
-
-    // NEFT/RTGS transfer confirmation to sender - "credited to the beneficiary account"
-    // This means the sender's money was sent OUT to the beneficiary
-    if (lowerMessage.includes('credited to the beneficiary') ||
-        lowerMessage.includes('credited to beneficiary')) {
-      return TransactionType.EXPENSE;
-    }
 
     // Credit card transactions - both "ICICI Bank Credit Card" and "ICICI Bank Card" with spent
     if ((lowerMessage.includes('icici bank credit card') ||

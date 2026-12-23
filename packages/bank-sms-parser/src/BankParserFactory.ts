@@ -159,12 +159,19 @@ import { PasargadBankParser } from './banks/PasargadBankParser';
 import { BancoAgricolaParser } from './banks/BancoAgricolaParser';
 import { BancoCuscatlanParser } from './banks/BancoCuscatlanParser';
 import { BancoPromericaParser } from './banks/BancoPromericaParser';
+import { PayZappWalletParser } from './banks/PayZappWalletParser';
+import { PhonePeWalletParser } from './banks/PhonePeWalletParser';
+import { SuryodayBankParser } from './banks/SuryodayBankParser';
+import { SVCBankParser } from './banks/SVCBankParser';
+import { TamilnadMercantileBankParser } from './banks/TamilnadMercantileBankParser';
+import { WBSCBLBankParser } from './banks/WBSCBLBankParser';
 import { UPI_APP_PARSERS } from './apps';
 
 const parsers: BankParser[] = [
   new HDFCMutualFundParser(),
   new NaviMutualFundParser(),
   new HDFCBankParser(),
+  new PayZappWalletParser(),
   new NepalSBIBankParser(),
   new SBIBankParser(),
   new SaraswatBankParser(),
@@ -174,11 +181,15 @@ const parsers: BankParser[] = [
   new JuspayParser(),
   new CashfreeParser(),
   new SliceParser(),
+  new PhonePeWalletParser(),
+  new SuryodayBankParser(),
   new CredParser(),
   new LazyPayParser(),
   new UtkarshBankParser(),
   new ICICIBankParser(),
   new KarnatakaBankParser(),
+  new SVCBankParser(),
+  new TamilnadMercantileBankParser(),
   new KeralaGraminBankParser(),
   new IDBIBankParser(),
   new JupiterBankParser(),
@@ -295,6 +306,7 @@ const parsers: BankParser[] = [
   new JanaSmallFinanceBankParser(),
   new NSDLPaymentsBankParser(),
   new KeralaBankParser(),
+  new WBSCBLBankParser(),
   new MoniepointParser(),
   new NDBBankParser(),
   new NationsTrustBankParser(),
