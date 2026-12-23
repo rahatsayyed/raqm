@@ -1,13 +1,5 @@
 import { TransactionType } from '@rahatsayyed/bank-sms-parser';
-import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { WorkerMessageHandler } from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
-
-// pdf.js has no real Worker/window in Hermes, so it falls back to an in-process "fake worker".
-// Registering the handler here avoids pdf.js's own dynamic `import()` fallback, which Hermes
-// cannot compile (see patches/pdfjs-dist+4.10.38.patch).
-(globalThis as unknown as { pdfjsWorker?: { WorkerMessageHandler: unknown } }).pdfjsWorker = {
-  WorkerMessageHandler,
-};
+import { extractPdfLines } from './pdfText';
 
 export interface GpayPdfRow {
   timestamp: number;
@@ -29,54 +21,6 @@ const MONTHS: Record<string, number> = {
   jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5,
   jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11,
 };
-
-// One row per line, reconstructed from pdf.js's positioned text items — the statement is a
-// 3-column table (date/time | details | amount) with no space between adjacent runs of a
-// column's text, so items must be grouped by visual row (rounded y) and sorted by x, not
-// concatenated in item order.
-interface PositionedItem {
-  x: number;
-  y: number;
-  str: string;
-}
-
-function linesFromItems(items: PositionedItem[]): string[] {
-  const sorted = [...items].sort((a, b) => b.y - a.y || a.x - b.x);
-  const Y_TOLERANCE = 2;
-  const rows: PositionedItem[][] = [];
-  for (const item of sorted) {
-    const currentRow = rows[rows.length - 1];
-    if (currentRow && Math.abs(currentRow[0].y - item.y) <= Y_TOLERANCE) {
-      currentRow.push(item);
-    } else {
-      rows.push([item]);
-    }
-  }
-  return rows
-    .map((row) =>
-      row
-        .sort((a, b) => a.x - b.x)
-        .map((i) => i.str)
-        .join(' ')
-        .replace(/\s+/g, ' ')
-        .trim(),
-    )
-    .filter(Boolean);
-}
-
-async function extractLines(data: Uint8Array): Promise<string[]> {
-  const doc = await pdfjsLib.getDocument({ data, isEvalSupported: false, useWorkerFetch: false }).promise;
-  const lines: string[] = [];
-  for (let pageNum = 1; pageNum <= doc.numPages; pageNum++) {
-    const page = await doc.getPage(pageNum);
-    const content = await page.getTextContent();
-    const items: PositionedItem[] = (content.items as Array<{ str?: string; transform: number[] }>)
-      .filter((item): item is { str: string; transform: number[] } => typeof item.str === 'string')
-      .map((item) => ({ x: item.transform[4], y: item.transform[5], str: item.str }));
-    lines.push(...linesFromItems(items));
-  }
-  return lines;
-}
 
 /** "01 Aug, 2026" + "10:43 AM" -> epoch ms, using device-local wall-clock time (same
  * convention as bank-sms-parser's SMS-receipt timestamps — see database.ts's smsTimestamp). */
@@ -111,7 +55,7 @@ const BANK_LINE = /^Paid by\s+(.+?)(?:\s+(\d{3,6}))?$/;
  * credit rows (this account's sample period had none) — verify against one before relying on it.
  */
 export async function parseGpayPdf(bytes: Uint8Array): Promise<GpayPdfParseResult> {
-  const lines = await extractLines(bytes);
+  const lines = (await extractPdfLines(bytes)).map((l) => l.text);
   const rows: GpayPdfRow[] = [];
   let skippedBlocks = 0;
 

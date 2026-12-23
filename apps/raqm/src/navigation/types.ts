@@ -67,6 +67,7 @@ export type MainStackParamList = {
   CategoryDetail: { categoryId: number; categoryName: string; period?: string };
   DeletedTransactions: undefined;
   Import: undefined;
+  StatementImport: undefined;
   AxioImport: undefined;
   GPayPdfImport: undefined;
   Grocery: undefined;

@@ -1,46 +1,54 @@
 import { TransactionType } from '@rahatsayyed/bank-sms-parser';
+import type { ImportRow } from './imports/statementCore';
 
-export interface ParsedCsvRow {
-  amount: number;
-  type: TransactionType.EXPENSE | TransactionType.INCOME;
-  merchant: string | null;
-  timestamp: number;
-  notes: string | null;
-  categoryName: string | null;
-  bankName: string;
-  currency: string | null;
+export type CsvField =
+  | 'date' | 'amount' | 'debit' | 'credit' | 'merchant' | 'type' | 'category' | 'notes' | 'bank' | 'currency' | 'reference';
+
+export type CsvMapping = Partial<Record<CsvField, number>>;
+
+export interface CsvOptions {
+  mapping: CsvMapping;
+  monthFirst: boolean;
+  positiveIsExpense: boolean;
+  accountName: string;
+  accountLast4: string | null;
 }
 
-export interface CsvParseResult {
-  rows: ParsedCsvRow[];
-  skipped: number;
+export interface CsvTable {
+  headers: string[];
+  body: string[][];
 }
 
-// Generic column names seen across finance-app CSV exports — matched case/punctuation-insensitively.
-const HEADER_ALIASES = {
-  date: ['date', 'transactiondate', 'txndate', 'valuedate', 'postingdate'],
-  amount: ['amount', 'value', 'txnamount'],
-  debit: ['debit', 'withdrawal', 'withdrawalamt', 'debitamount'],
-  credit: ['credit', 'deposit', 'depositamt', 'creditamount'],
-  merchant: ['merchant', 'description', 'payee', 'narration', 'particulars', 'details'],
-  type: ['type', 'transactiontype', 'txntype'],
+// Column names seen across bank and finance-app exports, matched ignoring case and punctuation
+const HEADER_ALIASES: Record<CsvField, string[]> = {
+  date: ['date', 'transactiondate', 'txndate', 'trandate', 'valuedate', 'postingdate'],
+  amount: ['amount', 'value', 'txnamount', 'amountinr', 'transactionamount'],
+  debit: ['debit', 'withdrawal', 'withdrawalamt', 'debitamount', 'withdrawalamountinr', 'withdrawals'],
+  credit: ['credit', 'deposit', 'depositamt', 'creditamount', 'depositamountinr', 'deposits'],
+  merchant: ['merchant', 'description', 'payee', 'narration', 'particulars', 'details', 'transactionremarks', 'transactiondetails'],
+  type: ['type', 'transactiontype', 'txntype', 'drcr'],
   category: ['category'],
   notes: ['notes', 'remarks', 'memo'],
   bank: ['bank', 'account', 'source', 'accountname'],
   currency: ['currency'],
-} as const;
+  reference: ['reference', 'refno', 'referenceno', 'utr', 'upirefno', 'transactionid', 'chqrefno', 'refnochequeno'],
+};
+
+const FIELDS = Object.keys(HEADER_ALIASES) as CsvField[];
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
 function normalizeHeader(h: string): string {
   return h.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
-function findColumn(headers: string[], aliases: readonly string[]): number {
+export function guessMapping(headers: string[]): CsvMapping {
   const normalized = headers.map(normalizeHeader);
-  for (const alias of aliases) {
-    const idx = normalized.indexOf(alias);
-    if (idx !== -1) return idx;
+  const mapping: CsvMapping = {};
+  for (const field of FIELDS) {
+    const alias = HEADER_ALIASES[field].find((a) => normalized.includes(a));
+    if (alias) mapping[field] = normalized.indexOf(alias);
   }
-  return -1;
+  return mapping;
 }
 
 /** RFC4180-ish CSV parser: handles quoted fields with embedded commas, newlines, and escaped quotes. */
@@ -80,17 +88,23 @@ export function parseCsvText(text: string): string[][] {
   return rows;
 }
 
-// Handles thousands separators, currency symbols, a leading/trailing sign, and the
-// accounting convention of wrapping negatives in parentheses, e.g. "(1,234.50)".
-function parseAmount(raw: string): number | null {
+/** Bank exports often put account details above the header, so the first row with date and money columns wins. */
+export function readCsvTable(text: string): CsvTable {
+  const table = parseCsvText(text.replace(/^\uFEFF/, ''));
+  const found = table.slice(0, 40).findIndex((row) => {
+    const m = guessMapping(row);
+    return m.date != null && (m.amount != null || m.debit != null || m.credit != null);
+  });
+  const start = Math.max(0, found);
+  return { headers: table[start] ?? [], body: table.slice(start + 1) };
+}
+
+/** Thousands separators, symbols, Dr/Cr suffixes and "(1,234.50)" negatives. */
+export function parseAmount(raw: string): number | null {
   let s = raw.trim();
   if (!s) return null;
-  let negative = false;
-  if (/^\(.*\)$/.test(s)) {
-    negative = true;
-    s = s.slice(1, -1);
-  }
-  s = s.replace(/[^0-9.\-]/g, '');
+  let negative = /\bdr\.?$/i.test(s) || /^\(.*\)$/.test(s);
+  s = s.replace(/\b(rs|inr|cr|dr)\b\.?/gi, '').replace(/[^0-9.\-]/g, '');
   if (s.startsWith('-')) {
     negative = true;
     s = s.slice(1);
@@ -101,95 +115,77 @@ function parseAmount(raw: string): number | null {
   return negative ? -n : n;
 }
 
-// Tries ISO (YYYY-MM-DD…) first, then falls back to DD/MM/YYYY or DD-MM-YYYY (the common
-// convention in Indian bank/finance-app exports, matching this app's en-IN locale elsewhere).
-function parseDate(raw: string): number | null {
+/** ISO, day-first (or month-first) numeric and "01 Aug 2026" dates, with an optional time. */
+export function parseDate(raw: string, monthFirst = false): number | null {
   const s = raw.trim();
   if (!s) return null;
-  if (/^\d{4}-\d{2}-\d{2}/.test(s)) {
+  if (/^\d{4}-\d{2}-\d{2}T/.test(s)) {
     const iso = Date.parse(s);
-    if (!Number.isNaN(iso)) return iso;
+    return Number.isNaN(iso) ? null : iso;
   }
-  const m = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})$/);
-  if (m) {
-    const day = Number(m[1]);
-    const month = Number(m[2]);
-    let year = Number(m[3]);
-    if (year < 100) year += 2000;
-    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
-      return new Date(year, month - 1, day).getTime();
-    }
-  }
-  const fallback = Date.parse(s);
-  return Number.isNaN(fallback) ? null : fallback;
+  const m = s.match(
+    /^(\d{4}|\d{1,2})[\s./-]+(\d{1,2}|[A-Za-z]{3,9})[\s./,-]+(\d{2,4})(?:[,\s]+(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap]\.?m\.?)?)?$/i,
+  );
+  if (!m) return null;
+  const [, first, second, third, hh, mm, meridiem] = m;
+  const named = /^[A-Za-z]/.test(second);
+  const isoOrder = first.length === 4;
+  const swapped = monthFirst && !named && !isoOrder;
+  const day = Number(isoOrder ? third : swapped ? second : first);
+  const month = named ? MONTHS.indexOf(second.slice(0, 3).toLowerCase()) + 1 : Number(swapped ? first : second);
+  let year = Number(isoOrder ? first : third);
+  if (year < 100) year += 2000;
+  let hour = Number(hh ?? 0);
+  if (meridiem) hour = (hour % 12) + (meridiem[0].toLowerCase() === 'p' ? 12 : 0);
+  const date = new Date(year, month - 1, day, hour, Number(mm ?? 0));
+  return date.getMonth() === month - 1 && date.getDate() === day ? date.getTime() : null;
 }
 
-/**
- * Parses a generic finance-app CSV export. Supports either a single signed `amount` column
- * (negative = expense) or separate debit/credit columns, plus an optional explicit `type`
- * column that overrides the sign-based guess. Rows missing a valid date or amount are skipped
- * (counted, not thrown) rather than failing the whole import.
- */
-export function parseImportCsv(text: string): CsvParseResult {
-  const table = parseCsvText(text);
-  if (table.length === 0) return { rows: [], skipped: 0 };
-
-  const headers = table[0];
-  const dateCol = findColumn(headers, HEADER_ALIASES.date);
-  const amountCol = findColumn(headers, HEADER_ALIASES.amount);
-  const debitCol = findColumn(headers, HEADER_ALIASES.debit);
-  const creditCol = findColumn(headers, HEADER_ALIASES.credit);
-  const merchantCol = findColumn(headers, HEADER_ALIASES.merchant);
-  const typeCol = findColumn(headers, HEADER_ALIASES.type);
-  const categoryCol = findColumn(headers, HEADER_ALIASES.category);
-  const notesCol = findColumn(headers, HEADER_ALIASES.notes);
-  const bankCol = findColumn(headers, HEADER_ALIASES.bank);
-  const currencyCol = findColumn(headers, HEADER_ALIASES.currency);
-
-  const rows: ParsedCsvRow[] = [];
+/** Rows without a readable date and non-zero amount are counted, not thrown. */
+export function mapCsvRows(body: string[][], options: CsvOptions): { rows: ImportRow[]; skipped: number } {
+  const { mapping, monthFirst, positiveIsExpense, accountName, accountLast4 } = options;
+  const rows: ImportRow[] = [];
   let skipped = 0;
 
-  for (const line of table.slice(1)) {
-    const timestamp = dateCol !== -1 ? parseDate(line[dateCol] ?? '') : null;
-    if (timestamp == null) {
+  for (const line of body) {
+    const cell = (field: CsvField) => {
+      const i = mapping[field];
+      return i == null ? '' : (line[i] ?? '').trim();
+    };
+    const timestamp = parseDate(cell('date'), monthFirst);
+    const debit = parseAmount(cell('debit'));
+    const credit = parseAmount(cell('credit'));
+    const signed = parseAmount(cell('amount'));
+    let amount = 0;
+    let type = TransactionType.EXPENSE;
+    if (debit) amount = Math.abs(debit);
+    else if (credit) {
+      amount = Math.abs(credit);
+      type = TransactionType.INCOME;
+    } else if (signed) {
+      amount = Math.abs(signed);
+      if (signed < 0 === positiveIsExpense) type = TransactionType.INCOME;
+    }
+    if (timestamp == null || !(amount > 0)) {
       skipped++;
       continue;
     }
 
-    let amount: number | null = null;
-    let inferredType: TransactionType.EXPENSE | TransactionType.INCOME | null = null;
-
-    if (debitCol !== -1 && (line[debitCol] ?? '').trim()) {
-      const v = parseAmount(line[debitCol]);
-      if (v != null) { amount = Math.abs(v); inferredType = TransactionType.EXPENSE; }
-    } else if (creditCol !== -1 && (line[creditCol] ?? '').trim()) {
-      const v = parseAmount(line[creditCol]);
-      if (v != null) { amount = Math.abs(v); inferredType = TransactionType.INCOME; }
-    } else if (amountCol !== -1) {
-      const v = parseAmount(line[amountCol] ?? '');
-      if (v != null) { amount = Math.abs(v); inferredType = v < 0 ? TransactionType.EXPENSE : TransactionType.INCOME; }
-    }
-
-    if (amount == null || amount <= 0) {
-      skipped++;
-      continue;
-    }
-
-    if (typeCol !== -1) {
-      const t = (line[typeCol] ?? '').trim().toLowerCase();
-      if (/credit|income|deposit/.test(t)) inferredType = TransactionType.INCOME;
-      else if (/debit|expense|withdrawal|purchase|transfer|investment/.test(t)) inferredType = TransactionType.EXPENSE;
-    }
+    const stated = cell('type').toLowerCase();
+    if (/credit|income|deposit|^cr/.test(stated)) type = TransactionType.INCOME;
+    else if (/debit|expense|withdrawal|purchase|transfer|investment|^dr/.test(stated)) type = TransactionType.EXPENSE;
 
     rows.push({
       amount,
-      type: inferredType ?? TransactionType.EXPENSE,
-      merchant: merchantCol !== -1 ? (line[merchantCol]?.trim() || null) : null,
+      type,
+      merchant: cell('merchant') || null,
       timestamp,
-      notes: notesCol !== -1 ? (line[notesCol]?.trim() || null) : null,
-      categoryName: categoryCol !== -1 ? (line[categoryCol]?.trim() || null) : null,
-      bankName: (bankCol !== -1 && line[bankCol]?.trim()) || 'Imported',
-      currency: currencyCol !== -1 ? (line[currencyCol]?.trim() || null) : null,
+      notes: cell('notes') || null,
+      categoryName: cell('category') || null,
+      bankName: cell('bank') || accountName.trim() || 'Imported',
+      accountLast4,
+      currency: cell('currency') || null,
+      reference: cell('reference') || null,
     });
   }
 

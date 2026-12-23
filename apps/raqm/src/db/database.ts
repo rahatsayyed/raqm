@@ -8,6 +8,7 @@ import { TransactionType } from '@rahatsayyed/bank-sms-parser';
 import type { ParsedTransaction } from '@rahatsayyed/bank-sms-parser';
 import type { ReconciliationCandidate, PlannedUpdate, PlannedInsert } from '../services/imports/reconcile';
 import type { GpayPdfRow } from '../services/imports/gpayPdf';
+import { planImport, smsMatchesImport, type ExistingRow, type ImportRow } from '../services/imports/statementCore';
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js';
 import type { BackupCell, BackupTables, DbSchema } from '../services/backup/codec';
 import { accountKey, sortByAccountOrder } from '../utils/accountOrder';
@@ -1023,7 +1024,7 @@ function rowToTx(row: Record<string, unknown>): ParsedTransaction {
 
 /** Which ingestion pipeline produced a transaction row. Added in migration v12.
  * 'pdf_import' added for the Google Pay statement PDF importer — see applyGpayPdfImport. */
-export type TxSource = 'sms' | 'notification' | 'pdf_import';
+export type TxSource = 'sms' | 'notification' | 'pdf_import' | 'import';
 
 export interface TxRecord {
   id: number;
@@ -2163,6 +2164,46 @@ export async function findCrossSourceDuplicate(
   return matches[0] ?? null;
 }
 
+/** Gives an imported statement row its SMS, so the same payment is not stored twice. */
+async function claimImportedRow(tx: ParsedTransaction, type: TransactionType): Promise<number | null> {
+  const database = await getDb();
+  const rows = await database.getAllAsync<ExistingRow>(
+    `SELECT id, amount, type, merchant, timestamp, reference, accountLast4, currency FROM transactions
+     WHERE source IN ('import', 'pdf_import') AND amount = ? AND ABS(timestamp - ?) <= ?`,
+    tx.amount,
+    tx.timestamp,
+    24 * 60 * 60 * 1000,
+  );
+  const sms = {
+    amount: tx.amount,
+    type,
+    merchant: tx.merchant ?? null,
+    timestamp: tx.timestamp,
+    reference: tx.reference ?? null,
+    accountLast4: tx.accountLast4 ?? null,
+    currency: tx.currency ?? '₹',
+  };
+  const match = rows
+    .filter((row) => smsMatchesImport(sms, row))
+    .sort((a, b) => Math.abs(a.timestamp - tx.timestamp) - Math.abs(b.timestamp - tx.timestamp))[0];
+  if (!match) return null;
+  await database.runAsync(
+    `UPDATE transactions
+       SET raw_sms = ?, reference = COALESCE(?, reference), merchant = COALESCE(merchant, ?), bankName = ?,
+           accountLast4 = COALESCE(?, accountLast4), balance = ?, timestamp = ?, is_manual = 0, source = 'sms'
+     WHERE id = ?`,
+    tx.smsBody ?? null,
+    tx.reference ?? null,
+    tx.merchant ?? null,
+    tx.bankName,
+    tx.accountLast4 ?? null,
+    tx.balance ?? null,
+    tx.timestamp,
+    match.id,
+  );
+  return match.id;
+}
+
 /**
  * `null` means a true no-op: reference-based duplicate or a hidden account — nothing in the
  * DB changed. `{ id, merged: true }` means an existing row (from the other source) was
@@ -2213,6 +2254,22 @@ export async function insertParsedTx(
   const finalType = ruled.transfer ? TransactionType.TRANSFER : effectiveTx.type;
   const autoTags = [...new Set([...getAutoTags(tx.merchant), ...ruled.tags])];
   const notifApp = source === 'notification' ? tx.sender : null;
+
+  if (source === 'sms') {
+    const imported = await claimImportedRow(tx, finalType);
+    if (imported != null) {
+      if (tx.balance != null) {
+        await updateAccountBalanceFromTx({
+          bankName: tx.bankName,
+          last4: tx.accountLast4 ?? null,
+          balance: tx.balance,
+          timestamp: tx.timestamp,
+          isFromCard: tx.isFromCard ?? false,
+        });
+      }
+      return { id: imported, merged: true };
+    }
+  }
 
   // A retried notification must not book twice
   if (notifApp) {
@@ -2382,6 +2439,7 @@ export async function insertParsedTxs(
         [tx.amount, tx.smsBody, tx.timestamp, CROSS_SOURCE_WINDOW_MS],
       );
       if (merged) continue;
+      if ((await claimImportedRow(tx, forcedTransfers[i] ? TransactionType.TRANSFER : tx.type)) != null) continue;
       const crossDup = await findCrossSourceDuplicate(
         {
           amount: tx.amount,
@@ -3501,88 +3559,103 @@ export async function deleteAmountRule(id: number): Promise<void> {
   await database.runAsync(`DELETE FROM amount_rules WHERE id = ?`, id);
 }
 
-export interface CsvImportRow {
-  amount: number;
-  type: TransactionType;
-  merchant: string | null;
-  timestamp: number;
-  notes: string | null;
-  categoryName: string | null;
-  bankName: string;
-  currency: string | null;
-}
-
-export interface CsvImportResult {
+export interface StatementImportResult {
   inserted: number;
   duplicates: number;
+  hidden: number;
 }
 
-// More → Import: re-importing is a no-op; category comes from the file's name column, else a merchant rule
-export async function insertCsvRows(rows: CsvImportRow[]): Promise<CsvImportResult> {
-  if (rows.length === 0) return { inserted: 0, duplicates: 0 };
-
+async function loadImportCandidates(): Promise<ExistingRow[]> {
   const database = await getDb();
-  const existing = await database.getAllAsync<{ bankName: string; amount: number; timestamp: number }>(
-    'SELECT bankName, amount, timestamp FROM transactions',
+  // Deleted rows are included so an import never brings back a deletion
+  return database.getAllAsync<ExistingRow>(
+    `SELECT id, amount, type, merchant, timestamp, reference, accountLast4, currency
+     FROM transactions WHERE type != 'BALANCE_UPDATE'`,
   );
-  // Counted, not a set: date-only files repeat bank|amount|time for genuine repeat payments
-  const unmatched = new Map<string, number>();
-  for (const r of existing) {
-    const key = `${r.bankName}|${r.amount}|${r.timestamp}`;
-    unmatched.set(key, (unmatched.get(key) ?? 0) + 1);
-  }
+}
+
+/** True per row already present; used by the preview. */
+export async function previewStatementImport(rows: ImportRow[]): Promise<boolean[]> {
+  return planImport(rows, await loadImportCandidates());
+}
+
+/** Inserts the missing rows with the same user rules live SMS goes through. */
+export async function importStatementRows(rows: ImportRow[]): Promise<StatementImportResult> {
+  if (rows.length === 0) return { inserted: 0, duplicates: 0, hidden: 0 };
+  await restoreGate;
+  const database = await getDb();
+  const duplicate = planImport(rows, await loadImportCandidates());
 
   const categories = await getCategories();
   const categoryByName = new Map(categories.map((c) => [c.name.toLowerCase(), c.id]));
-
-  // Resolve categorization sequentially — see insertParsedTxs above for why Promise.all here
-  // would defeat the rule cache and risk crashing expo-sqlite on a large file.
+  const [privacyRules, hiddenKeys, transferRules, smartRules] = [
+    await getMerchantPrivacyRules(),
+    await getHiddenAccountKeys(),
+    await getAmountRules('transfer'),
+    await getSmartRules(),
+  ];
   const ruleCache = new Map<string, { categoryId: number; subcategoryId: number | null } | null>();
-  const decisions: Array<{ categoryId: number | null; subcategoryId: number | null }> = [];
-  for (const row of rows) {
-    if (row.categoryName) {
-      decisions.push({ categoryId: categoryByName.get(row.categoryName.toLowerCase()) ?? null, subcategoryId: null });
+  const majorityCache = new Map<string, { categoryId: number; subcategoryId: number | null } | null>();
+  const wordMatchCache = new Map<string, { categoryId: number; subcategoryId: number | null } | null>();
+
+  let duplicates = 0;
+  let hidden = 0;
+  const pending: (string | number | null)[][] = [];
+  // Categorized sequentially before BEGIN, as in insertParsedTxs
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (duplicate[i]) {
+      duplicates++;
       continue;
     }
-    if (row.merchant) {
-      const key = row.merchant.toLowerCase();
-      let rule = ruleCache.has(key) ? ruleCache.get(key) : await getCategoryRuleForMerchant(row.merchant);
-      if (!ruleCache.has(key)) ruleCache.set(key, rule ?? null);
-      decisions.push({ categoryId: rule?.categoryId ?? null, subcategoryId: rule?.subcategoryId ?? null });
+    if (hiddenKeys.has(`${row.bankName}|${row.accountLast4 ?? ''}`) || isMerchantHidden(row.merchant, privacyRules)) {
+      hidden++;
       continue;
     }
-    decisions.push({ categoryId: null, subcategoryId: null });
+    const forced = getTransferRuleMatch(row.amount, transferRules);
+    const parsed = {
+      amount: row.amount,
+      type: forced ? TransactionType.TRANSFER : row.type,
+      merchant: row.merchant,
+      smsBody: row.merchant ?? '',
+      bankName: row.bankName,
+      accountLast4: row.accountLast4,
+      timestamp: row.timestamp,
+    } as ParsedTransaction;
+    let { categoryId, subcategoryId } = await categorizeParsedTx(parsed, ruleCache, majorityCache, wordMatchCache);
+    const fromFile = row.categoryName ? categoryByName.get(row.categoryName.toLowerCase()) : undefined;
+    if (fromFile != null) [categoryId, subcategoryId] = [fromFile, null];
+    if (forced && categoryId === null) categoryId = await getCategoryIdByName('Transfer');
+    const ruled = evaluateRules(smartRules, ruleTargetFor({ ...parsed, type: row.type }));
+    if (ruled.categoryId != null) [categoryId, subcategoryId] = [ruled.categoryId, null];
+    const tags = [...new Set([...getAutoTags(row.merchant), ...ruled.tags])];
+    pending.push([
+      row.amount,
+      ruled.transfer ? TransactionType.TRANSFER : parsed.type,
+      row.merchant,
+      row.bankName,
+      row.accountLast4,
+      row.timestamp,
+      row.currency?.trim().toUpperCase() || '₹',
+      categoryId,
+      subcategoryId,
+      [row.notes, ruled.note].filter(Boolean).join('\n') || null,
+      tags.length > 0 ? JSON.stringify(tags) : null,
+      row.reference,
+      ruled.exclude ? 1 : 0,
+    ]);
   }
 
-  let inserted = 0;
-  let duplicates = 0;
   await database.runAsync('BEGIN');
   try {
-    for (let i = 0; i < rows.length; i++) {
-      const row = rows[i];
-      const identity = `${row.bankName}|${row.amount}|${row.timestamp}`;
-      const stored = unmatched.get(identity) ?? 0;
-      if (stored > 0) {
-        unmatched.set(identity, stored - 1);
-        duplicates++;
-        continue;
-      }
-      const { categoryId, subcategoryId } = decisions[i];
+    for (const values of pending) {
       await database.runAsync(
         `INSERT INTO transactions
-           (amount, type, merchant, bankName, timestamp, currency, category_id, subcategory_id, notes, is_manual)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
-        row.amount,
-        row.type,
-        row.merchant,
-        row.bankName,
-        row.timestamp,
-        row.currency ?? '₹',
-        categoryId,
-        subcategoryId,
-        row.notes,
+           (amount, type, merchant, bankName, accountLast4, timestamp, currency, category_id, subcategory_id,
+            notes, tags, reference, link_settled, is_manual, source)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'import')`,
+        values,
       );
-      inserted++;
     }
     await database.runAsync('COMMIT');
   } catch (e) {
@@ -3590,7 +3663,7 @@ export async function insertCsvRows(rows: CsvImportRow[]): Promise<CsvImportResu
     throw e;
   }
 
-  return { inserted, duplicates };
+  return { inserted: pending.length, duplicates, hidden };
 }
 
 export interface ApplyReconciliationInput {
