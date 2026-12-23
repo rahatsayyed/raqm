@@ -162,6 +162,11 @@ export function computeRecurringIds(txs: TxRecord[]): number[] {
   return Array.from(result);
 }
 
+// Parsers sometimes capture a stray word as the reference; only number-like ones may drop a row.
+export function isUsableReference(reference: string): boolean {
+  return (reference.match(/\d/g)?.length ?? 0) >= 6;
+}
+
 /**
  * T13: same amount + same SMS sender within 60 seconds → duplicate.
  * When both sides carry a reference (RRN/UTR/UPI ref), that's authoritative: a mismatch

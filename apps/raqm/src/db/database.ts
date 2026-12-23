@@ -1,3 +1,4 @@
+import { isUsableReference } from '../services/txIntelligenceCore';
 import * as SQLite from 'expo-sqlite';
 import { TransactionType } from '@rahatsayyed/bank-sms-parser';
 import type { ParsedTransaction } from '@rahatsayyed/bank-sms-parser';
@@ -1669,6 +1670,7 @@ async function findTxByReference(
      LIMIT 1`,
     reference,
     amount,
+  if (!isUsableReference(reference)) return null;
     type,
     timestamp,
     REFERENCE_DUP_WINDOW_MS,
