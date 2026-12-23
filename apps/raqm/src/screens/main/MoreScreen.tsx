@@ -278,6 +278,7 @@ export function MoreScreen() {
       title: 'MONEY',
       rows: [
         { key: 'manage-accounts', label: 'Accounts', Icon: BankIcon, onPress: () => navigation.navigate('ManageAccounts') },
+        { key: 'transfer', label: 'Transfer & Cash', Icon: MergeIcon, onPress: () => navigation.navigate('Transfer') },
         { key: 'cycle-type', label: 'Budget Cycle', Icon: CalendarMonthIcon, meta: cycleMode === 'fixed' ? `Every ${cycleDays} days` : 'Calendar month', onPress: () => setShowCycleTypePicker(true) },
         ...(cycleMode === 'fixed'
           ? [{ key: 'cycle-days', label: 'Cycle Length', Icon: CalendarMonthIcon, meta: `${cycleDays} days`, onPress: () => setEditField('cycleDays') }]

@@ -43,6 +43,8 @@ import {
 import type { Category, Subcategory, TxRecord } from "../../db/database";
 import { TransactionType } from "@rahatsayyed/bank-sms-parser";
 import { countsTowardTotals } from "../../services/txIntelligence";
+import { runExclusive } from "../../services/rescan";
+import { moveToCash } from "../../db/database";
 import { txTypeLabel } from "./TransactionsScreen";
 import { formatAmount } from "../../utils/format";
 import { MaskedTxAmount } from "../../components/MaskedTxAmount";
@@ -950,6 +952,12 @@ export function TransactionDetailScreen({
           navigation.navigate('Loans', { txId: tx.id });
         }}
         recurring={tx.recurring}
+        canMoveToCash={!tx.linkType && !credit && tx.bankName !== 'Cash' && !splitUsedAsSource}
+        onMoveToCash={async () => {
+          setActionsVisible(false);
+          await runExclusive(() => moveToCash(tx.id));
+          await refreshStore();
+        }}
         onSplit={() => {
           setActionsVisible(false);
           setSplitVisible(true);
@@ -1161,9 +1169,11 @@ function ActionsSheet({
   canGroup,
   canSplitWithFriends,
   canLoan,
+  canMoveToCash,
   recurring,
   onSplit,
   onLoan,
+  onMoveToCash,
   onLink,
   onGroup,
   onSplitWithFriends,
@@ -1177,9 +1187,11 @@ function ActionsSheet({
   canGroup: boolean;
   canSplitWithFriends: boolean;
   canLoan: boolean;
+  canMoveToCash: boolean;
   recurring: boolean;
   onSplit: () => void;
   onLoan: () => void;
+  onMoveToCash: () => void;
   onLink: () => void;
   onGroup: () => void;
   onSplitWithFriends: () => void;
@@ -1230,6 +1242,17 @@ function ActionsSheet({
             <PeopleIcon color={Colors.brandMuted} size={24} />
             <Text className="font-inter-medium text-insight-reading text-brand-ink">
               Split with Friends
+            </Text>
+          </TouchableOpacity>
+        )}
+        {canMoveToCash && (
+          <TouchableOpacity
+            className="flex-row items-center gap-md py-md border-b border-brand-line"
+            onPress={onMoveToCash}
+          >
+            <LinkIcon color={Colors.brandMuted} size={24} />
+            <Text className="font-inter-medium text-insight-reading text-brand-ink">
+              Move to Cash wallet
             </Text>
           </TouchableOpacity>
         )}

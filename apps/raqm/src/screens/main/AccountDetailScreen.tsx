@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { cashBalance } from '../../services/cashWallet';
 import { View, Text, ScrollView, TouchableOpacity, TextInput, Alert } from 'react-native';
 import { Colors } from '../../theme';
 import { MainStackScreenProps } from '../../navigation/types';
@@ -56,6 +57,11 @@ export function AccountDetailScreen({ route, navigation }: MainStackScreenProps<
   const lastBalanceTx = useMemo(
     () => accountTxs.find(t => t.balance != null),
     [accountTxs],
+  );
+
+  const walletBalance = useMemo(
+    () => (bankName === 'Cash' ? cashBalance(txs, currency) : null),
+    [txs, bankName, currency],
   );
 
   const outstanding = useMemo(() => {
@@ -173,11 +179,13 @@ export function AccountDetailScreen({ route, navigation }: MainStackScreenProps<
           <Text className="text-[32px] mb-[4px]">{isCard ? '💳' : '🏦'}</Text>
           <Text className="font-inter-bold text-headline-sm text-on-surface">{account?.nickname || bankName}</Text>
           <Text className="font-inter text-body-md text-on-surface-variant">{last4 ? `•••• ${last4}` : 'Account'}</Text>
-          <Text className="font-mono text-label-sm text-on-surface-variant mt-md">Last known balance</Text>
-          {lastBalanceTx?.balance != null ? (
+          <Text className="font-mono text-label-sm text-on-surface-variant mt-md">
+            {walletBalance != null ? 'Cash in wallet' : 'Last known balance'}
+          </Text>
+          {walletBalance != null || lastBalanceTx?.balance != null ? (
             <MaskedValue
               kind="bank_balance"
-              value={lastBalanceTx.balance}
+              value={walletBalance ?? lastBalanceTx!.balance!}
               currency={currency}
               className="font-mono-medium text-numeric-xl text-on-surface"
             />

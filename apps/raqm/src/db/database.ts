@@ -2535,14 +2535,128 @@ export async function updateTx(id: number, patch: TxPatch): Promise<void> {
   );
 }
 
+export const TRANSFER_TAG = 'transfer';
+
+/** A leg Raqm created for a transfer, which has no meaning without the other side. */
+const isTransferLeg = (tx: TxRecord) => tx.isManual && tx.tags.includes(TRANSFER_TAG);
+
+async function transferPartner(tx: TxRecord): Promise<TxRecord | null> {
+  if (tx.linkType !== 'self_transfer' || tx.linkPartnerId == null) return null;
+  return getTxById(tx.linkPartnerId);
+}
+
+/** Soft-deletes the created leg when its other side is unlinked, split or merged. */
+async function dropTransferLegInTx(database: SQLite.SQLiteDatabase, tx: TxRecord): Promise<void> {
+  const partner = await transferPartner(tx);
+  if (partner && isTransferLeg(partner)) {
+    await database.runAsync(`UPDATE transactions SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL`, [Date.now(), partner.id]);
+  }
+}
+
 export async function softDeleteTx(id: number): Promise<void> {
   const database = await getDb();
+  const tx = await getTxById(id);
   await database.runAsync(`UPDATE transactions SET deleted_at = ? WHERE id = ?`, Date.now(), id);
+  if (!tx) return;
+  const partner = await transferPartner(tx);
+  if (!partner) return;
+  if (isTransferLeg(partner)) {
+    await dropTransferLegInTx(database, tx);
+  } else if (isTransferLeg(tx)) {
+    // The real transaction counts again; the deleted leg keeps its link so restore can rejoin them
+    await database.runAsync(`UPDATE transactions SET link_type = NULL, link_partner_id = NULL WHERE id = ?`, partner.id);
+  }
 }
 
 export async function restoreTx(id: number): Promise<void> {
   const database = await getDb();
   await database.runAsync(`UPDATE transactions SET deleted_at = NULL WHERE id = ?`, id);
+  const tx = await getTxById(id);
+  const partner = tx ? await transferPartner(tx) : null;
+  if (!tx || !partner) return;
+  if (isTransferLeg(partner)) {
+    await database.runAsync(`UPDATE transactions SET deleted_at = NULL WHERE id = ? AND link_partner_id = ?`, [partner.id, id]);
+  } else if (isTransferLeg(tx) && partner.linkType == null && partner.deletedAt == null) {
+    await database.runAsync(`UPDATE transactions SET link_type = 'self_transfer', link_partner_id = ? WHERE id = ?`, [id, partner.id]);
+  }
+}
+
+export interface TransferAccount {
+  bankName: string;
+  last4: string | null;
+  isCard: boolean;
+}
+
+async function linkTransferInTx(database: SQLite.SQLiteDatabase, fromId: number, toId: number): Promise<void> {
+  await database.runAsync(`UPDATE transactions SET link_type = 'self_transfer', link_partner_id = ? WHERE id = ?`, [toId, fromId]);
+  await database.runAsync(`UPDATE transactions SET link_type = 'self_transfer', link_partner_id = ? WHERE id = ?`, [fromId, toId]);
+}
+
+/** Both sides of a hand-entered transfer, linked so neither counts as spend or income. */
+export async function createTransfer(input: {
+  from: TransferAccount;
+  to: TransferAccount;
+  amount: number;
+  currency: string;
+  timestamp: number;
+  note?: string | null;
+}): Promise<void> {
+  const { from, to } = input;
+  if (!(input.amount > 0)) throw new Error('Enter a valid amount');
+  if (from.bankName === to.bankName && from.last4 === to.last4) throw new Error('Pick two different accounts');
+  const database = await getDb();
+  await database.runAsync('BEGIN');
+  try {
+    const leg = (account: TransferAccount, type: TransactionType, other: TransferAccount) => insertTx({
+      amount: input.amount,
+      type,
+      merchant: `${type === TransactionType.INCOME ? 'From' : 'To'} ${other.bankName}`,
+      bankName: account.bankName,
+      accountLast4: account.last4,
+      isFromCard: account.isCard,
+      timestamp: input.timestamp,
+      currency: input.currency,
+      notes: input.note ?? null,
+      tags: [TRANSFER_TAG],
+      isManual: true,
+    });
+    const fromId = await leg(from, TransactionType.TRANSFER, to);
+    const toId = await leg(to, TransactionType.INCOME, from);
+    await linkTransferInTx(database, fromId, toId);
+    await database.runAsync('COMMIT');
+  } catch (e) {
+    await database.runAsync('ROLLBACK');
+    throw e;
+  }
+}
+
+/** Turns a withdrawal into a transfer to the cash wallet; false when it is already linked. */
+export async function moveToCash(txId: number): Promise<boolean> {
+  const database = await getDb();
+  await database.runAsync('BEGIN');
+  try {
+    const tx = await getTxById(txId);
+    if (!tx || tx.deletedAt != null || tx.linkType != null || tx.linkPartnerId != null || !isDebitType(tx.type) || tx.bankName === CASH_ACCOUNT) {
+      await database.runAsync('ROLLBACK');
+      return false;
+    }
+    const cashId = await insertTx({
+      amount: tx.amount,
+      type: TransactionType.INCOME,
+      merchant: 'ATM withdrawal',
+      bankName: CASH_ACCOUNT,
+      timestamp: tx.timestamp,
+      currency: tx.currency,
+      tags: [TRANSFER_TAG],
+      isManual: true,
+    });
+    await linkTransferInTx(database, tx.id, cashId);
+    await database.runAsync('COMMIT');
+    return true;
+  } catch (e) {
+    await database.runAsync('ROLLBACK');
+    throw e;
+  }
 }
 
 // ── Plan 2: Categories, subcategories, rules, seeding ─────────────────────────
@@ -3491,6 +3605,7 @@ export async function splitTx(
   const database = await getDb();
   await database.runAsync('BEGIN');
   try {
+    await dropTransferLegInTx(database, parent);
     // Clear link state if parent is linked
     if (parent.linkPartnerId != null) {
       // Clear partner's link state
@@ -3577,6 +3692,7 @@ export async function mergeTxs(ids: number[], merchant: string): Promise<number>
   try {
     // Clear link state for any merged transactions that are linked
     for (const tx of txs) {
+      await dropTransferLegInTx(database, tx);
       if (tx.linkPartnerId != null) {
         // Clear partner's link state
         await database.runAsync(
@@ -3755,6 +3871,10 @@ export async function unlinkTxs(aId: number): Promise<void> {
       `UPDATE transactions SET link_type = NULL, link_partner_id = NULL, link_settled = 0 WHERE id = ?`,
       aId,
     );
+    await dropTransferLegInTx(database, a);
+    if (a.linkType === 'self_transfer' && isTransferLeg(a)) {
+      await database.runAsync(`UPDATE transactions SET deleted_at = ? WHERE id = ?`, [Date.now(), aId]);
+    }
     if (a.linkPartnerId != null) {
       const partner = await getTxById(a.linkPartnerId);
       if (partner?.linkPartnerId === aId) {

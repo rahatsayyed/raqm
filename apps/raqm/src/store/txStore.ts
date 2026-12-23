@@ -145,8 +145,11 @@ export const useTxStore = create<TxStore>((set, get) => ({
   },
 
   remove: async (id) => {
+    const wasTransfer = get().txs.find((t) => t.id === id)?.linkType === 'self_transfer';
     await softDeleteTx(id);
     set((s) => ({ txs: s.txs.filter((t) => t.id !== id) }));
+    // Deleting one side of a transfer changes the other side too
+    if (wasTransfer) return get().refresh();
     // remove() prunes in place rather than calling refresh(), so it needs its own nudge —
     // otherwise a deleted transaction lingers in the Recent Transactions widget for up to
     // 30 minutes.
