@@ -111,3 +111,8 @@ export function addVoicePartialListener(listener: (e: { text: string }) => void)
 export function requestVoicePermission(): Promise<boolean> {
   return native.requestVoicePermission?.() ?? Promise.resolve(false);
 }
+
+/** On-device ML Kit OCR of a local image; Android only. */
+export function recognizeText(uri: string): Promise<{ text: string; x: number; y: number; h: number }[]> {
+  return native.recognizeText(uri);
+}

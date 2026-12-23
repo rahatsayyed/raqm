@@ -71,6 +71,13 @@
         }
       ],
       "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Raqm uses the camera only to photograph your receipts. Photos stay on your phone.",
+          "photosPermission": "Raqm reads only the receipt photo you pick. It stays on your phone."
+        }
+      ],
       "expo-status-bar"
     ],
     "extra": {

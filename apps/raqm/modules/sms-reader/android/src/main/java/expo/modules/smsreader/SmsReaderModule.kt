@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
+import android.net.Uri
 import android.os.Build
 import android.provider.Telephony
 import android.telephony.SmsManager
@@ -12,6 +13,9 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -280,6 +284,26 @@ class SmsReaderModule : Module() {
     // read/write SQLite directly, no JS involved. See TxNotifier.kt for why this posts the
     // whole notification in one call rather than posting via expo-notifications and patching
     // actions on afterward (that had an inherent race/delay window; this doesn't).
+    AsyncFunction("recognizeText") { uri: String, promise: Promise ->
+      try {
+        val context = requireNotNull(appContext.reactContext)
+        val image = InputImage.fromFilePath(context, Uri.parse(uri))
+        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        recognizer.process(image)
+          .addOnSuccessListener { result ->
+            val lines = result.textBlocks.flatMap { it.lines }.mapNotNull { line ->
+              val box = line.boundingBox ?: return@mapNotNull null
+              mapOf("text" to line.text, "x" to box.left, "y" to box.top, "h" to box.height())
+            }
+            promise.resolve(lines)
+          }
+          .addOnFailureListener { e -> promise.reject("ERR_OCR", e.message, e) }
+          .addOnCompleteListener { recognizer.close() }
+      } catch (e: Exception) {
+        promise.reject("ERR_OCR", e.message, e)
+      }
+    }
+
     AsyncFunction("postTxNotification") { title: String, body: String, color: String?, txId: Int, notExpenseLabel: String ->
       val context = appContext.reactContext ?: return@AsyncFunction ""
       TxNotifier.post(context, title, body, color, txId, notExpenseLabel)

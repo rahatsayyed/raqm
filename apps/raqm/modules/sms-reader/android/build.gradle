@@ -52,4 +52,7 @@ dependencies {
   // GlanceTheme/ColorProviders used by the data-driven widgets.
   implementation("androidx.glance:glance-appwidget:1.1.1")
   implementation("androidx.glance:glance-material3:1.1.1")
+
+  // Bundled model (not the Play Services one) so receipt OCR works offline from first launch.
+  implementation("com.google.mlkit:text-recognition:16.0.1")
 }

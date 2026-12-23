@@ -693,6 +693,27 @@ async function runMigrations(database: SQLite.SQLiteDatabase): Promise<void> {
       throw e;
     }
   }
+
+  if (current < 24) {
+    await database.runAsync(`BEGIN`);
+    try {
+      // file_name is a bare name under Paths.document/receipts/
+      await database.runAsync(
+        `CREATE TABLE IF NOT EXISTS tx_receipts (
+           id INTEGER PRIMARY KEY AUTOINCREMENT,
+           tx_id INTEGER NOT NULL,
+           file_name TEXT NOT NULL,
+           created_at INTEGER NOT NULL,
+           UNIQUE (tx_id, file_name)
+         )`,
+      );
+      await database.runAsync(`INSERT INTO schema_migrations VALUES (24)`);
+      await database.runAsync(`COMMIT`);
+    } catch (e) {
+      await database.runAsync(`ROLLBACK`);
+      throw e;
+    }
+  }
 }
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -943,11 +964,13 @@ export async function insertTransactions(txs: ParsedTransaction[]): Promise<void
 export async function clearTransactions(): Promise<void> {
   const database = await getDb();
   await database.runAsync('DELETE FROM transactions');
+  await database.runAsync('DELETE FROM tx_receipts');
 }
 
 export async function clearScannedTransactions(): Promise<void> {
   const database = await getDb();
   await database.runAsync('DELETE FROM transactions WHERE is_manual = 0');
+  await database.runAsync('DELETE FROM tx_receipts WHERE tx_id NOT IN (SELECT id FROM transactions)');
 }
 
 /**
@@ -2824,6 +2847,50 @@ export async function applyImportReconciliation(
 
 // ── Multi-row transaction ops (Plan 3) ─────────────────────────────────────────
 
+export interface Receipt {
+  id: number;
+  fileName: string;
+}
+
+export async function getReceipts(txId: number): Promise<Receipt[]> {
+  const database = await getDb();
+  return database.getAllAsync<Receipt>(
+    `SELECT id, file_name AS fileName FROM tx_receipts WHERE tx_id = ? ORDER BY created_at, id`,
+    txId,
+  );
+}
+
+export async function addReceipt(txId: number, fileName: string): Promise<void> {
+  const database = await getDb();
+  await database.runAsync(
+    `INSERT OR IGNORE INTO tx_receipts (tx_id, file_name, created_at) VALUES (?, ?, ?)`,
+    txId,
+    fileName,
+    Date.now(),
+  );
+}
+
+/** Returns true when no other row, soft-deleted txs included, still uses the file. */
+export async function removeReceipt(id: number): Promise<boolean> {
+  const database = await getDb();
+  const row = await database.getFirstAsync<{ file_name: string }>(`SELECT file_name FROM tx_receipts WHERE id = ?`, id);
+  if (!row) return false;
+  await database.runAsync(`DELETE FROM tx_receipts WHERE id = ?`, id);
+  const other = await database.getFirstAsync(`SELECT 1 FROM tx_receipts WHERE file_name = ?`, row.file_name);
+  return other == null;
+}
+
+// Copies, never moves, so restoring a merged or split source keeps its receipts.
+async function copyReceiptsInTx(database: SQLite.SQLiteDatabase, fromIds: number[], toId: number): Promise<void> {
+  const placeholders = fromIds.map(() => '?').join(',');
+  await database.runAsync(
+    `INSERT OR IGNORE INTO tx_receipts (tx_id, file_name, created_at)
+     SELECT ?, file_name, created_at FROM tx_receipts WHERE tx_id IN (${placeholders})`,
+    toId,
+    ...fromIds,
+  );
+}
+
 export async function splitTx(
   parentId: number,
   parts: { amount: number; merchant?: string | null; categoryId?: number | null }[],
@@ -2858,7 +2925,7 @@ export async function splitTx(
 
     // Insert split children
     for (const part of parts) {
-      await database.runAsync(
+      const child = await database.runAsync(
         `INSERT INTO transactions
            (amount, type, merchant, bankName, accountLast4, timestamp, balance, currency,
             isFromCard, category_id, raw_sms, is_manual, is_split_child, split_parent_id)
@@ -2876,6 +2943,7 @@ export async function splitTx(
         parent.rawSms,
         parentId,
       );
+      await copyReceiptsInTx(database, [parentId], child.lastInsertRowId);
     }
     await database.runAsync('COMMIT');
   } catch (e) {
@@ -2953,6 +3021,7 @@ export async function mergeTxs(ids: number[], merchant: string): Promise<number>
       first.isFromCard ? 1 : 0,
     );
     newId = result.lastInsertRowId;
+    await copyReceiptsInTx(database, ids, newId);
 
     // Soft-delete original transactions
     const placeholders = ids.map(() => '?').join(',');
