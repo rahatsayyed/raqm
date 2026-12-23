@@ -51,7 +51,7 @@ export function AccountDetailScreen({ route, navigation }: MainStackScreenProps<
   );
 
   const isCard = account?.isCard ?? accountTxs.some(t => t.isFromCard);
-  const currency = accountTxs[0]?.currency ?? '₹';
+  const currency = accountTxs[0]?.accountCurrency ?? accountTxs[0]?.currency ?? '₹';
 
   const lastBalanceTx = useMemo(
     () => accountTxs.find(t => t.balance != null),
@@ -284,7 +284,6 @@ export function AccountDetailScreen({ route, navigation }: MainStackScreenProps<
                 <AccountTxRow
                   key={tx.id}
                   tx={tx}
-                  currency={currency}
                   bankLabel={account?.nickname || bankName}
                   isLast={i === accountTxs.length - 1}
                   onPress={() => navigation.navigate('TransactionDetail', { transactionId: tx.id })}
@@ -299,8 +298,8 @@ export function AccountDetailScreen({ route, navigation }: MainStackScreenProps<
 }
 
 function AccountTxRow({
-  tx, currency, bankLabel, isLast, onPress,
-}: { tx: TxRecord; currency: string; bankLabel: string; isLast: boolean; onPress: () => void }) {
+  tx, bankLabel, isLast, onPress,
+}: { tx: TxRecord; bankLabel: string; isLast: boolean; onPress: () => void }) {
   const debit = isDebit(tx.type);
   const color = txColor(tx.type);
   return (
@@ -316,7 +315,7 @@ function AccountTxRow({
         <Text className="font-inter-medium text-body-sm text-on-surface" numberOfLines={1}>{tx.merchantDisplay || bankLabel}</Text>
         <Text className="font-mono text-label-sm tracking-[0px] text-on-surface-variant mt-[2px]">{formatDate(tx.timestamp)}</Text>
       </View>
-      <Text className="font-mono text-[15px] leading-[20px]" style={{ color }}>{debit ? '-' : '+'}{formatAmount(tx.amount, currency)}</Text>
+      <Text className="font-mono text-[15px] leading-[20px]" style={{ color }}>{debit ? '-' : '+'}{formatAmount(tx.amount, tx.currency)}</Text>
     </TouchableOpacity>
   );
 }

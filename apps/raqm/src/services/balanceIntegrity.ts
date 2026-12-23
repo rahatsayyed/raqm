@@ -54,7 +54,9 @@ export function detectBalanceMismatches(txs: TxRecord[]): BalanceMismatch[] {
     let runningExpected: number | null = null;
     let latest: BalanceMismatch | null = null;
     for (const tx of list) {
-      const candidate: number | null = runningExpected != null ? runningExpected + signedDelta(tx) : null;
+      // A foreign amount can't be applied to an account-currency balance
+      const foreign = tx.accountCurrency != null && tx.accountCurrency !== tx.currency;
+      const candidate: number | null = runningExpected != null && !foreign ? runningExpected + signedDelta(tx) : null;
       if (tx.balance != null) {
         // BALANCE_UPDATE rows are authoritative balance statements — a manual correction
         // (the "Update balance" action) or a bank balance-inquiry SMS — carrying no
@@ -68,7 +70,7 @@ export function detectBalanceMismatches(txs: TxRecord[]): BalanceMismatch[] {
             key: `${tx.bankName}|${tx.accountLast4 ?? ''}|${tx.id}`,
             bankName: tx.bankName,
             last4: tx.accountLast4,
-            currency: tx.currency,
+            currency: tx.accountCurrency ?? tx.currency,
             txId: tx.id,
             timestamp: tx.timestamp,
             expected: candidate,

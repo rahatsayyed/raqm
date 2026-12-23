@@ -135,7 +135,7 @@ export function ScanCompleteScreen({ navigation }: OnboardingScreenProps<'ScanCo
               type: acctInfo?.isCard ? 'Credit Card' : 'Bank Account',
               txCount: 0,
               balance: acctInfo?.balance ?? 0,
-              currency: tx.currency,
+              currency: tx.accountCurrency ?? tx.currency,
               updatedAt: acctInfo?.balanceUpdatedAt ?? tx.timestamp,
               monthSpend: amount,
             });
@@ -156,7 +156,7 @@ export function ScanCompleteScreen({ navigation }: OnboardingScreenProps<'ScanCo
               type: acctInfo?.isCard ? 'Credit Card' : 'Bank Account',
               txCount: 0,
               balance: acctInfo?.balance ?? 0,
-              currency: tx.currency,
+              currency: tx.accountCurrency ?? tx.currency,
               updatedAt: acctInfo?.balanceUpdatedAt ?? tx.timestamp,
               monthSpend: 0,
             };

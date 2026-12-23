@@ -759,6 +759,19 @@ async function runMigrations(database: SQLite.SQLiteDatabase): Promise<void> {
       throw e;
     }
   }
+
+  if (current < 26) {
+    await database.runAsync(`BEGIN`);
+    try {
+      // Currency of `balance` when a foreign spend's `currency` differs from the account's
+      await database.runAsync(`ALTER TABLE transactions ADD COLUMN account_currency TEXT`);
+      await database.runAsync(`INSERT INTO schema_migrations VALUES (26)`);
+      await database.runAsync(`COMMIT`);
+    } catch (e) {
+      await database.runAsync(`ROLLBACK`);
+      throw e;
+    }
+  }
 }
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -814,6 +827,7 @@ export interface TxRecord {
   timestamp: number;
   balance: number | null;
   currency: string;
+  accountCurrency: string | null;
   isFromCard: boolean;
   categoryId: number | null;
   subcategoryId: number | null;
@@ -847,6 +861,7 @@ export interface NewTxInput {
   timestamp: number;
   balance?: number | null;
   currency?: string;
+  accountCurrency?: string | null;
   isFromCard?: boolean;
   categoryId?: number | null;
   subcategoryId?: number | null;
@@ -926,6 +941,7 @@ function rowToTxRecord(row: Record<string, unknown>): TxRecord {
     timestamp: row.timestamp as number,
     balance: (row.balance as number | null) ?? null,
     currency: row.currency as string,
+    accountCurrency: (row.account_currency as string | null) ?? null,
     isFromCard: (row.isFromCard as number) === 1,
     categoryId: (row.category_id as number | null) ?? null,
     subcategoryId: (row.subcategory_id as number | null) ?? null,
@@ -1528,8 +1544,9 @@ export async function insertTx(input: NewTxInput): Promise<number> {
   const result = await database.runAsync(
     `INSERT INTO transactions
        (amount, type, merchant, bankName, accountLast4, timestamp, balance, currency, isFromCard,
-        category_id, subcategory_id, notes, tags, raw_sms, reference, lat, lng, is_manual, link_settled, source, notif_apps)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        category_id, subcategory_id, notes, tags, raw_sms, reference, lat, lng, is_manual, link_settled, source, notif_apps,
+        account_currency)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     input.amount,
     input.type,
     input.merchant ?? null,
@@ -1551,6 +1568,7 @@ export async function insertTx(input: NewTxInput): Promise<number> {
     input.linkSettled ? 1 : 0,
     input.source ?? 'sms',
     input.notifApps ?? null,
+    input.accountCurrency ?? null,
   );
   if (input.balance != null) {
     await updateAccountBalanceFromTx({
@@ -2015,6 +2033,7 @@ export async function insertParsedTx(
     timestamp: tx.timestamp,
     balance: tx.balance ?? null,
     currency: tx.currency ?? '₹',
+    accountCurrency: tx.accountCurrency ?? null,
     isFromCard: tx.isFromCard ?? false,
     categoryId,
     subcategoryId,
@@ -2155,8 +2174,8 @@ export async function insertParsedTxs(
       await database.runAsync(
         `INSERT INTO transactions
            (amount, type, merchant, bankName, accountLast4, timestamp, balance, currency, isFromCard,
-            category_id, subcategory_id, tags, raw_sms, reference, is_manual)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
+            category_id, subcategory_id, tags, raw_sms, reference, account_currency, is_manual)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
         tx.amount,
         forcedTransfers[i] ? TransactionType.TRANSFER : tx.type,
         tx.merchant ?? null,
@@ -2171,6 +2190,7 @@ export async function insertParsedTxs(
         autoTags.length > 0 ? JSON.stringify(autoTags) : null,
         tx.smsBody ?? null,
         tx.reference ?? null,
+        tx.accountCurrency ?? null,
       );
     }
     await database.runAsync('COMMIT');

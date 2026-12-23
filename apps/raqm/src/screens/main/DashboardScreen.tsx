@@ -523,7 +523,7 @@ export function DashboardScreen() {
           bankName: tx.bankName,
           last4: tx.accountLast4,
           balance: tx.balance,
-          currency: tx.currency,
+          currency: tx.accountCurrency ?? tx.currency,
           timestamp: tx.timestamp,
           monthSpend: existing?.monthSpend ?? 0,
         });
