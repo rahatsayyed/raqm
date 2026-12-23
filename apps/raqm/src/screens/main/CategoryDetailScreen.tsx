@@ -5,6 +5,7 @@ import { MainStackScreenProps } from '../../navigation/types';
 import { useTxStore } from '../../store/txStore';
 import { getSubcategories, type Subcategory, type TxRecord } from '../../db/database';
 import { countsTowardTotals } from '../../services/txIntelligence';
+import { toSpendRows } from '../../services/txIntelligenceCore';
 import { getBudgetStatuses, type BudgetStatus } from '../../services/budgets';
 import { currentCycleBounds } from '../../services/cycle';
 import { type PeriodBounds } from '../../utils/period';
@@ -68,36 +69,22 @@ export function CategoryDetailScreen({ route, navigation }: MainStackScreenProps
     [txs, categoryId, bounds],
   );
 
-  // Refund credits linked to this category's expenses net against the total —
-  // resolved via the link partner since the credit usually carries no categoryId.
-  const refundNet = useMemo(() => {
-    if (!bounds) return 0;
-    const byId = new Map(txs.map((t) => [t.id, t]));
-    let net = 0;
-    for (const tx of txs) {
-      if (tx.timestamp < bounds.from || tx.timestamp > bounds.to) continue;
-      if (!countsTowardTotals(tx)) continue;
-      const credit = tx.type === TransactionType.INCOME || tx.type === TransactionType.CREDIT;
-      if (!credit || (tx.linkType !== 'refund' && tx.linkType !== 'split_payment')) continue;
-      const partner = tx.linkPartnerId != null ? byId.get(tx.linkPartnerId) : undefined;
-      if ((partner?.categoryId ?? tx.categoryId) === categoryId) net += tx.amount;
-    }
-    return net;
-  }, [txs, categoryId, bounds]);
-
-  const total = useMemo(
+  // Refunds of this category's expenses are negative rows here
+  const spendRows = useMemo(
     () =>
-      Math.max(
-        0,
-        categoryTxs.filter((tx) => tx.type === TransactionType.EXPENSE).reduce((s, tx) => s + tx.amount, 0) - refundNet,
-      ),
-    [categoryTxs, refundNet],
+      bounds
+        ? toSpendRows(txs).filter(
+            (tx) => tx.categoryId === categoryId && tx.timestamp >= bounds.from && tx.timestamp <= bounds.to,
+          )
+        : [],
+    [txs, categoryId, bounds],
   );
+
+  const total = useMemo(() => Math.max(0, spendRows.reduce((s, tx) => s + tx.amount, 0)), [spendRows]);
 
   const subBreakdown = useMemo(() => {
     const map = new Map<number | null, number>();
-    for (const tx of categoryTxs) {
-      if (tx.type !== TransactionType.EXPENSE) continue;
+    for (const tx of spendRows) {
       map.set(tx.subcategoryId, (map.get(tx.subcategoryId) ?? 0) + tx.amount);
     }
     return Array.from(map.entries())
@@ -105,8 +92,9 @@ export function CategoryDetailScreen({ route, navigation }: MainStackScreenProps
         name: subId == null ? 'Other' : subcategories.find((s) => s.id === subId)?.name ?? 'Other',
         amount,
       }))
+      .filter((row) => row.amount > 0)
       .sort((a, b) => b.amount - a.amount);
-  }, [categoryTxs, subcategories]);
+  }, [spendRows, subcategories]);
 
   const budget = budgetStatuses.find((bs) => bs.budget.categoryId === categoryId);
 

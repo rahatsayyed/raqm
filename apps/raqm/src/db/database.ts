@@ -12,6 +12,20 @@ import type { BackupCell, BackupTables, DbSchema } from '../services/backup/code
 import { accountKey, sortByAccountOrder } from '../utils/accountOrder';
 
 
+// Older manual credit-to-expense links were never netted
+async function markManualRefunds(database: SQLite.SQLiteDatabase): Promise<void> {
+  await database.runAsync(
+    `UPDATE transactions SET link_type = 'refund'
+     WHERE link_type = 'manual' AND type IN ('INCOME', 'CREDIT')
+       AND link_partner_id IN (SELECT id FROM transactions WHERE type = 'EXPENSE')`,
+  );
+  await database.runAsync(
+    `UPDATE transactions SET link_type = 'refund'
+     WHERE link_type = 'manual' AND type = 'EXPENSE'
+       AND link_partner_id IN (SELECT id FROM transactions WHERE link_type = 'refund')`,
+  );
+}
+
 async function runMigrations(database: SQLite.SQLiteDatabase): Promise<void> {
   await database.runAsync(
     `CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER NOT NULL)`,
@@ -772,6 +786,18 @@ async function runMigrations(database: SQLite.SQLiteDatabase): Promise<void> {
       throw e;
     }
   }
+
+  if (current < 27) {
+    await database.runAsync(`BEGIN`);
+    try {
+      await markManualRefunds(database);
+      await database.runAsync(`INSERT INTO schema_migrations VALUES (27)`);
+      await database.runAsync(`COMMIT`);
+    } catch (e) {
+      await database.runAsync(`ROLLBACK`);
+      throw e;
+    }
+  }
 }
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -1213,6 +1239,8 @@ export async function replaceAllTables(tables: BackupTables): Promise<void> {
         for (const statement of statements.values()) await statement.finalizeAsync();
       }
     }
+    // Restored rows may predate migration 27
+    await markManualRefunds(database);
     await database.runAsync('COMMIT');
   } catch (e) {
     await database.runAsync('ROLLBACK');
@@ -3421,6 +3449,10 @@ export async function linkTxs(
   if (!a) throw new Error(`linkTxs: transaction ${aId} not found`);
   if (!b) throw new Error(`linkTxs: transaction ${bId} not found`);
 
+  // A hand-linked credit against an expense is a refund, so every total nets it
+  const isRefund = (credit: TxRecord, debit: TxRecord) => isCreditType(credit.type) && debit.type === TransactionType.EXPENSE;
+  const linkType = type === 'manual' && (isRefund(a, b) || isRefund(b, a)) ? 'refund' : type;
+
   const database = await getDb();
   await database.runAsync('BEGIN');
   try {
@@ -3441,11 +3473,11 @@ export async function linkTxs(
     // Set the new mutual link
     await database.runAsync(
       `UPDATE transactions SET link_type = ?, link_partner_id = ? WHERE id = ?`,
-      type, bId, aId,
+      linkType, bId, aId,
     );
     await database.runAsync(
       `UPDATE transactions SET link_type = ?, link_partner_id = ? WHERE id = ?`,
-      type, aId, bId,
+      linkType, aId, bId,
     );
     await database.runAsync('COMMIT');
   } catch (e) {

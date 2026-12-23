@@ -1,10 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
-import { TransactionType } from '@rahatsayyed/bank-sms-parser';
 import { MainStackScreenProps } from '../../navigation/types';
 import { useTxStore } from '../../store/txStore';
-import { getCategories, type Category, type TxRecord } from '../../db/database';
-import { countsTowardTotals } from '../../services/txIntelligence';
+import { getCategories, type Category } from '../../db/database';
+import { toSpendRows } from '../../services/txIntelligenceCore';
 import { currentCycleBounds } from '../../services/cycle';
 import { type PeriodBounds } from '../../utils/period';
 import { formatAmount } from '../../utils/format';
@@ -12,10 +11,6 @@ import { Colors } from '../../theme';
 import { DonutChart, type DonutDatum } from '../../components/DonutChart';
 import { iconForCategoryName, FALLBACK_CATEGORY_ICON } from '../../constants/categories';
 import { ChevronRightIcon } from '../../components/TabIcon';
-
-function isCounted(tx: TxRecord): boolean {
-  return !tx.deletedAt && countsTowardTotals(tx);
-}
 
 const SLICE_COLORS = [
   Colors.primary, Colors.secondary, Colors.tertiary, Colors.error,
@@ -35,8 +30,7 @@ export function CategoryOverviewScreen({ navigation }: MainStackScreenProps<'Cat
   const rows = useMemo(() => {
     if (!bounds) return [];
     const totals = new Map<number | null, number>();
-    for (const tx of txs) {
-      if (!isCounted(tx) || tx.type !== TransactionType.EXPENSE) continue;
+    for (const tx of toSpendRows(txs)) {
       if (tx.timestamp < bounds.from || tx.timestamp > bounds.to) continue;
       totals.set(tx.categoryId, (totals.get(tx.categoryId) ?? 0) + tx.amount);
     }

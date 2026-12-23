@@ -41,6 +41,7 @@ import {
   getAccountOrder,
 } from "../../db/database";
 import { countsTowardTotals } from "../../services/txIntelligence";
+import { toSpendRows } from "../../services/txIntelligenceCore";
 import { detectBalanceMismatches, type BalanceMismatch } from "../../services/balanceIntegrity";
 import { detectRecurringDues, mergeDues } from "../../services/dues";
 import { accountKey, sortByAccountOrder } from "../../utils/accountOrder";
@@ -364,11 +365,9 @@ export function DashboardScreen() {
       if (!cancelled) setMonthBounds({ from, to });
 
       const catSpend = new Map<number, number>();
-      for (const tx of txs) {
+      for (const tx of toSpendRows(txs)) {
         if (tx.timestamp < from || tx.timestamp > to) continue;
-        if (tx.deletedAt) continue;
-        if (!countsTowardTotals(tx)) continue;
-        if (tx.type === TransactionType.EXPENSE && tx.categoryId != null) {
+        if (tx.categoryId != null) {
           catSpend.set(
             tx.categoryId,
             (catSpend.get(tx.categoryId) ?? 0) + tx.amount,
@@ -532,9 +531,7 @@ export function DashboardScreen() {
     }
     // Same debit convention as the rest of this screen (EXPENSE + TRANSFER + INVESTMENT).
     if (monthBounds) {
-      for (const tx of txs) {
-        if (tx.deletedAt || !countsTowardTotals(tx) || !isDebit(tx.type))
-          continue;
+      for (const tx of toSpendRows(txs, isDebit)) {
         if (tx.timestamp < monthBounds.from || tx.timestamp > monthBounds.to)
           continue;
         const key = `${tx.bankName}|${tx.accountLast4 ?? ""}`;

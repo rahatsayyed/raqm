@@ -6,6 +6,7 @@ import { Colors } from '../../theme';
 import { useTxStore } from '../../store/txStore';
 import { getCategories, getReminders, type Category, type TxRecord, type Reminder } from '../../db/database';
 import { countsTowardTotals } from '../../services/txIntelligence';
+import { toSpendRows } from '../../services/txIntelligenceCore';
 import { detectRecurringDues, mergeDues } from '../../services/dues';
 import { getDayBounds, getCycleBounds, periodLabelDate, LAST_WORKING_DAY, type PeriodBounds, type CycleConfig } from '../../utils/period';
 import { getCycleConfig } from '../../services/cycle';
@@ -89,19 +90,18 @@ export function AnalyticsScreen({ navigation }: MainTabScreenProps<'Analytics'>)
     [txs, bounds],
   );
 
+  // Refund-netted EXPENSE rows; every spend figure below sums these
+  const spendRows = useMemo(() => toSpendRows(txs), [txs]);
+
   // Merchant snapshot — top merchant by spend + most frequent merchant by order count, both
   // period-filtered, each compared against the immediately preceding period of equal length.
   const merchantSnapshot = useMemo(() => {
-    const spendByMerchant = (list: TxRecord[]) => {
+    const spendByMerchant = (from: number, to: number) => {
       const map = new Map<string, number>();
-      for (const tx of list) {
-        const isCredit = tx.type === TransactionType.INCOME || tx.type === TransactionType.CREDIT;
+      for (const tx of spendRows) {
+        if (tx.timestamp < from || tx.timestamp > to) continue;
         const name = tx.merchantDisplay || accountLabel(tx.bankName, tx.accountLast4, accountLabels);
-        if (isCredit && (tx.linkType === 'refund' || tx.linkType === 'split_payment')) {
-          map.set(name, (map.get(name) ?? 0) - tx.amount);
-        } else if (tx.type === TransactionType.EXPENSE) {
-          map.set(name, (map.get(name) ?? 0) + tx.amount);
-        }
+        map.set(name, (map.get(name) ?? 0) + tx.amount);
       }
       return map;
     };
@@ -115,13 +115,13 @@ export function AnalyticsScreen({ navigation }: MainTabScreenProps<'Analytics'>)
       return map;
     };
 
-    const currSpend = spendByMerchant(periodTxs);
+    const currSpend = spendByMerchant(bounds.from, bounds.to);
     const currCount = countByMerchant(periodTxs);
 
     const prevDurationMs = bounds.to - bounds.from;
     const prevBounds = { from: bounds.from - prevDurationMs, to: bounds.from };
     const prevTxs = txs.filter((tx) => tx.timestamp >= prevBounds.from && tx.timestamp < prevBounds.to && isCounted(tx));
-    const prevSpend = spendByMerchant(prevTxs);
+    const prevSpend = spendByMerchant(prevBounds.from, prevBounds.to - 1);
     const prevCount = countByMerchant(prevTxs);
 
     const topMerchantEntry = Array.from(currSpend.entries()).sort(([, a], [, b]) => b - a)[0];
@@ -139,7 +139,7 @@ export function AnalyticsScreen({ navigation }: MainTabScreenProps<'Analytics'>)
           }
         : null,
     };
-  }, [periodTxs, txs, bounds, accountLabels]);
+  }, [periodTxs, txs, spendRows, bounds, accountLabels]);
 
   // Dues & Reminders — detected recurring charges + manually-added reminders, soonest
   // first. Detection logic is shared with DashboardScreen and DuesRemindersScreen.
@@ -171,8 +171,7 @@ export function AnalyticsScreen({ navigation }: MainTabScreenProps<'Analytics'>)
     }
     // Same EXPENSE-only convention this screen uses everywhere else (unlike Dashboard's
     // EXPENSE+TRANSFER+INVESTMENT).
-    for (const tx of txs) {
-      if (!isCounted(tx) || tx.type !== TransactionType.EXPENSE) continue;
+    for (const tx of spendRows) {
       if (tx.timestamp < bounds.from || tx.timestamp > bounds.to) continue;
       const key = `${tx.bankName}|${tx.accountLast4 ?? ''}`;
       const acc = map.get(key);
@@ -209,8 +208,7 @@ export function AnalyticsScreen({ navigation }: MainTabScreenProps<'Analytics'>)
     const prevMonthTotals = new Map<number, number>();
     const bucketTotals = new Map<string, number>();
 
-    for (const tx of txs) {
-      if (!isCounted(tx) || tx.type !== TransactionType.EXPENSE) continue;
+    for (const tx of spendRows) {
       const key = tx.categoryId ?? -1;
       if (tx.timestamp >= currMonth.from && tx.timestamp < currMonth.to) {
         currMonthTotals.set(key, (currMonthTotals.get(key) ?? 0) + tx.amount);
@@ -257,15 +255,15 @@ export function AnalyticsScreen({ navigation }: MainTabScreenProps<'Analytics'>)
 
       return { categoryId: catKey === -1 ? null : catKey, name, total, pctChange, trend };
     });
-  }, [txs, categories, cycleConfig]);
+  }, [spendRows, categories, cycleConfig]);
 
   // Hero — current calendar month-to-date spend + a daily sparkline.
   const heroTotal = useMemo(
     () =>
-      txs
-        .filter((tx) => tx.timestamp >= bounds.from && tx.timestamp <= bounds.to && isCounted(tx) && tx.type === TransactionType.EXPENSE)
-        .reduce((s, tx) => s + tx.amount, 0),
-    [txs, bounds],
+      Math.max(0, spendRows
+        .filter((tx) => tx.timestamp >= bounds.from && tx.timestamp <= bounds.to)
+        .reduce((s, tx) => s + tx.amount, 0)),
+    [spendRows, bounds],
   );
 
   const heroSparkline = useMemo(() => {
@@ -275,9 +273,9 @@ export function AnalyticsScreen({ navigation }: MainTabScreenProps<'Analytics'>)
     const cursor = new Date(start.getFullYear(), start.getMonth(), start.getDate());
     while (cursor.getTime() <= end.getTime()) {
       const b = getDayBounds(cursor);
-      const value = txs
-        .filter((tx) => tx.timestamp >= b.from && tx.timestamp <= b.to && isCounted(tx) && tx.type === TransactionType.EXPENSE)
-        .reduce((s, tx) => s + tx.amount, 0);
+      const value = Math.max(0, spendRows
+        .filter((tx) => tx.timestamp >= b.from && tx.timestamp <= b.to)
+        .reduce((s, tx) => s + tx.amount, 0));
       out.push({ label: cursor.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }), value });
       cursor.setDate(cursor.getDate() + 1);
     }
@@ -287,7 +285,7 @@ export function AnalyticsScreen({ navigation }: MainTabScreenProps<'Analytics'>)
     const padCount = Math.max(0, MIN_POINTS - out.length);
     const padding: { label: string; value: number }[] = Array.from({ length: padCount }, () => ({ label: '', value: 0 }));
     return [...padding, ...out];
-  }, [txs, bounds]);
+  }, [spendRows, bounds]);
 
   const heroDate = cycleConfig.mode === 'calendar' && cycleConfig.monthStartDay === LAST_WORKING_DAY ? periodLabelDate(bounds.from, LAST_WORKING_DAY) : new Date();
   const heroLabel = `${heroDate.toLocaleDateString('en-IN', { month: 'long' }).toUpperCase()} SPENDING`;
@@ -308,18 +306,14 @@ export function AnalyticsScreen({ navigation }: MainTabScreenProps<'Analytics'>)
     const prevBounds = getCycleBounds(new Date(bounds.from - 1), cycleConfig);
     const prevTo = Math.min(prevBounds.to, prevBounds.from + elapsedMs);
 
-    const prevTxs = txs.filter(
-      (tx) => tx.timestamp >= prevBounds.from && tx.timestamp <= prevTo && isCounted(tx) && tx.type === TransactionType.EXPENSE,
-    );
+    const prevTxs = spendRows.filter((tx) => tx.timestamp >= prevBounds.from && tx.timestamp <= prevTo);
     const prevTotal = prevTxs.reduce((s, tx) => s + tx.amount, 0);
     if (prevTotal === 0) return null;
 
     const pctChange = ((heroTotal - prevTotal) / prevTotal) * 100;
     const direction: 'lower' | 'higher' = heroTotal < prevTotal ? 'lower' : 'higher';
 
-    const currTxs = txs.filter(
-      (tx) => tx.timestamp >= bounds.from && tx.timestamp <= bounds.to && isCounted(tx) && tx.type === TransactionType.EXPENSE,
-    );
+    const currTxs = spendRows.filter((tx) => tx.timestamp >= bounds.from && tx.timestamp <= bounds.to);
 
     const sumByCategory = (list: TxRecord[]) => {
       const map = new Map<number, number>();
@@ -353,7 +347,7 @@ export function AnalyticsScreen({ navigation }: MainTabScreenProps<'Analytics'>)
     }
 
     return { pctChange, direction, driverLabel };
-  }, [txs, bounds, heroTotal, cycleConfig, categories]);
+  }, [spendRows, bounds, heroTotal, cycleConfig, categories]);
 
   return (
     <ScrollView className="flex-1 bg-brand-canvas" contentContainerClassName="pb-[160px]" showsVerticalScrollIndicator={false}>

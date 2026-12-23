@@ -7,6 +7,7 @@ import { MainStackScreenProps } from '../../navigation/types';
 import { useTxStore } from '../../store/txStore';
 import { getSetting, getAccounts, getCategories, type TxRecord, type Account, type Category } from '../../db/database';
 import { countsTowardTotals } from '../../services/txIntelligence';
+import { toSpendRows } from '../../services/txIntelligenceCore';
 import { getBudgetStatuses, type BudgetStatus } from '../../services/budgets';
 import { getMonthBounds, shiftMonthBounds, getDayBounds, getWeekBounds, type PeriodBounds } from '../../utils/period';
 import { formatAmount } from '../../utils/format';
@@ -52,45 +53,16 @@ function isExpense(tx: TxRecord): boolean {
   return tx.type === TransactionType.EXPENSE;
 }
 
-function isRefundCredit(tx: TxRecord): boolean {
-  return (
-    (tx.type === TransactionType.INCOME || tx.type === TransactionType.CREDIT) &&
-    (tx.linkType === 'refund' || tx.linkType === 'split_payment')
-  );
-}
-
-// Nets refund credits against the original expense they're linked to (via linkPartnerId),
-// mirroring services/budgets.ts's sumSpend() — every spend total on this screen (header,
-// bar chart, period comparison) must go through this, never a plain isDebit/isExpense-only
-// reduce, or refunded spend silently double-counts.
-//
-// Takes the full unfiltered tx list plus explicit bounds/match predicates rather than an
-// already-filtered array: a refund credit usually carries no categoryId/merchant of its
-// own, so it would be dropped by the very filters that correctly scope the expense it
-// refunds — exactly the workaround categoryBreakdown/accountBreakdown below already use.
-// Builds a linkPartnerId -> refunded-amount map first (O(n)) rather than nesting loops,
-// since this can be called with the full (unbounded) store tx list, not just the small
-// period-bounded filteredTxs.
+// Takes toSpendRows output, so refunds are already negative rows that pass the same filters
 function netSpendTotal(
-  allTxs: TxRecord[],
+  rows: TxRecord[],
   inBounds: (tx: TxRecord, b: PeriodBounds) => boolean,
   bounds: PeriodBounds,
   matches: (tx: TxRecord) => boolean,
 ): number {
-  const byId = new Map(allTxs.map((t) => [t.id, t]));
-  const refundByPartner = new Map<number, number>();
-  for (const tx of allTxs) {
-    if (!inBounds(tx, bounds) || !isRefundCredit(tx) || tx.linkPartnerId == null) continue;
-    const partner = byId.get(tx.linkPartnerId);
-    if (partner && matches(partner)) {
-      refundByPartner.set(tx.linkPartnerId, (refundByPartner.get(tx.linkPartnerId) ?? 0) + tx.amount);
-    }
-  }
   let total = 0;
-  for (const tx of allTxs) {
-    if (!inBounds(tx, bounds) || !isExpense(tx) || !matches(tx)) continue;
-    const refunded = refundByPartner.get(tx.id) ?? 0;
-    total += Math.max(0, tx.amount - refunded);
+  for (const tx of rows) {
+    if (inBounds(tx, bounds) && matches(tx)) total += tx.amount;
   }
   return Math.max(0, total);
 }
@@ -206,14 +178,16 @@ export function SpendDetailScreen({ route, navigation }: MainStackScreenProps<'S
     [txs, activeBounds, inBounds, passesFilters],
   );
 
-  // isExpense-only (not isDebit) to match categoryBreakdown/accountBreakdown below and the
+  const spendRows = useMemo(() => toSpendRows(txs), [txs]);
+
+  // EXPENSE-only (not all debits) to match categoryBreakdown/accountBreakdown below and the
   // budget/Analytics convention documented in CLAUDE.md — TRANSFER/INVESTMENT don't count
   // toward "spend" here, so the header total and the pie slices sum to the same number.
-  const total = useMemo(() => netSpendTotal(txs, inBounds, activeBounds, passesFilters), [txs, inBounds, activeBounds, passesFilters]);
+  const total = useMemo(() => netSpendTotal(spendRows, inBounds, activeBounds, passesFilters), [spendRows, inBounds, activeBounds, passesFilters]);
 
   const priorTotal = useMemo(
-    () => netSpendTotal(txs, inBounds, priorBounds, passesFilters),
-    [txs, inBounds, priorBounds, passesFilters],
+    () => netSpendTotal(spendRows, inBounds, priorBounds, passesFilters),
+    [spendRows, inBounds, priorBounds, passesFilters],
   );
 
   const comparison = useMemo(() => {
@@ -280,71 +254,35 @@ export function SpendDetailScreen({ route, navigation }: MainStackScreenProps<'S
     }
     const sums = buckets.map((b) => ({ label: b.label, value: 0 }));
 
-    // Net refunds against the ORIGINAL expense's bucket (the day/week the expense
-    // occurred), not the refund's own bucket — same rule as netSpendTotal/sumSpend, just
-    // applied per-bucket instead of over the whole period. Scans `txs` (not filteredTxs)
-    // for refund detection since a refund credit usually fails passesFilters itself
-    // (no categoryId/merchant of its own) — see netSpendTotal's comment above.
-    const byId = new Map(txs.map((t) => [t.id, t]));
-    const refundByPartner = new Map<number, number>();
-    for (const tx of txs) {
-      if (!inBounds(tx, activeBounds) || !isRefundCredit(tx) || tx.linkPartnerId == null) continue;
-      const partner = byId.get(tx.linkPartnerId);
-      if (partner && passesFilters(partner)) {
-        refundByPartner.set(tx.linkPartnerId, (refundByPartner.get(tx.linkPartnerId) ?? 0) + tx.amount);
-      }
-    }
-    for (const tx of txs) {
-      if (!inBounds(tx, activeBounds) || !isExpense(tx) || !passesFilters(tx)) continue;
-      const refunded = refundByPartner.get(tx.id) ?? 0;
-      const net = Math.max(0, tx.amount - refunded);
-      if (net === 0) continue;
+    for (const tx of spendRows) {
+      if (!inBounds(tx, activeBounds) || !passesFilters(tx)) continue;
       const idx = buckets.findIndex((b) => tx.timestamp >= b.from && tx.timestamp <= b.to);
-      if (idx >= 0) sums[idx].value += net;
+      if (idx >= 0) sums[idx].value += tx.amount;
     }
+    for (const sum of sums) sum.value = Math.max(0, sum.value);
     return sums;
-  }, [txs, activeBounds, inBounds, passesFilters]);
+  }, [spendRows, activeBounds, inBounds, passesFilters]);
 
-  // Pure-category view: breakdown by merchant, netting refund credits against the
-  // ORIGINAL expense's merchant (mirroring sumSpend()'s linkPartnerId resolution in
-  // budgets.ts) since the credit itself usually carries no categoryId/merchant tie.
+  // Pure-category view: breakdown by merchant
   const categoryBreakdown: BreakdownRow[] | null = useMemo(() => {
     if (categoryFilter == null || accountFilter != null || merchantFilter != null) return null;
-    const byId = new Map(txs.map((t) => [t.id, t]));
     const byMerchant = new Map<string, number>();
-    for (const tx of txs) {
-      if (!inBounds(tx, activeBounds)) continue;
-      if (isRefundCredit(tx)) {
-        const partner = tx.linkPartnerId != null ? byId.get(tx.linkPartnerId) : undefined;
-        const cat = partner?.categoryId ?? tx.categoryId;
-        if (cat !== categoryFilter) continue;
-        const merchant = partner?.merchantDisplay || tx.merchantDisplay || 'Unknown';
-        byMerchant.set(merchant, (byMerchant.get(merchant) ?? 0) - tx.amount);
-        continue;
-      }
-      if (!isExpense(tx) || tx.categoryId !== categoryFilter) continue;
+    for (const tx of spendRows) {
+      if (!inBounds(tx, activeBounds) || tx.categoryId !== categoryFilter) continue;
       const merchant = tx.merchantDisplay || 'Unknown';
       byMerchant.set(merchant, (byMerchant.get(merchant) ?? 0) + tx.amount);
     }
     return buildBreakdownRows(byMerchant);
-  }, [txs, categoryFilter, accountFilter, merchantFilter, activeBounds, inBounds]);
+  }, [spendRows, categoryFilter, accountFilter, merchantFilter, activeBounds, inBounds]);
 
   // Pure-account view: same pattern, grouped by resolved category instead of merchant.
   const accountBreakdown: BreakdownRow[] | null = useMemo(() => {
     if (accountFilter == null || categoryFilter != null || merchantFilter != null) return null;
-    const byId = new Map(txs.map((t) => [t.id, t]));
     const catById = new Map(categories.map((c) => [c.id, c]));
     const byCat = new Map<number | null, number>();
-    for (const tx of txs) {
+    for (const tx of spendRows) {
       if (!inBounds(tx, activeBounds)) continue;
       if (tx.bankName !== accountFilter.bankName || (tx.accountLast4 ?? '') !== (accountFilter.last4 ?? '')) continue;
-      if (isRefundCredit(tx)) {
-        const partner = tx.linkPartnerId != null ? byId.get(tx.linkPartnerId) : undefined;
-        const cat = partner?.categoryId ?? tx.categoryId;
-        byCat.set(cat, (byCat.get(cat) ?? 0) - tx.amount);
-        continue;
-      }
-      if (!isExpense(tx)) continue;
       byCat.set(tx.categoryId, (byCat.get(tx.categoryId) ?? 0) + tx.amount);
     }
     const byLabel = new Map<string, number>();
@@ -353,7 +291,7 @@ export function SpendDetailScreen({ route, navigation }: MainStackScreenProps<'S
       byLabel.set(label, (byLabel.get(label) ?? 0) + value);
     }
     return buildBreakdownRows(byLabel);
-  }, [txs, accountFilter, categoryFilter, merchantFilter, activeBounds, inBounds, categories]);
+  }, [spendRows, accountFilter, categoryFilter, merchantFilter, activeBounds, inBounds, categories]);
 
   const distinctMerchants = useMemo(() => {
     const set = new Set<string>();

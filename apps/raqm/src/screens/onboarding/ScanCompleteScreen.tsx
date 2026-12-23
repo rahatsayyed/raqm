@@ -6,7 +6,7 @@ import { OnboardingScreenProps } from '../../navigation/types';
 import { useOnboardingStore } from '../../store/onboardingStore';
 import { formatAmount, currencySymbol } from '../../utils/format';
 import { loadTxRecords, getCategories, getAccounts, getSetting, softDeleteAccountTxs } from '../../db/database';
-import { countsTowardTotals } from '../../services/txIntelligenceCore';
+import { toSpendRows } from '../../services/txIntelligenceCore';
 import { getMonthBounds } from '../../utils/period';
 import { logEvent } from '../../services/logger';
 import { StepDots } from '../../components/onboarding/StepDots';
@@ -110,14 +110,13 @@ export function ScanCompleteScreen({ navigation }: OnboardingScreenProps<'ScanCo
         let prevTotal = 0;
         let hasPrevData = false;
 
-        for (const tx of records) {
-          if (tx.type !== 'EXPENSE' || !countsTowardTotals(tx)) continue;
+        for (const tx of toSpendRows(records)) {
           if (tx.timestamp >= prevFrom && tx.timestamp <= prevTo) {
-            prevTotal += Math.abs(tx.amount);
+            prevTotal += tx.amount;
             hasPrevData = true;
           }
           if (tx.timestamp < from || tx.timestamp > to) continue;
-          const amount = Math.abs(tx.amount);
+          const amount = tx.amount;
           const name = tx.categoryId != null ? nameById.get(tx.categoryId) : undefined;
           const bucket = name ?? UNCATEGORIZED_LABEL;
           spend[bucket] = (spend[bucket] ?? 0) + amount;

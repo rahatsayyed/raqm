@@ -211,6 +211,9 @@ object WidgetData {
 
   private fun isCreditType(type: String): Boolean = type == "INCOME" || type == "CREDIT"
 
+  private fun isRefundCredit(row: TxRow): Boolean =
+    isCreditType(row.type) && (row.linkType == "refund" || row.linkType == "split_payment")
+
   /** The category a refund credit should net against — the refunded expense's, via
    *  link_partner_id, since the credit itself usually carries no category_id. */
   private fun partnerCategoryId(db: SQLiteDatabase, partnerId: Int): Int? =
@@ -231,7 +234,7 @@ object WidgetData {
     var total = 0.0
     for (row in readTxRows(db, from, to)) {
       if (!countsTowardTotals(row)) continue
-      if (isCreditType(row.type) && row.linkType == "refund") {
+      if (isRefundCredit(row)) {
         val effective = row.linkPartnerId?.let { partnerCategoryId(db, it) } ?: row.categoryId
         if (effective == categoryId) total -= row.amount
         continue
@@ -312,7 +315,7 @@ object WidgetData {
 
     for (row in readTxRows(db, from, to)) {
       if (!countsTowardTotals(row)) continue
-      if (isCreditType(row.type) && row.linkType == "refund") {
+      if (isRefundCredit(row)) {
         val effective = row.linkPartnerId?.let { partnerCategoryId(db, it) } ?: row.categoryId ?: -1
         totals[effective] = (totals[effective] ?: 0.0) - row.amount
         continue

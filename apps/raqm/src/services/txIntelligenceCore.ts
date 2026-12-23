@@ -203,3 +203,35 @@ export function countsTowardTotals(tx: TxRecord): boolean {
   if (tx.linkType === 'self_transfer') return false;
   return true;
 }
+
+export function isRefundCredit(tx: TxRecord): boolean {
+  return isCreditType(tx.type) && (tx.linkType === 'refund' || tx.linkType === 'split_payment');
+}
+
+const isExpenseType = (t: TransactionType) => t === TransactionType.EXPENSE;
+
+/** Counted spend, each refund as a negative row on its own date carrying the refunded expense's category, merchant and account. */
+export function toSpendRows(txs: TxRecord[], isSpend: (t: TransactionType) => boolean = isExpenseType): TxRecord[] {
+  const byId = new Map(txs.map((t) => [t.id, t]));
+  const rows: TxRecord[] = [];
+  for (const tx of txs) {
+    if (tx.deletedAt != null || !countsTowardTotals(tx)) continue;
+    if (isRefundCredit(tx)) {
+      const partner = tx.linkPartnerId != null ? byId.get(tx.linkPartnerId) : undefined;
+      rows.push({
+        ...(partner ?? tx),
+        id: tx.id,
+        type: TransactionType.EXPENSE,
+        amount: -tx.amount,
+        timestamp: tx.timestamp,
+        categoryId: partner?.categoryId ?? tx.categoryId,
+        deletedAt: null,
+        linkSettled: false,
+        linkType: tx.linkType,
+      });
+    } else if (isSpend(tx.type)) {
+      rows.push(tx);
+    }
+  }
+  return rows;
+}
