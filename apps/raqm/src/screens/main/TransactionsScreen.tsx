@@ -437,9 +437,10 @@ export function TransactionsScreen() {
           <MonthSwitcher
             light
             bounds={bounds}
+            startDay={monthStartDay}
             disableNext={disableNextMonth}
             onChange={(direction) =>
-              setRefDate((prev) => new Date(prev.getFullYear(), prev.getMonth() + (direction === 'next' ? 1 : -1), prev.getDate()))
+              setRefDate(new Date(direction === 'next' ? bounds.to + 1 : bounds.from - 1))
             }
           />
         </View>

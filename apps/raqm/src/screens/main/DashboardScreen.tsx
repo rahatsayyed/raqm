@@ -45,7 +45,8 @@ import { getBudgetStatuses } from "../../services/budgets";
 import { getCycleBounds, getDayBounds } from "../../utils/period";
 import { getCycleConfig } from "../../services/cycle";
 import type { MainStackParamList } from "../../navigation/types";
-import { formatAmount } from "../../utils/format";
+import { formatAmount, overByPrefix } from "../../utils/format";
+import { resolveDisplayIncome } from "../../utils/displayIncome";
 import { MaskedValue, MASK_TEXT } from "../../components/MaskedValue";
 import { useHiddenBalanceStore } from "../../store/hiddenBalanceStore";
 import { TopHeader } from "../../components/TopHeader";
@@ -118,6 +119,7 @@ function upcomingLabel(ts: number): string {
 interface HomeMetrics {
   net: number;
   income: number;
+  incomeIsLastMonth: boolean;
   monthSpent: number;
   spentToday: number;
   vsAvgPct: number | null; // today vs daily average, +ve = above average
@@ -138,6 +140,7 @@ interface HomeMetrics {
 const EMPTY_METRICS: HomeMetrics = {
   net: 0,
   income: 0,
+  incomeIsLastMonth: false,
   monthSpent: 0,
   spentToday: 0,
   vsAvgPct: null,
@@ -354,13 +357,11 @@ export function DashboardScreen() {
       const { from, to } = getCycleBounds(now, cycleConfig);
       if (!cancelled) setMonthBounds({ from, to });
 
-      let income = 0;
       const catSpend = new Map<number, number>();
       for (const tx of txs) {
         if (tx.timestamp < from || tx.timestamp > to) continue;
         if (tx.deletedAt) continue;
         if (!countsTowardTotals(tx)) continue;
-        if (isCredit(tx.type) && tx.linkType !== "refund" && tx.linkType !== "split_payment") income += tx.amount;
         if (tx.type === TransactionType.EXPENSE && tx.categoryId != null) {
           catSpend.set(
             tx.categoryId,
@@ -369,6 +370,13 @@ export function DashboardScreen() {
         }
       }
       const monthSpent = spentIn(txs, from, to);
+      const last = getCycleBounds(new Date(from - 1), cycleConfig);
+      const { income, isLastMonth: incomeIsLastMonth } = resolveDisplayIncome(
+        txs,
+        { from, to },
+        last,
+        categories.find((c) => c.name === "Salary")?.id ?? null,
+      );
       const net = income - monthSpent;
 
       const day = getDayBounds(now);
@@ -388,8 +396,6 @@ export function DashboardScreen() {
         monthSpent > 0 ? (monthSpent / daysElapsed) * totalDays : null;
 
       // Same span last cycle: from last period's start, the same number of ms elapsed.
-      const lastRef = new Date(from - DAY_MS);
-      const last = getCycleBounds(lastRef, cycleConfig);
       const lastSpanSpent = spentIn(
         txs,
         last.from,
@@ -451,6 +457,7 @@ export function DashboardScreen() {
         setMetrics({
           net,
           income,
+          incomeIsLastMonth,
           monthSpent,
           spentToday,
           vsAvgPct,
@@ -566,7 +573,8 @@ export function DashboardScreen() {
   );
 
   const currency = txs[0]?.currency ?? "₹";
-  const netIsNegative = metrics.net < 0;
+  const netIsNegative = overByPrefix(metrics.net) !== "";
+  const overSafeToSpend = overByPrefix(metrics.safeToSpend ?? 0) !== "";
 
   // The advisor sentence interpolates the month-spend figure into prose, so it
   // can't host a MaskedValue — substitute the mask text at the string level
@@ -695,7 +703,7 @@ export function DashboardScreen() {
               kind="net"
               value={metrics.net}
               currency={currency}
-              prefix={netIsNegative ? "−" : ""}
+              prefix={overByPrefix(metrics.net)}
               className={`font-mono-medium text-metric-hero ${
                 netIsNegative ? "text-error-muted" : "text-brand-ink"
               }`}
@@ -719,7 +727,7 @@ export function DashboardScreen() {
               direction: "up",
             },
             {
-              label: "Credit",
+              label: metrics.incomeIsLastMonth ? "Last month's income" : "Credit",
               value: (
                 <MaskedValue
                   kind="income"
@@ -769,18 +777,17 @@ export function DashboardScreen() {
               kind="net"
               value={metrics.safeToSpend}
               currency={currency}
-              prefix={metrics.safeToSpend < 0 ? "−" : ""}
+              prefix={overByPrefix(metrics.safeToSpend)}
               className={`font-mono-medium text-metric-hero ${
-                metrics.safeToSpend < 0 ? "text-error-muted" : "text-brand-ink"
+                overSafeToSpend ? "text-error-muted" : "text-brand-ink"
               }`}
             />
-            {metrics.perDaySafeToSpend !== null && (
+            {metrics.perDaySafeToSpend !== null && !overSafeToSpend && (
               <View className="flex-row items-baseline mt-[4px]">
                 <MaskedValue
                   kind="net"
                   value={metrics.perDaySafeToSpend}
                   currency={currency}
-                  prefix={metrics.perDaySafeToSpend < 0 ? "−" : ""}
                   className="font-mono text-supporting-text text-brand-muted"
                 />
                 <Text className="font-inter text-supporting-text text-brand-muted"> /day</Text>

@@ -9,7 +9,8 @@ import {
   type TxRecord,
 } from '../db/database';
 import { countsTowardTotals } from './txIntelligence';
-import { currentCycleBounds } from './cycle';
+import { currentCycleBounds, getCycleConfig } from './cycle';
+import { periodLabelDate, LAST_WORKING_DAY } from '../utils/period';
 import { formatAmount } from '../utils/format';
 import { cleanupOldExports } from '../utils/cacheCleanup';
 
@@ -160,7 +161,9 @@ export async function exportPdf(ref: Date): Promise<void> {
     .filter(t => t.timestamp >= summary.from && t.timestamp <= summary.to)
     .sort((a, b) => a.timestamp - b.timestamp);
 
-  const monthLabel = ref.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+  const cycle = await getCycleConfig();
+  const labelDate = cycle.mode === 'calendar' && cycle.monthStartDay === LAST_WORKING_DAY ? periodLabelDate(summary.from, LAST_WORKING_DAY) : ref;
+  const monthLabel = labelDate.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
   const currency = monthTxs[0]?.currency;
 
   const categoryRowsHtml = summary.topCategories

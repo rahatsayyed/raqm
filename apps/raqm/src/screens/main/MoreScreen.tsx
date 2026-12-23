@@ -20,7 +20,8 @@ import {
 } from '../../db/database';
 import { SmsReader } from '../../native/SmsReader';
 import { getCycleConfig, setCycleMode, setCycleDays } from '../../services/cycle';
-import type { CycleMode } from '../../utils/period';
+import { rescheduleSummaries } from '../../notifications/notifications';
+import { LAST_WORKING_DAY, type CycleMode } from '../../utils/period';
 import {
   BankIcon, BanknoteIcon, RefreshIcon, ExportIcon, TrashIcon,
   GearIcon, InfoIcon, ChevronRightIcon,
@@ -166,6 +167,7 @@ export function MoreScreen() {
     // boundary (they cannot read app_settings without a second SQLite connection).
     // Fire-and-forget: a mirror failure must never fail the user's settings change.
     SmsReader.setMonthStartDay(day).catch(() => {});
+    rescheduleSummaries().catch(() => {});
   };
 
   const initials = useMemo(() => {
@@ -330,7 +332,7 @@ export function MoreScreen() {
         { key: 'cycle-type', label: 'Budget Cycle', Icon: CalendarMonthIcon, meta: cycleMode === 'fixed' ? `Every ${cycleDays} days` : 'Calendar month', onPress: () => setShowCycleTypePicker(true) },
         ...(cycleMode === 'fixed'
           ? [{ key: 'cycle-days', label: 'Cycle Length', Icon: CalendarMonthIcon, meta: `${cycleDays} days`, onPress: () => setEditField('cycleDays') }]
-          : [{ key: 'month-start', label: 'Month Start Date', Icon: CalendarMonthIcon, meta: ordinal(monthStartDay), onPress: () => setShowDayPicker(true) }]),
+          : [{ key: 'month-start', label: 'Month Start Date', Icon: CalendarMonthIcon, meta: monthStartDay === LAST_WORKING_DAY ? 'Last working day' : ordinal(monthStartDay), onPress: () => setShowDayPicker(true) }]),
         { key: 'budgets', label: 'Budgets', Icon: BanknoteIcon, onPress: () => navigation.navigate('Budgets') },
         { key: 'categories', label: 'Categories', Icon: LayersIcon, comingSoon: true },
         { key: 'tags', label: 'Tags', Icon: PinIcon, comingSoon: true },
@@ -571,6 +573,13 @@ export function MoreScreen() {
                 </TouchableOpacity>
               )}
             />
+            <TouchableOpacity
+              className={`py-md px-sm rounded-md mt-sm ${monthStartDay === LAST_WORKING_DAY ? 'bg-primary' : 'bg-surface-container'}`}
+              onPress={() => handleSelectMonthStartDay(LAST_WORKING_DAY)}
+            >
+              <Text className={`font-inter-medium text-body-standard ${monthStartDay === LAST_WORKING_DAY ? 'text-on-primary' : 'text-on-surface'}`}>Last working day</Text>
+              <Text className={`font-inter text-supporting-text ${monthStartDay === LAST_WORKING_DAY ? 'text-on-primary' : 'text-on-surface-variant'}`}>Starts on the previous month's last Mon–Fri</Text>
+            </TouchableOpacity>
           </View>
         </TouchableOpacity>
       </Modal>

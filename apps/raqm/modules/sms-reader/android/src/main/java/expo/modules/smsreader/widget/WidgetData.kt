@@ -79,8 +79,24 @@ object WidgetData {
 
   // --- period math (port of src/utils/period.ts) ---------------------------------------
 
-  /** Port of getMonthBounds(ref, startDay); startDay clamped to 1..28. */
+  private fun lastWorkingDay(now: Long, monthOffset: Int): Calendar = Calendar.getInstance().apply {
+    timeInMillis = now
+    set(Calendar.DAY_OF_MONTH, 1)
+    add(Calendar.MONTH, monthOffset + 1)
+    add(Calendar.DAY_OF_MONTH, -1)
+    while (get(Calendar.DAY_OF_WEEK) == Calendar.SATURDAY || get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY) {
+      add(Calendar.DAY_OF_MONTH, -1)
+    }
+    set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+    set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+  }
+
+  /** Port of getMonthBounds(ref, startDay); startDay is LAST_WORKING_DAY or clamped to 1..28. */
   fun monthBounds(now: Long, startDay: Int): Pair<Long, Long> {
+    if (startDay == MonthStartDay.LAST_WORKING_DAY) {
+      val offset = if (now >= lastWorkingDay(now, 0).timeInMillis) 0 else -1
+      return lastWorkingDay(now, offset).timeInMillis to lastWorkingDay(now, offset + 1).timeInMillis - 1
+    }
     val clamped = startDay.coerceIn(1, 28)
     val ref = Calendar.getInstance().apply { timeInMillis = now }
     val start = Calendar.getInstance().apply {

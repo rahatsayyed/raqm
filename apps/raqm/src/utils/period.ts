@@ -25,13 +25,27 @@ export function getWeekBounds(ref: Date): PeriodBounds {
   return { from: monday.getTime(), to: sunday.getTime() };
 }
 
-/**
- * Custom month-start-day period containing `ref`. `startDay` is clamped to [1, 28].
- * If ref's day-of-month >= startDay: period is [startDay of ref's month, startDay-1 of next month].
- * If ref's day-of-month <  startDay: period is [startDay of prev month, startDay-1 of ref's month].
- * startDay === 1 degenerates to the ordinary calendar month.
- */
+/** Sentinel month_start_day: each cycle starts on the previous month's last Mon-Fri. */
+export const LAST_WORKING_DAY = 0;
+
+function lastWorkingDay(year: number, month: number): Date {
+  const d = new Date(year, month + 1, 0);
+  while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() - 1);
+  return d;
+}
+
+function getLastWorkingDayBounds(ref: Date): PeriodBounds {
+  const y = ref.getFullYear();
+  const m = ref.getMonth();
+  const startM = ref.getTime() >= lastWorkingDay(y, m).getTime() ? m : m - 1;
+  const from = lastWorkingDay(y, startM).getTime();
+  const to = lastWorkingDay(y, startM + 1).getTime() - 1;
+  return { from, to };
+}
+
+/** Month period containing `ref`; `startDay` is LAST_WORKING_DAY or clamped to [1, 28]. */
 export function getMonthBounds(ref: Date, startDay: number): PeriodBounds {
+  if (startDay === LAST_WORKING_DAY) return getLastWorkingDayBounds(ref);
   const clampedStart = Math.min(Math.max(Math.trunc(startDay), 1), 28);
   const y = ref.getFullYear();
   const m = ref.getMonth();
@@ -59,6 +73,21 @@ export function getMonthBounds(ref: Date, startDay: number): PeriodBounds {
   // including the calendar-month case where clampedStart-1 === 0.
   const to = new Date(endY, endM, clampedStart - 1, 23, 59, 59, 999).getTime();
   return { from, to };
+}
+
+/** The month period `offset` periods away from the one containing `ref`. */
+export function shiftMonthBounds(ref: Date, startDay: number, offset: number): PeriodBounds {
+  let bounds = getMonthBounds(ref, startDay);
+  for (let i = 0; i < Math.abs(offset); i++) {
+    bounds = getMonthBounds(new Date(offset < 0 ? bounds.from - 1 : bounds.to + 1), startDay);
+  }
+  return bounds;
+}
+
+/** Date whose month names the period; last-working-day periods are named after the month they mostly cover. */
+export function periodLabelDate(from: number, startDay: number): Date {
+  const d = new Date(from);
+  return startDay === LAST_WORKING_DAY ? new Date(d.getFullYear(), d.getMonth() + 1, 1) : d;
 }
 
 /**

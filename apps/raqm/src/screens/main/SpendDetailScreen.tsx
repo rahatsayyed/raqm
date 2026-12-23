@@ -8,7 +8,7 @@ import { useTxStore } from '../../store/txStore';
 import { getSetting, getAccounts, getCategories, type TxRecord, type Account, type Category } from '../../db/database';
 import { countsTowardTotals } from '../../services/txIntelligence';
 import { getBudgetStatuses, type BudgetStatus } from '../../services/budgets';
-import { getMonthBounds, getDayBounds, getWeekBounds, type PeriodBounds } from '../../utils/period';
+import { getMonthBounds, shiftMonthBounds, getDayBounds, getWeekBounds, type PeriodBounds } from '../../utils/period';
 import { formatAmount } from '../../utils/format';
 import { accountLabel } from '../../utils/accountLabel';
 import { Colors, Spacing } from '../../theme';
@@ -170,9 +170,8 @@ export function SpendDetailScreen({ route, navigation }: MainStackScreenProps<'S
       const span = customRange.to - customRange.from;
       return { from: customRange.from - span, to: customRange.to - span };
     }
-    const prevRefDate = new Date(refDate.getFullYear(), refDate.getMonth() - 1, refDate.getDate());
-    return getMonthBounds(prevRefDate, monthStartDay);
-  }, [dateRangeMode, customRange, refDate, monthStartDay]);
+    return getMonthBounds(new Date(bounds.from - 1), monthStartDay);
+  }, [dateRangeMode, customRange, bounds, monthStartDay]);
 
   const passesFilters = useCallback(
     (tx: TxRecord) => {
@@ -438,9 +437,10 @@ export function SpendDetailScreen({ route, navigation }: MainStackScreenProps<'S
         <View className="mt-md">
           <MonthSwitcher
             bounds={bounds}
+            startDay={monthStartDay}
             disableNext={disableNext}
             onChange={(direction) =>
-              setRefDate((prev) => new Date(prev.getFullYear(), prev.getMonth() + (direction === 'next' ? 1 : -1), prev.getDate()))
+              setRefDate(new Date(direction === 'next' ? bounds.to + 1 : bounds.from - 1))
             }
           />
         </View>
@@ -550,13 +550,12 @@ export function SpendDetailScreen({ route, navigation }: MainStackScreenProps<'S
               label="Last month"
               active={
                 dateRangeMode === 'period' &&
-                bounds.from ===
-                  getMonthBounds(new Date(new Date().getFullYear(), new Date().getMonth() - 1, new Date().getDate()), monthStartDay).from
+                bounds.from === shiftMonthBounds(new Date(), monthStartDay, -1).from
               }
               onPress={() => {
                 setDateRangeMode('period');
                 setCustomRange(null);
-                setRefDate((prev) => new Date(new Date().getFullYear(), new Date().getMonth() - 1, new Date().getDate()));
+                setRefDate(new Date(shiftMonthBounds(new Date(), monthStartDay, -1).from));
                 setActivePreset('lastMonth');
               }}
             />
@@ -568,8 +567,7 @@ export function SpendDetailScreen({ route, navigation }: MainStackScreenProps<'S
                 // months" is expressed as a custom range from 3 months back through now.
                 // Applied immediately on tap — no manual picker for this preset.
                 const now = new Date();
-                const threeBack = new Date(now.getFullYear(), now.getMonth() - 2, now.getDate());
-                const start = getMonthBounds(threeBack, monthStartDay);
+                const start = shiftMonthBounds(now, monthStartDay, -2);
                 const end = getMonthBounds(now, monthStartDay);
                 setDateRangeMode('custom');
                 setCustomRange({ from: start.from, to: end.to });

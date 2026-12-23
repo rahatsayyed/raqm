@@ -7,7 +7,7 @@ import { useTxStore } from '../../store/txStore';
 import { getCategories, getReminders, type Category, type TxRecord, type Reminder } from '../../db/database';
 import { countsTowardTotals } from '../../services/txIntelligence';
 import { detectRecurringDues, mergeDues } from '../../services/dues';
-import { getDayBounds, getCycleBounds, type PeriodBounds, type CycleConfig } from '../../utils/period';
+import { getDayBounds, getCycleBounds, periodLabelDate, LAST_WORKING_DAY, type PeriodBounds, type CycleConfig } from '../../utils/period';
 import { getCycleConfig } from '../../services/cycle';
 import { BriefingHero, NarrativeAdvisor, CategoryShift } from '../../components/analytics';
 import { SectionHeader, TransactionRow, ObligationCard } from '../../components/dashboard';
@@ -288,7 +288,8 @@ export function AnalyticsScreen({ navigation }: MainTabScreenProps<'Analytics'>)
     return [...padding, ...out];
   }, [txs, bounds]);
 
-  const heroLabel = `${new Date().toLocaleDateString('en-IN', { month: 'long' }).toUpperCase()} SPENDING`;
+  const heroDate = cycleConfig.mode === 'calendar' && cycleConfig.monthStartDay === LAST_WORKING_DAY ? periodLabelDate(bounds.from, LAST_WORKING_DAY) : new Date();
+  const heroLabel = `${heroDate.toLocaleDateString('en-IN', { month: 'long' }).toUpperCase()} SPENDING`;
 
   // Recent Activity — same pattern as DashboardScreen: most recent transactions, unfiltered by period.
   const recent = useMemo(() => [...txs].sort((a, b) => b.timestamp - a.timestamp).slice(0, 4), [txs]);

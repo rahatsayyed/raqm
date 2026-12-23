@@ -1,5 +1,6 @@
 import * as Notifications from 'expo-notifications';
 import type { NotificationResponse } from 'expo-notifications';
+import { getMonthBounds } from '../utils/period';
 import type { NavigationContainerRef } from '@react-navigation/native';
 import { getSetting } from '../db/database';
 import type { MainStackParamList } from '../navigation/types';
@@ -201,33 +202,6 @@ export function attachNotificationHandlers(
   };
 }
 
-/**
- * Returns the last calendar day (at local midnight) of the custom month period that
- * contains "now", where a period runs from `startDay` of one month to the day before
- * `startDay` of the next month. E.g. startDay=1 → last day of the current calendar month.
- * startDay=15, today=Jul 20 → period is Jul 15–Aug 14, so this returns Aug 14.
- * startDay=15, today=Jul 10 → period is Jun 15–Jul 14, so this returns Jul 14.
- */
-function lastDayOfPeriod(startDay: number): Date {
-  const clampedStart = Math.min(Math.max(Math.trunc(startDay), 1), 28);
-  const now = new Date();
-
-  let periodStartMonth = now.getMonth();
-  let periodStartYear = now.getFullYear();
-  if (now.getDate() < clampedStart) {
-    periodStartMonth -= 1;
-    if (periodStartMonth < 0) {
-      periodStartMonth = 11;
-      periodStartYear -= 1;
-    }
-  }
-
-  const nextPeriodStart = new Date(periodStartYear, periodStartMonth + 1, clampedStart);
-  const lastDay = new Date(nextPeriodStart.getTime() - 24 * 60 * 60 * 1000);
-  lastDay.setHours(0, 0, 0, 0);
-  return lastDay;
-}
-
 async function cancelIfScheduled(identifier: string): Promise<void> {
   try {
     await Notifications.cancelScheduledNotificationAsync(identifier);
@@ -300,7 +274,7 @@ export async function scheduleSummaries(): Promise<void> {
     (async () => {
       if ((monthlyEnabled ?? '1') !== '1') return;
       const startDay = Number(monthStartDayRaw ?? '1');
-      const fireDate = lastDayOfPeriod(startDay);
+      const fireDate = new Date(getMonthBounds(new Date(), startDay).to);
       fireDate.setHours(20, 0, 0, 0);
       if (fireDate.getTime() <= Date.now()) return;
 

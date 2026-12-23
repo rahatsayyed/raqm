@@ -14,7 +14,7 @@ import {
   getSetting,
 } from '../../db/database';
 import { useTxStore } from '../../store/txStore';
-import { getMonthBounds } from '../../utils/period';
+import { shiftMonthBounds, periodLabelDate } from '../../utils/period';
 import { TransactionType } from '@rahatsayyed/bank-sms-parser';
 import { formatAmount } from '../../utils/format';
 
@@ -90,17 +90,12 @@ export function GroceryScreen({ navigation }: MainStackScreenProps<'Grocery'>) {
         ]);
         setTopItems(freq);
         const groceriesCategoryId = categories.find((c) => c.name === 'Groceries')?.id ?? null;
-        const startDay = Number(startDayStr ?? '1') || 1;
-        const clampedStart = Math.min(28, Math.max(1, startDay));
+        const startDay = startDayStr ? Number(startDayStr) : 1;
         const txs = useTxStore.getState().txs;
         const now = new Date();
         const next: MonthBucket[] = [];
         for (let i = 5; i >= 0; i--) {
-          // ref must sit ON the period's start day — a hardcoded day-1 ref makes
-          // getMonthBounds roll every bucket back a month when start day > 1
-          // (same pattern as AnalyticsScreen's monthly buckets).
-          const ref = new Date(now.getFullYear(), now.getMonth() - i, clampedStart);
-          const { from, to } = getMonthBounds(ref, clampedStart);
+          const { from, to } = shiftMonthBounds(now, startDay, -i);
           const total = txs
             .filter(
               (tx) =>
@@ -111,7 +106,7 @@ export function GroceryScreen({ navigation }: MainStackScreenProps<'Grocery'>) {
                 tx.timestamp <= to,
             )
             .reduce((sum, tx) => sum + tx.amount, 0);
-          next.push({ label: monthLabel(ref), total });
+          next.push({ label: monthLabel(periodLabelDate(from, startDay)), total });
         }
         setBuckets(next);
       })();
