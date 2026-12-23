@@ -66,7 +66,9 @@ export async function detectSubscriptions(txs?: TxRecord[]): Promise<number> {
 export async function matchSplitPayments(): Promise<void> {
   try {
     const txs = await loadTxRecords();
-    const credits = txs.filter((t) => isCreditType(t.type) && t.deletedAt == null);
+    const credits = txs.filter(
+      (t) => isCreditType(t.type) && t.deletedAt == null && t.linkType !== 'loan' && t.linkType !== 'self_transfer',
+    );
 
     const creditsByAmount = new Map<number, TxRecord[]>();
     for (const credit of credits) {

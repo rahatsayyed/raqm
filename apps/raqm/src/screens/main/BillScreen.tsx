@@ -165,7 +165,7 @@ export function BillScreen({ navigation, route }: MainStackScreenProps<'Bill'>) 
     const used = new Set(await getBillLinkedTxIds());
     setCandidates(
       txs
-        .filter((t) => t.type === TransactionType.EXPENSE && !used.has(t.id) && Math.abs(t.timestamp - bill.dueDate) <= LINK_WINDOW_MS)
+        .filter((t) => t.type === TransactionType.EXPENSE && t.linkType !== 'loan' && !used.has(t.id) && Math.abs(t.timestamp - bill.dueDate) <= LINK_WINDOW_MS)
         .sort((a, b) =>
           Math.abs(a.amount - bill.amount) - Math.abs(b.amount - bill.amount) ||
           Math.abs(a.timestamp - bill.dueDate) - Math.abs(b.timestamp - bill.dueDate))

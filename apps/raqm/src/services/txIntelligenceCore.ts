@@ -196,12 +196,12 @@ export function isDuplicateSms(
 }
 
 /**
- * THE canonical totals filter (contract §3). Excludes settled links and self-transfers.
+ * THE canonical totals filter (contract §3). Excludes settled links, self-transfers and loans.
  * Refund credits are NOT excluded here — the caller nets them against expense (see Task 6).
  */
 export function countsTowardTotals(tx: TxRecord): boolean {
   if (tx.linkSettled) return false;
-  if (tx.linkType === 'self_transfer') return false;
+  if (tx.linkType === 'self_transfer' || tx.linkType === 'loan') return false;
   return true;
 }
 

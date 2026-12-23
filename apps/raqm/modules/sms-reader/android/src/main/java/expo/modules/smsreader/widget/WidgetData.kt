@@ -205,9 +205,9 @@ object WidgetData {
     return rows
   }
 
-  /** Port of countsTowardTotals(tx): !linkSettled && linkType !== 'self_transfer'. */
+  /** Port of countsTowardTotals(tx): not settled, not a self transfer, not a loan. */
   private fun countsTowardTotals(row: TxRow): Boolean =
-    !row.linkSettled && row.linkType != "self_transfer"
+    !row.linkSettled && row.linkType != "self_transfer" && row.linkType != "loan"
 
   private fun isCreditType(type: String): Boolean = type == "INCOME" || type == "CREDIT"
 
@@ -223,7 +223,7 @@ object WidgetData {
       db.rawQuery(
         """SELECT category_id FROM transactions
            WHERE id = ? AND deleted_at IS NULL AND IFNULL(link_settled, 0) = 0
-             AND IFNULL(link_type, '') != 'self_transfer'""",
+             AND IFNULL(link_type, '') NOT IN ('self_transfer', 'loan')""",
         arrayOf(partnerId.toString()),
       ).use { c -> if (c.moveToFirst()) Partner(if (c.isNull(0)) null else c.getInt(0)) else null }
     } catch (e: Exception) {

@@ -25,7 +25,7 @@ export interface DueItem {
 export function detectRecurringDues(txs: TxRecord[], futureWindowMs: number): DueItem[] {
   const byMerchant = new Map<string, TxRecord[]>();
   for (const tx of txs) {
-    if (!tx.recurring || !tx.merchant || tx.deletedAt) continue;
+    if (!tx.recurring || !tx.merchant || tx.deletedAt || tx.linkType === 'loan' || tx.linkType === 'self_transfer') continue;
     const key = tx.merchant.trim().toLowerCase();
     if (!byMerchant.has(key)) byMerchant.set(key, []);
     byMerchant.get(key)!.push(tx);

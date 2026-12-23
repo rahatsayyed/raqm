@@ -69,6 +69,8 @@ export type MainStackParamList = {
   GPayPdfImport: undefined;
   Grocery: undefined;
   DuesReminders: undefined;
+  // txId: record an existing transaction as money lent, borrowed or repaid
+  Loans: { txId?: number } | undefined;
   // name/amount/dueDate prefill a new bill from a detected recurring charge
   Bill: { reminderId?: number; name?: string; amount?: number; dueDate?: number } | undefined;
   // returnTo: set when SplitCreateScreen's "+ Create new circle" button opens

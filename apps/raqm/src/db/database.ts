@@ -12,6 +12,7 @@ import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js';
 import type { BackupCell, BackupTables, DbSchema } from '../services/backup/codec';
 import { accountKey, sortByAccountOrder } from '../utils/accountOrder';
 import { nextDueDate, type BillFrequency } from '../services/billMath';
+import { isMoneyOut, type LoanEntry, type LoanKind } from '../services/loanMath';
 
 
 // Older manual credit-to-expense links were never netted
@@ -854,6 +855,30 @@ async function runMigrations(database: SQLite.SQLiteDatabase): Promise<void> {
       throw e;
     }
   }
+
+  if (current < 30) {
+    await database.runAsync(`BEGIN`);
+    try {
+      await database.runAsync(
+        `CREATE TABLE IF NOT EXISTS loan_entries (
+           id INTEGER PRIMARY KEY AUTOINCREMENT,
+           person TEXT NOT NULL,
+           kind TEXT NOT NULL,
+           amount REAL NOT NULL,
+           currency TEXT NOT NULL,
+           date INTEGER NOT NULL,
+           tx_id INTEGER UNIQUE,
+           note TEXT,
+           created_at INTEGER NOT NULL
+         )`,
+      );
+      await database.runAsync(`INSERT INTO schema_migrations VALUES (30)`);
+      await database.runAsync(`COMMIT`);
+    } catch (e) {
+      await database.runAsync(`ROLLBACK`);
+      throw e;
+    }
+  }
 }
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -922,7 +947,7 @@ export interface TxRecord {
   deletedAt: number | null;
   recurring: boolean;
   isManual: boolean;
-  linkType: 'manual' | 'self_transfer' | 'refund' | 'split_payment' | null;
+  linkType: 'manual' | 'self_transfer' | 'refund' | 'split_payment' | 'loan' | null;
   linkPartnerId: number | null;
   linkSettled: boolean;
   isSplitChild: boolean;
@@ -3457,6 +3482,7 @@ export async function splitTx(
   const parent = await getTxById(parentId);
   if (!parent) throw new Error(`splitTx: parent ${parentId} not found`);
   if (parent.deletedAt != null) throw new Error('This transaction was already split or deleted');
+  if (parent.linkType === 'loan') throw new Error('Remove this transaction from Loans first');
   if (parts.length === 0) throw new Error(`splitTx: parts array is empty`);
   const partsSum = parts.reduce((s, p) => s + p.amount, 0);
   if (Math.abs(partsSum - parent.amount) > 0.01) {
@@ -3533,6 +3559,7 @@ export async function mergeTxs(ids: number[], merchant: string): Promise<number>
   if (txs.some(t => t.deletedAt != null)) {
     throw new Error('These transactions were already merged or deleted');
   }
+  if (txs.some(t => t.linkType === 'loan')) throw new Error('Remove the loan transaction from Loans first');
 
   const hasDebit = txs.some((t) => isDebitType(t.type));
   const hasCredit = txs.some((t) => isCreditType(t.type));
@@ -3678,6 +3705,7 @@ export async function linkTxs(
   const b = await getTxById(bId);
   if (!a) throw new Error(`linkTxs: transaction ${aId} not found`);
   if (!b) throw new Error(`linkTxs: transaction ${bId} not found`);
+  if (a.linkType === 'loan' || b.linkType === 'loan') throw new Error('A loan transaction cannot be linked');
 
   // A hand-linked income no bigger than the expense is a refund, so every total nets it
   const isRefund = (credit: TxRecord, debit: TxRecord) =>
@@ -3719,7 +3747,7 @@ export async function linkTxs(
 
 export async function unlinkTxs(aId: number): Promise<void> {
   const a = await getTxById(aId);
-  if (!a) return;
+  if (!a || a.linkType === 'loan') return;
   const database = await getDb();
   await database.runAsync('BEGIN');
   try {
@@ -4975,6 +5003,97 @@ export async function payBill(
     );
     await database.runAsync('COMMIT');
     return true;
+  } catch (e) {
+    await database.runAsync('ROLLBACK');
+    throw e;
+  }
+}
+
+// ── Loans ──────────────────────────────────────────────────────────────────
+
+export const LOAN_TAG = 'loan';
+
+export async function getLoanEntries(): Promise<LoanEntry[]> {
+  const database = await getDb();
+  const rows = await database.getAllAsync<Record<string, unknown>>(
+    `SELECT * FROM loan_entries ORDER BY date DESC, id DESC`,
+  );
+  return rows.map((r) => ({
+    id: r.id as number,
+    person: r.person as string,
+    kind: r.kind as LoanKind,
+    amount: r.amount as number,
+    currency: r.currency as string,
+    date: r.date as number,
+    txId: (r.tx_id as number | null) ?? null,
+    note: (r.note as string | null) ?? null,
+  }));
+}
+
+/** A linked or cash-recorded transaction is marked 'loan' so it is neither spend nor income. */
+export async function addLoanEntry(input: {
+  person: string;
+  kind: LoanKind;
+  amount: number;
+  currency: string;
+  date: number;
+  note?: string | null;
+  txId?: number | null;
+  recordCash?: boolean;
+}): Promise<void> {
+  if (!input.person.trim() || !(input.amount > 0)) throw new Error('Enter a person and a valid amount');
+  const database = await getDb();
+  await database.runAsync('BEGIN');
+  try {
+    let txId = input.txId ?? null;
+    if (txId != null) {
+      const tx = await getTxById(txId);
+      if (!tx || tx.deletedAt != null) throw new Error('That transaction no longer exists');
+      if (tx.linkType != null || tx.linkPartnerId != null) throw new Error('That transaction is already linked');
+      if (isMoneyOut(input.kind) !== isDebitType(tx.type)) throw new Error('That transaction moved money the other way');
+      const usage = await getSplitUsageForTx(txId);
+      if (usage.length > 0) throw new Error('That transaction is part of a split; settle it there');
+    } else if (input.recordCash) {
+      txId = await insertTx({
+        amount: input.amount,
+        type: isMoneyOut(input.kind) ? TransactionType.EXPENSE : TransactionType.INCOME,
+        merchant: input.person.trim(),
+        bankName: CASH_ACCOUNT,
+        timestamp: input.date,
+        currency: input.currency,
+        tags: [LOAN_TAG],
+        isManual: true,
+      });
+    }
+    if (txId != null) await database.runAsync(`UPDATE transactions SET link_type = 'loan' WHERE id = ?`, txId);
+    await database.runAsync(
+      `INSERT INTO loan_entries (person, kind, amount, currency, date, tx_id, note, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [input.person.trim(), input.kind, input.amount, input.currency, input.date, txId, input.note ?? null, Date.now()],
+    );
+    await database.runAsync('COMMIT');
+  } catch (e) {
+    await database.runAsync('ROLLBACK');
+    throw e;
+  }
+}
+
+/** Unmarks a linked transaction, or soft-deletes the cash row Raqm made for the entry. */
+export async function removeLoanEntry(id: number): Promise<void> {
+  const database = await getDb();
+  await database.runAsync('BEGIN');
+  try {
+    const entry = await database.getFirstAsync<{ tx_id: number | null }>(`SELECT tx_id FROM loan_entries WHERE id = ?`, id);
+    const tx = entry?.tx_id != null ? await getTxById(entry.tx_id) : null;
+    if (tx) {
+      if (tx.isManual && tx.bankName === CASH_ACCOUNT && tx.tags.includes(LOAN_TAG)) {
+        await database.runAsync(`UPDATE transactions SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL`, [Date.now(), tx.id]);
+      } else {
+        await database.runAsync(`UPDATE transactions SET link_type = NULL WHERE id = ? AND link_type = 'loan'`, tx.id);
+      }
+    }
+    await database.runAsync(`DELETE FROM loan_entries WHERE id = ?`, id);
+    await database.runAsync('COMMIT');
   } catch (e) {
     await database.runAsync('ROLLBACK');
     throw e;

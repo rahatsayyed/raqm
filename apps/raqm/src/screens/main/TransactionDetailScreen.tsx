@@ -713,7 +713,7 @@ export function TransactionDetailScreen({
             <Switch
               value={countsToward}
               onValueChange={toggleCountsToward}
-              disabled={tx.linkType === "self_transfer"}
+              disabled={tx.linkType === "self_transfer" || tx.linkType === "loan"}
               trackColor={{ false: Colors.surfaceBright, true: Colors.brandGreen }}
               thumbColor={Colors.inkHeadline}
             />
@@ -940,10 +940,15 @@ export function TransactionDetailScreen({
       <ActionsSheet
         visible={actionsVisible}
         onClose={() => setActionsVisible(false)}
-        canSplit={!tx.isSplitChild}
+        canSplit={!tx.isSplitChild && tx.linkType !== 'loan'}
         canLink={!tx.linkType}
         canGroup={tx.groupId == null}
-        canSplitWithFriends={!tx.isSplitChild && !splitUsedAsSource}
+        canSplitWithFriends={!tx.isSplitChild && !splitUsedAsSource && tx.linkType !== 'loan'}
+        canLoan={!tx.linkType && !splitUsedAsSource}
+        onLoan={() => {
+          setActionsVisible(false);
+          navigation.navigate('Loans', { txId: tx.id });
+        }}
         recurring={tx.recurring}
         onSplit={() => {
           setActionsVisible(false);
@@ -1155,8 +1160,10 @@ function ActionsSheet({
   canLink,
   canGroup,
   canSplitWithFriends,
+  canLoan,
   recurring,
   onSplit,
+  onLoan,
   onLink,
   onGroup,
   onSplitWithFriends,
@@ -1169,8 +1176,10 @@ function ActionsSheet({
   canLink: boolean;
   canGroup: boolean;
   canSplitWithFriends: boolean;
+  canLoan: boolean;
   recurring: boolean;
   onSplit: () => void;
+  onLoan: () => void;
   onLink: () => void;
   onGroup: () => void;
   onSplitWithFriends: () => void;
@@ -1221,6 +1230,17 @@ function ActionsSheet({
             <PeopleIcon color={Colors.brandMuted} size={24} />
             <Text className="font-inter-medium text-insight-reading text-brand-ink">
               Split with Friends
+            </Text>
+          </TouchableOpacity>
+        )}
+        {canLoan && (
+          <TouchableOpacity
+            className="flex-row items-center gap-md py-md border-b border-brand-line"
+            onPress={onLoan}
+          >
+            <PeopleIcon color={Colors.brandMuted} size={24} />
+            <Text className="font-inter-medium text-insight-reading text-brand-ink">
+              Add to Loans
             </Text>
           </TouchableOpacity>
         )}
