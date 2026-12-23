@@ -167,24 +167,13 @@ export function isUsableReference(reference: string): boolean {
   return (reference.match(/\d/g)?.length ?? 0) >= 12;
 }
 
-/**
- * T13: same amount + same SMS sender within 60 seconds → duplicate.
- * When both sides carry a usable reference (RRN/UTR/UPI ref), that's authoritative: a mismatch
- * means these are two *different* real transactions (e.g. two same-amount transfers to
- * the same bank within a minute of each other while testing) even though the amount/sender/
- * time heuristic alone would say "duplicate" — so a differing reference short-circuits to
- * false. A matching reference short-circuits to true regardless of the 60s window.
- */
+/** T13: same type, amount and sender within 60s is a duplicate; two usable references decide on their own. */
 export function isDuplicateSms(
   prev: { amount: number; sender: string; timestamp: number; reference?: string | null; type: TransactionType } | null,
   next: { amount: number; sender: string; timestamp: number; reference?: string | null; type: TransactionType },
 ): boolean {
   if (!prev) return false;
-  // A transfer's two legs (debit from one bank, credit to another) commonly share the same
-  // UPI reference/RRN — matching on reference alone treated the second leg as a duplicate
-  // of the first and silently dropped it, recoverable only via rescan (which uses the
-  // stricter, type-aware isReferenceDuplicate DB check). Requiring the same type here keeps
-  // this a same-sender-resend check, not a same-transfer check.
+  // A transfer's two legs share one UPI reference, so only the same type can be a resend
   if (prev.type !== next.type) return false;
   // Short ids (ATM, terminal) repeat across transactions, so only a full reference is decisive
   if (prev.reference && next.reference && isUsableReference(prev.reference) && isUsableReference(next.reference)) {
@@ -195,10 +184,7 @@ export function isDuplicateSms(
   return Math.abs(next.timestamp - prev.timestamp) <= 60_000;
 }
 
-/**
- * THE canonical totals filter (contract §3). Excludes settled links, self-transfers and loans.
- * Refund credits are NOT excluded here — the caller nets them against expense (see Task 6).
- */
+/** THE canonical totals filter (contract §3): excludes settled links, self-transfers and loans. */
 export function countsTowardTotals(tx: TxRecord): boolean {
   if (tx.linkSettled) return false;
   if (tx.linkType === 'self_transfer' || tx.linkType === 'loan') return false;
