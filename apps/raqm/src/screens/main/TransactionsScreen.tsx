@@ -163,6 +163,8 @@ export function TransactionsScreen() {
     [txs],
   );
 
+  const homeAmounts = useMemo(() => new Map(moneyTxs.map((t) => [t.id, t.amount])), [moneyTxs]);
+
   const selectionTotals = useMemo(() => {
     let expense = 0;
     let income = 0;
@@ -252,9 +254,10 @@ export function TransactionsScreen() {
   const items: ListItem[] = useMemo(() => {
     const dayTotals = new Map<number, number>();
     for (const tx of filtered) {
-      if (!isDebit(tx.type)) continue;
+      const amount = homeAmounts.get(tx.id);
+      if (amount == null || !isDebit(tx.type)) continue;
       const day = startOfDay(tx.timestamp);
-      dayTotals.set(day, (dayTotals.get(day) ?? 0) + tx.amount);
+      dayTotals.set(day, (dayTotals.get(day) ?? 0) + amount);
     }
     // Bucket group members once up front instead of re-filtering `filtered` for every grouped
     // tx encountered below — that was an O(n×groups) rescan, recomputed on every screen push.
@@ -289,7 +292,7 @@ export function TransactionsScreen() {
       }
     }
     return out;
-  }, [filtered]);
+  }, [filtered, homeAmounts]);
 
   const handleRowPress = useCallback((id: number) => {
     if (selectMode) {
@@ -375,7 +378,8 @@ export function TransactionsScreen() {
       );
     }
     if (item.kind === 'group') {
-      const sum = item.members.reduce((s, m) => s + (isDebit(m.type) ? m.amount : -m.amount), 0);
+      // Unconverted foreign rows have no home amount, so they add nothing
+      const sum = item.members.reduce((s, m) => s + (isDebit(m.type) ? 1 : -1) * (homeAmounts.get(m.id) ?? 0), 0);
       const expanded = expandedGroups.has(item.groupId);
       return (
         <View>
@@ -418,7 +422,7 @@ export function TransactionsScreen() {
         onLongPressId={handleRowLongPress}
       />
     );
-  }, [expandedGroups, toggleGroup, currency, categoryNames, selectMode, selected, handleRowPress, handleRowLongPress, accountLabels]);
+  }, [expandedGroups, toggleGroup, currency, categoryNames, selectMode, selected, handleRowPress, handleRowLongPress, accountLabels, homeAmounts]);
 
   const keyExtractor = useCallback((item: ListItem) => item.key, []);
 

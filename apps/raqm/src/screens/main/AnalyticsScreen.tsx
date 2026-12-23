@@ -22,6 +22,7 @@ import { formatAmount } from '../../utils/format';
 import { MaskedValue } from '../../components/MaskedValue';
 import { accountLabel } from '../../utils/accountLabel';
 import { homeCurrency } from '../../utils/homeCurrency';
+import { balanceCurrencies } from '../../services/netWorthMath';
 import { sumByCurrency } from '../../services/netWorthMath';
 
 /** Whether a transaction should be included in analytics at all (soft-deleted rows are always excluded). */
@@ -163,6 +164,7 @@ export function AnalyticsScreen({ navigation }: MainTabScreenProps<'Analytics'>)
       string,
       { bankName: string; last4: string | null; balance: number; currency: string; timestamp: number; monthSpend: number }
     >();
+    const currencyOf = balanceCurrencies(txs, homeCurrency(txs));
     for (const tx of txs) {
       if (tx.isFromCard || tx.balance == null) continue;
       const key = `${tx.bankName}|${tx.accountLast4 ?? ''}`;
@@ -172,7 +174,7 @@ export function AnalyticsScreen({ navigation }: MainTabScreenProps<'Analytics'>)
           bankName: tx.bankName,
           last4: tx.accountLast4,
           balance: tx.balance,
-          currency: tx.accountCurrency ?? tx.currency,
+          currency: currencyOf(tx),
           timestamp: tx.timestamp,
           monthSpend: existing?.monthSpend ?? 0,
         });

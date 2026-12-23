@@ -1,5 +1,6 @@
 // Pure and Node-runnable.
 import { currencySymbol } from '../utils/format';
+import { homeCurrency } from '../utils/homeCurrency';
 
 export interface Holding {
   amount: number;
@@ -36,16 +37,34 @@ export function sumByCurrency(holdings: Holding[], home: string): { total: numbe
   return { total: cents(total), others: [...others.values()] };
 }
 
+const balanceKey = (tx: Pick<BalanceRow, 'bankName' | 'accountLast4'>) => `${tx.bankName}|${tx.accountLast4 ?? ''}`;
+
+/** A balance is in home currency unless the bank says otherwise or the account is mostly foreign. */
+export function balanceCurrencies(txs: BalanceRow[], home: string): (tx: BalanceRow) => string {
+  const byAccount = new Map<string, BalanceRow[]>();
+  for (const tx of txs) {
+    const rows = byAccount.get(balanceKey(tx));
+    if (rows) rows.push(tx);
+    else byAccount.set(balanceKey(tx), [tx]);
+  }
+  return (tx) => {
+    if (tx.accountCurrency) return tx.accountCurrency;
+    const usual = homeCurrency(byAccount.get(balanceKey(tx)) ?? [tx]);
+    return currencySymbol(usual) === currencySymbol(home) ? home : usual;
+  };
+}
+
 /** Latest reported balance per non-card account as of `at`. */
-export function accountBalances(txs: BalanceRow[], at: number): Holding[] {
+export function accountBalances(txs: BalanceRow[], at: number, home: string): Holding[] {
+  const currencyOf = balanceCurrencies(txs, home);
   const latest = new Map<string, BalanceRow>();
   for (const tx of txs) {
     if (tx.isFromCard || tx.balance == null || tx.timestamp > at) continue;
-    const key = `${tx.bankName}|${tx.accountLast4 ?? ''}`;
+    const key = balanceKey(tx);
     const seen = latest.get(key);
     if (!seen || tx.timestamp > seen.timestamp) latest.set(key, tx);
   }
-  return [...latest.values()].map((t) => ({ amount: t.balance as number, currency: t.accountCurrency ?? t.currency }));
+  return [...latest.values()].map((t) => ({ amount: t.balance as number, currency: currencyOf(t) }));
 }
 
 export function latestSnapshot<T extends { date: number }>(snapshots: T[], at: number): T | null {
@@ -73,7 +92,7 @@ export function netWorthSeries(
   const points: { at: number; total: number }[] = [];
   for (let back = months - 1; back >= 0; back--) {
     const at = back === 0 ? now : new Date(ref.getFullYear(), ref.getMonth() - back + 1, 0, 23, 59, 59, 999).getTime();
-    const holdings = [...accountBalances(txs, at), ...investmentValues(investments, at)];
+    const holdings = [...accountBalances(txs, at, home), ...investmentValues(investments, at)];
     if (holdings.length === 0 && points.length === 0) continue;
     points.push({ at, total: sumByCurrency(holdings, home).total });
   }

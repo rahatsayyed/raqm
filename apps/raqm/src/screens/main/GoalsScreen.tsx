@@ -179,7 +179,10 @@ export function GoalsScreen({ navigation }: MainStackScreenProps<'Goals'>) {
                   <View key={c.id} className="flex-row items-center justify-between gap-sm py-[8px] border-t border-outline-variant">
                     <Text className="flex-1 font-mono text-label-sm text-on-surface-variant">{shortDate(c.date)}</Text>
                     <Text className="font-mono-medium text-body-sm text-on-surface">{signed(c.amount, goal.currency)}</Text>
-                    <TouchableOpacity hitSlop={8} onPress={() => guard(() => removeGoalContribution(c.id))}>
+                    <TouchableOpacity hitSlop={8} onPress={() => Alert.alert('Remove this entry?', 'This cannot be undone.', [
+                      { text: 'Cancel', style: 'cancel' },
+                      { text: 'Remove', style: 'destructive', onPress: () => guard(() => removeGoalContribution(c.id)) },
+                    ])}>
                       <Text className="font-inter text-label-sm text-error">Remove</Text>
                     </TouchableOpacity>
                   </View>

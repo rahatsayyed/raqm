@@ -91,7 +91,8 @@ export function GroceryScreen({ navigation }: MainStackScreenProps<'Grocery'>) {
         setTopItems(freq);
         const groceriesCategoryId = categories.find((c) => c.key === 'Groceries')?.id ?? null;
         const startDay = startDayStr ? Number(startDayStr) : 1;
-        const txs = useTxStore.getState().txs;
+        // Converted to home currency; foreign rows without a rate are left out
+        const txs = useTxStore.getState().moneyTxs;
         const now = new Date();
         const next: MonthBucket[] = [];
         for (let i = 5; i >= 0; i--) {

@@ -4,11 +4,12 @@ import { View, Text, TouchableOpacity, FlatList } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { MainStackScreenProps } from '../../navigation/types';
-import { getCategories, type Category, type TxRecord } from '../../db/database';
+import { getCategories, getMaskRuleForAmount, type Category, type TxRecord } from '../../db/database';
 import { getCycleConfig } from '../../services/cycle';
 import { byTag, byWeekday, cycleTotals, moneyRows, rowsIn, total, type Group } from '../../services/insightsMath';
 import { TransactionRow } from '../../components/dashboard';
-import { MaskedValue } from '../../components/MaskedValue';
+import { MaskedValue, MASK_TEXT } from '../../components/MaskedValue';
+import { useAmountRulesStore } from '../../store/amountRulesStore';
 import { useTxStore } from '../../store/txStore';
 import { useHiddenBalanceStore } from '../../store/hiddenBalanceStore';
 import { getCycleBounds, getDayBounds, type CycleConfig, type PeriodBounds } from '../../utils/period';
@@ -34,8 +35,8 @@ function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () 
   );
 }
 
-const InsightRow = React.memo(function InsightRow({ tx, category, label, onOpen }: {
-  tx: TxRecord; category: string | null; label: string; onOpen: (id: number) => void;
+const InsightRow = React.memo(function InsightRow({ tx, category, label, masked, onOpen }: {
+  tx: TxRecord; category: string | null; label: string; masked: boolean; onOpen: (id: number) => void;
 }) {
   return (
     <TransactionRow
@@ -43,7 +44,7 @@ const InsightRow = React.memo(function InsightRow({ tx, category, label, onOpen 
       categoryName={category}
       dateLabel={shortDate(tx.timestamp)}
       timeLabel={shortDate(tx.timestamp) + ' · ' + shortTime(tx.timestamp)}
-      amountLabel={formatAmount(tx.amount, tx.currency)}
+      amountLabel={masked ? MASK_TEXT : formatAmount(tx.amount, tx.currency)}
       isDebit={(tx.type === 'EXPENSE') && tx.amount >= 0}
       onPress={() => onOpen(tx.id)}
     />
@@ -79,6 +80,9 @@ export function InsightsScreen({ navigation }: MainStackScreenProps<'Insights'>)
   const currency = homeCurrency(txs);
   const hideExpense = useHiddenBalanceStore((s) => s.hidden.expense || !s.hydrated);
   const hideIncome = useHiddenBalanceStore((s) => s.hidden.income || !s.hydrated);
+  const maskRules = useAmountRulesStore((s) => s.maskRules);
+  const rulesHydrated = useAmountRulesStore((s) => s.hydrated);
+  const hydrateRules = useAmountRulesStore((s) => s.hydrate);
   const [config, setConfig] = useState<CycleConfig>({ mode: 'calendar', monthStartDay: 1, days: 30, anchor: Date.now() });
   const [categories, setCategories] = useState<Category[]>([]);
   const [range, setRange] = useState<Range>('cycle');
@@ -89,7 +93,8 @@ export function InsightsScreen({ navigation }: MainStackScreenProps<'Insights'>)
   useFocusEffect(useCallback(() => {
     getCycleConfig().then(setConfig);
     getCategories().then(setCategories);
-  }, []));
+    void hydrateRules();
+  }, [hydrateRules]));
 
   const cycles = useMemo(() => {
     const out = [getCycleBounds(new Date(), config)];
@@ -120,9 +125,14 @@ export function InsightsScreen({ navigation }: MainStackScreenProps<'Insights'>)
       tx={item}
       category={item.categoryId != null ? categoryNames.get(item.categoryId) ?? null : null}
       label={item.merchantDisplay || accountLabel(item.bankName, item.accountLast4, accountLabels)}
+      masked={
+        (item.type === 'INCOME' || item.type === 'CREDIT' ? hideIncome : hideExpense) ||
+        !rulesHydrated ||
+        !!getMaskRuleForAmount(item.amount, maskRules)
+      }
       onOpen={openTx}
     />
-  ), [categoryNames, accountLabels, openTx]);
+  ), [categoryNames, accountLabels, openTx, hideIncome, hideExpense, rulesHydrated, maskRules]);
 
   const selectRange = (next: Range) => { setRange(next); setDrill((d) => (d?.kind === 'cycle' ? d : null)); };
   const toggle = (next: NonNullable<Drill>) =>

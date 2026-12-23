@@ -40,7 +40,7 @@ export function NetWorthScreen({ navigation }: MainStackScreenProps<'NetWorth'>)
   const { total, others, series } = useMemo(() => {
     const now = Date.now();
     return {
-      ...sumByCurrency([...accountBalances(txs, now), ...investmentValues(investments, now)], currency),
+      ...sumByCurrency([...accountBalances(txs, now, currency), ...investmentValues(investments, now)], currency),
       series: netWorthSeries(txs, investments, currency, now).map((p) => ({
         label: new Date(p.at).toLocaleDateString('en-IN', { month: 'narrow' }),
         value: p.total,
@@ -164,7 +164,10 @@ export function NetWorthScreen({ navigation }: MainStackScreenProps<'NetWorth'>)
                   <View key={s.id} className="flex-row items-center justify-between gap-sm py-[8px] border-t border-outline-variant">
                     <Text className="flex-1 font-mono text-label-sm text-on-surface-variant">{shortDate(s.date)}</Text>
                     <Text className="font-mono-medium text-body-sm text-on-surface">{formatAmount(s.value, item.currency)}</Text>
-                    <TouchableOpacity hitSlop={8} onPress={() => guard(() => removeInvestmentSnapshot(s.id))}>
+                    <TouchableOpacity hitSlop={8} onPress={() => Alert.alert('Remove this value?', 'This cannot be undone.', [
+                      { text: 'Cancel', style: 'cancel' },
+                      { text: 'Remove', style: 'destructive', onPress: () => guard(() => removeInvestmentSnapshot(s.id)) },
+                    ])}>
                       <Text className="font-inter text-label-sm text-error">Remove</Text>
                     </TouchableOpacity>
                   </View>

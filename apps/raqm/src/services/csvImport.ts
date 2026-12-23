@@ -103,8 +103,8 @@ export function readCsvTable(text: string): CsvTable {
 export function parseAmount(raw: string): number | null {
   let s = raw.trim();
   if (!s) return null;
-  let negative = /\bdr\.?$/i.test(s) || /^\(.*\)$/.test(s);
-  s = s.replace(/\b(rs|inr|cr|dr)\b\.?/gi, '').replace(/[^0-9.\-]/g, '');
+  let negative = /(^|[^a-z])dr\.?$/i.test(s) || /^\(.*\)$/.test(s);
+  s = s.replace(/(rs|inr|cr|dr)(?![a-z])\.?/gi, '').replace(/[^0-9.\-]/g, '');
   if (s.startsWith('-')) {
     negative = true;
     s = s.slice(1);

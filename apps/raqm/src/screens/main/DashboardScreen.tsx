@@ -70,6 +70,7 @@ import {
 import { AccountLiquidityCard } from "../../components/AccountLiquidityCard";
 import { RefreshAccountSheet } from "../../components/RefreshAccountSheet";
 import { homeCurrency } from '../../utils/homeCurrency';
+import { balanceCurrencies } from '../../services/netWorthMath';
 import { homeValue } from '../../services/fx';
 import { getFxRates } from '../../services/money';
 import { UnconvertedNote } from '../../components/UnconvertedNote';
@@ -532,6 +533,7 @@ export function DashboardScreen() {
         monthSpend: number;
       }
     >();
+    const currencyOf = balanceCurrencies(txs, homeCurrency(txs));
     for (const tx of txs) {
       if (tx.isFromCard || tx.balance == null) continue;
       const key = `${tx.bankName}|${tx.accountLast4 ?? ""}`;
@@ -541,7 +543,7 @@ export function DashboardScreen() {
           bankName: tx.bankName,
           last4: tx.accountLast4,
           balance: tx.balance,
-          currency: tx.accountCurrency ?? tx.currency,
+          currency: currencyOf(tx),
           timestamp: tx.timestamp,
           monthSpend: existing?.monthSpend ?? 0,
         });
