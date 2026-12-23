@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 npm-workspaces monorepo for **Raqm**, a private, on-device personal finance tracker (Android-only, Expo). Two workspaces:
 
-- `apps/raqm` — the Expo app (SDK 56, React Native 0.85, New Architecture, TypeScript). This is where nearly all work happens.
+- `apps/raqm` — the Expo app (SDK 57, React Native 0.86, New Architecture, TypeScript). This is where nearly all work happens.
 - `packages/bank-sms-parser` (`@rahatsayyed/bank-sms-parser`) — standalone TS parser for 120+ bank SMS formats. Has its own jest suite.
 
 `docs/superpowers/specs/2026-07-02-raqm-v0-design.md` is the v0 spec (includes the manual verification checklist); `docs/superpowers/plans/` holds the implementation plans and the cross-plan interface contract (`...-shared-interfaces.md`). `FEATURE.md` is the feature roadmap — note its "WatermelonDB/Supabase" pipeline sketch is aspirational; the real implementation is expo-sqlite with no sync. `PLAN.md`, `SCREENS.md`, and `MORE.md` at the repo root are early planning docs from before the v0 spec existed — treat `docs/superpowers/specs/` and the current code as the source of truth when they disagree.
@@ -25,7 +25,7 @@ cd packages/bank-sms-parser && npx jest path/to/test # single parser test
 
 The app itself has **no test runner**. The working convention: `tsc --noEmit` after every change + manual device verification against the spec's checklist. Pure logic can be sanity-checked with throwaway scripts run via `npx tsx` (tsx is a devDependency).
 
-Expo API surface changed significantly in SDK 56 — check https://docs.expo.dev/versions/v56.0.0/ before writing Expo-API code (e.g. expo-file-system is the class-based `File`/`Paths` API; `expo-notifications` `channelId` lives on triggers, not content; RN 0.85 dropped `StyleSheet.absoluteFillObject`).
+Expo API surface changed significantly in SDK 56 and 57 — check https://docs.expo.dev/versions/v57.0.0/ before writing Expo-API code (e.g. expo-file-system is the class-based `File`/`Paths` API; `expo-notifications` `channelId` lives on triggers, not content; RN 0.85 dropped `StyleSheet.absoluteFillObject`).
 
 ## Architecture (apps/raqm)
 

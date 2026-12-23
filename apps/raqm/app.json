@@ -39,6 +39,7 @@
     },
     "plugins": [
       "expo-font",
+      "./plugins/withNoMlKitTelemetry",
       "@react-native-community/datetimepicker",
       [
         "expo-navigation-bar",

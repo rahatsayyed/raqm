@@ -1119,12 +1119,17 @@ export async function dumpTables(): Promise<BackupTables> {
   return tables;
 }
 
+// Live intake waits on this so it cannot join the open restore transaction.
+let restoreGate: Promise<void> = Promise.resolve();
+
 /** Replaces every user table in one transaction; callers must run assertFitsSchema first. */
 export async function replaceAllTables(tables: BackupTables): Promise<void> {
   const database = await getDb();
   const { columns } = await getDbSchema();
-  await database.runAsync('BEGIN');
+  let openGate = () => {};
+  restoreGate = new Promise((resolve) => { openGate = resolve; });
   try {
+    await database.runAsync('BEGIN');
     await database.runAsync('PRAGMA defer_foreign_keys = ON');
     for (const table of Object.keys(columns)) {
       await database.runAsync(`DELETE FROM ${quoteIdent(table)}`);
@@ -1157,6 +1162,8 @@ export async function replaceAllTables(tables: BackupTables): Promise<void> {
   } catch (e) {
     await database.runAsync('ROLLBACK');
     throw e;
+  } finally {
+    openGate();
   }
   cachedSalaryCategoryId = undefined;
   categoryIdByNameCache.clear();
@@ -1663,6 +1670,7 @@ async function findTxByReference(
   type: TransactionType,
   timestamp: number,
 ): Promise<{ id: number; merchant: string | null } | null> {
+  if (!isUsableReference(reference)) return null;
   const database = await getDb();
   const row = await database.getFirstAsync<{ id: number; merchant: string | null }>(
     `SELECT id, merchant FROM transactions
@@ -1670,7 +1678,6 @@ async function findTxByReference(
      LIMIT 1`,
     reference,
     amount,
-  if (!isUsableReference(reference)) return null;
     type,
     timestamp,
     REFERENCE_DUP_WINDOW_MS,
@@ -1767,6 +1774,7 @@ export async function insertParsedTx(
   tx: ParsedTransaction,
   source: TxSource = 'sms',
 ): Promise<{ id: number; merged: boolean } | null> {
+  await restoreGate;
   if (tx.reference && (await isReferenceDuplicate(tx.reference, tx.amount, tx.type, tx.timestamp))) {
     return null;
   }
