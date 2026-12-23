@@ -10,6 +10,7 @@ import { getReminders, addReminder, deleteReminder, getSplits, getSplitParticipa
 import { cardDues, detectRecurringDues, mergeDues, splitDues, type DueItem } from '../../services/dues';
 import { formatAmount } from '../../utils/format';
 import { TrashIcon, PeopleIcon } from '../../components/TabIcon';
+import { homeCurrency } from '../../utils/homeCurrency';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const FUTURE_WINDOW_MS = 90 * DAY_MS;
@@ -24,7 +25,7 @@ function dueLabel(ts: number): string {
 
 export function DuesRemindersScreen({ navigation }: MainStackScreenProps<'DuesReminders'>) {
   const txs = useTxStore((s) => s.txs);
-  const currency = txs[0]?.currency ?? '₹';
+  const currency = homeCurrency(txs);
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [splits, setSplits] = useState<Split[]>([]);
   const [participantsBySplit, setParticipantsBySplit] = useState<Map<number, SplitParticipant[]>>(new Map());

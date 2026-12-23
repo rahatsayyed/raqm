@@ -64,6 +64,7 @@ import {
 } from "../../components/dashboard";
 import { AccountLiquidityCard } from "../../components/AccountLiquidityCard";
 import { RefreshAccountSheet } from "../../components/RefreshAccountSheet";
+import { homeCurrency } from '../../utils/homeCurrency';
 
 const GROCERY_KEYWORDS = /grocer|bigbasket|blinkit|zepto|dmart|instamart/i;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -585,7 +586,7 @@ export function DashboardScreen() {
     [categories],
   );
 
-  const currency = txs[0]?.currency ?? "₹";
+  const currency = homeCurrency(txs);
   const netIsNegative = overByPrefix(metrics.net) !== "";
   const overSafeToSpend = overByPrefix(metrics.safeToSpend ?? 0) !== "";
 

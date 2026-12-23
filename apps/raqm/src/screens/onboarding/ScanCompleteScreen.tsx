@@ -16,6 +16,7 @@ import { AccountLiquidityCard } from '../../components/AccountLiquidityCard';
 import { Icon } from '../../components/Icon';
 import { useOnbColors } from '../../theme/onboardingColors';
 import { cn } from '../../utils/cn';
+import { homeCurrency } from '../../utils/homeCurrency';
 
 // Account-grouping shape, carried over from the now-merged AccountSelectionScreen
 // (item 6 of the fix list — that screen's own route is no longer navigated to).
@@ -69,7 +70,7 @@ export function ScanCompleteScreen({ navigation }: OnboardingScreenProps<'ScanCo
   const [categorySpend, setCategorySpend] = useState<Record<string, number>>({});
   const [totalSpend, setTotalSpend] = useState(0);
   const [prevMonthSpend, setPrevMonthSpend] = useState<number | null>(null);
-  const currency = transactions[0]?.currency ?? '₹';
+  const currency = homeCurrency(transactions);
 
   // Root-cause fix (set 5): the old code summed `transactions` (the raw, un-deduped,
   // un-filtered scan output — every type, every date the scan covered) for the

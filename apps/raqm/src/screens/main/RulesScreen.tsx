@@ -20,6 +20,7 @@ import { formatAmount } from '../../utils/format';
 import { Colors, Spacing } from '../../theme';
 import { TrashIcon } from '../../components/TabIcon';
 import { KeyboardAwareScrollView } from '../../components/KeyboardAwareScrollView';
+import { homeCurrency } from '../../utils/homeCurrency';
 
 type Section = 'category' | 'word_match' | 'merchant' | 'amount' | 'privacy';
 
@@ -62,7 +63,7 @@ export function RulesScreen({ navigation, route }: MainStackScreenProps<'Rules'>
   const [privacyHide, setPrivacyHide] = useState(false);
   const [privacyExclude, setPrivacyExclude] = useState(false);
   const [loaded, setLoaded] = useState(false);
-  const currency = useTxStore((s) => s.txs[0]?.currency);
+  const currency = useTxStore((s) => homeCurrency(s.txs));
   const refreshTxs = useTxStore((s) => s.refresh);
 
   const load = useCallback(async () => {

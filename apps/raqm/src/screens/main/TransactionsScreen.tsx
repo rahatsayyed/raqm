@@ -22,6 +22,7 @@ import {
 import {
   iconForCategoryName, FALLBACK_CATEGORY_ICON, type CategoryIconComponent,
 } from '../../constants/categories';
+import { homeCurrency } from '../../utils/homeCurrency';
 
 const DAY_MS = 86_400_000;
 
@@ -142,7 +143,7 @@ export function TransactionsScreen() {
     }
   }, [route.params?.initialQuery, route.params?.focusSearch, navigation]);
 
-  const currency = txs[0]?.currency ?? '₹';
+  const currency = homeCurrency(txs);
 
   // BALANCE_UPDATE rows are ₹0 internal bookkeeping markers (manual balance corrections /
   // balance-inquiry SMS) that balanceIntegrity.ts's mismatch detection needs present in the
@@ -351,7 +352,6 @@ export function TransactionsScreen() {
             <TxRow
               key={m.id}
               tx={m}
-              currency={currency}
               categoryName={m.categoryId != null ? categoryNames.get(m.categoryId) ?? null : null}
               bankLabel={accountLabel(m.bankName, m.accountLast4, accountLabels)}
               indent
@@ -367,7 +367,6 @@ export function TransactionsScreen() {
     return (
       <TxRow
         tx={item.tx}
-        currency={currency}
         categoryName={item.tx.categoryId != null ? categoryNames.get(item.tx.categoryId) ?? null : null}
         bankLabel={accountLabel(item.tx.bankName, item.tx.accountLast4, accountLabels)}
         selectMode={selectMode}
@@ -533,10 +532,9 @@ export function TransactionsScreen() {
 }
 
 const TxRow = memo(function TxRow({
-  tx, currency, categoryName, bankLabel, indent, selectMode, selected, onPressId, onLongPressId,
+  tx, categoryName, bankLabel, indent, selectMode, selected, onPressId, onLongPressId,
 }: {
   tx: TxRecord;
-  currency: string;
   categoryName: string | null;
   bankLabel: string;
   indent?: boolean;
@@ -576,7 +574,7 @@ const TxRow = memo(function TxRow({
       <View className="items-end">
         <MaskedTxAmount
           amount={tx.amount}
-          currency={currency}
+          currency={tx.currency}
           scope="list_widgets"
           className={`font-mono text-numeric-sm ${credit ? 'text-brand-green' : 'text-brand-ink'}`}
         />

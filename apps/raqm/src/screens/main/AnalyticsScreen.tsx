@@ -19,6 +19,7 @@ import { MainTabScreenProps, MainStackParamList } from '../../navigation/types';
 import { formatAmount } from '../../utils/format';
 import { MaskedValue } from '../../components/MaskedValue';
 import { accountLabel } from '../../utils/accountLabel';
+import { homeCurrency } from '../../utils/homeCurrency';
 
 /** Whether a transaction should be included in analytics at all (soft-deleted rows are always excluded). */
 function isCounted(tx: TxRecord): boolean {
@@ -51,7 +52,7 @@ function upcomingLabel(ts: number): string {
 
 export function AnalyticsScreen({ navigation }: MainTabScreenProps<'Analytics'>) {
   const { txs, accountLabels } = useTxStore();
-  const currency = txs[0]?.currency ?? '₹';
+  const currency = homeCurrency(txs);
   const [cycleConfig, setCycleConfig] = useState<CycleConfig>({ mode: 'calendar', monthStartDay: 1, days: 30, anchor: Date.now() });
   const [categories, setCategories] = useState<Category[]>([]);
   const [reminders, setReminders] = useState<Reminder[]>([]);
