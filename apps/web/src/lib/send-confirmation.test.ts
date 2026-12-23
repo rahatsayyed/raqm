@@ -24,6 +24,7 @@ describe('sendWaitlistConfirmation', () => {
     const body = JSON.parse(init.body);
     expect(body.to).toEqual(['person@example.com']);
     expect(body.from).toBe('Raqm <hello@raqm.money>');
+    expect(body.html).toContain('/apple-icon');
   });
 
   it('throws when Resend returns a non-ok status', async () => {
