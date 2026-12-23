@@ -1,75 +1,195 @@
-import { BankParserFactory } from '@rahatsayyed/bank-sms-parser';
+import { createParsedTransaction, TransactionType, type ParsedTransaction } from '@rahatsayyed/bank-sms-parser';
 import { useTxStore } from '../store/txStore';
 import { accountLabel } from '../utils/accountLabel';
 import {
+  addNotificationRule,
+  addNotificationSuggestion,
   getMonitoredNotificationPackages,
+  getNotificationRules,
   getNotificationSourceEnabled,
+  insertParsedTx,
   recordUnsupportedNotification,
+  reopenNotificationSuggestion,
+  resolveNotificationSuggestion,
+  type NotificationSuggestion,
 } from '../db/database';
+import { SmsReader, type PendingNotification } from '../native/SmsReader';
+import { postSuggestionNotification } from '../notifications/notifications';
 import { postParsedTxNotification } from './smsProcessing';
+import { appNameFor, parseAppNotification } from './notificationApps';
+import {
+  findAmount,
+  guessDirection,
+  isJunkNotification,
+  isTransactionLike,
+  learnPattern,
+  matchPattern,
+  type Direction,
+} from './notificationText';
+import { runAlertChecks } from './alerts';
 import { logEvent } from './logger';
 
-export interface IncomingNotification {
-  packageName: string;
-  title: string;
-  text: string;
-  timestamp: number;
+export type IncomingNotification = Omit<PendingNotification, 'id'>;
+
+let queue: Promise<void> = Promise.resolve();
+
+async function drain(): Promise<void> {
+  for (const item of await SmsReader.getPendingNotifications()) {
+    try {
+      await processIncomingNotification(item);
+      await SmsReader.ackPendingNotification(item.id);
+    } catch (e) {
+      logEvent('notifsrc.retry_later', e instanceof Error ? e.message : String(e));
+      await SmsReader.failPendingNotification(item.id);
+    }
+  }
 }
 
-/**
- * Single entry point for turning one captured bank/UPI app notification into a stored
- * transaction. Invoked exclusively from the "NotificationBackgroundTask" headless JS task
- * (registered in index.ts), started by RaqmNotificationListenerService via
- * HeadlessSmsTaskService — the same plumbing the SMS path uses, so this works with the
- * app killed.
- *
- * Returns the new transaction's id, or null when nothing was stored: feature off, app not
- * monitored, no parser match (queued for reporting instead), or a cross-source duplicate
- * of an SMS Raqm already has.
- */
-export async function processIncomingNotification(
-  data: IncomingNotification,
-): Promise<number | null> {
-  // Defence in depth — native already filters by the monitored set, but the two stores
-  // (SharedPreferences and app_settings) can drift if a write failed, and the master
-  // toggle lives only on the JS side.
-  if (!(await getNotificationSourceEnabled())) return null;
-  const monitored = await getMonitoredNotificationPackages();
-  if (!monitored.includes(data.packageName)) return null;
+/** Processes everything captured natively; an item is removed only once handled. */
+export function drainNotificationQueue(): Promise<void> {
+  queue = queue.catch(() => {}).then(drain);
+  return queue;
+}
 
-  // Parsers anchor on a single line, and different apps put the transaction sentence in
-  // different places (GPay in the title, PhonePe in the text). Try each separately rather
-  // than concatenating, which would break the anchors.
-  const candidates = [data.text, data.title].map((s) => s.trim()).filter((s) => s.length > 0);
-  let tx = null;
-  for (const candidate of candidates) {
-    tx = BankParserFactory.parse(candidate, data.packageName, data.timestamp);
-    if (tx) break;
+async function appDisplayName(packageName: string): Promise<string> {
+  const known = appNameFor(packageName);
+  if (known) return known;
+  const installed = await SmsReader.getInstalledApps().catch(() => []);
+  return installed.find((a) => a.packageName === packageName)?.appName ?? packageName;
+}
+
+function transactionFrom(
+  fields: Pick<ParsedTransaction, 'amount' | 'merchant' | 'smsBody' | 'sender' | 'timestamp' | 'bankName' | 'currency'>,
+  direction: Direction,
+): ParsedTransaction {
+  return createParsedTransaction({
+    ...fields,
+    type: direction === 'income' ? TransactionType.INCOME : TransactionType.EXPENSE,
+    reference: null,
+    accountLast4: null,
+    balance: null,
+  });
+}
+
+async function matchTaughtFormat(data: IncomingNotification, candidates: string[]): Promise<ParsedTransaction | null> {
+  for (const rule of await getNotificationRules(data.packageName)) {
+    for (const candidate of candidates) {
+      const match = matchPattern(rule.pattern, candidate);
+      if (!match) continue;
+      return transactionFrom(
+        {
+          amount: match.amount,
+          currency: match.currency,
+          merchant: match.merchant ?? rule.merchant,
+          smsBody: candidate,
+          sender: data.packageName,
+          timestamp: data.timestamp,
+          bankName: await appDisplayName(data.packageName),
+        },
+        rule.direction,
+      );
+    }
   }
+  return null;
+}
 
-  if (!tx) {
-    logEvent('notifsrc.parsed', `failed pkg=${data.packageName}`);
-    const appName =
-      BankParserFactory.getParser(data.packageName)?.getBankName() ?? data.packageName;
+async function book(tx: ParsedTransaction): Promise<void> {
+  logEvent('notifsrc.parsed', `success app=${tx.bankName} type=${tx.type}`);
+  const id = await useTxStore.getState().addParsedWithLocation(tx, 'notification');
+  if (id === null) return; // duplicate (incl. cross-source), or a hidden account
+  logEvent('tx.inserted', `txId=${id} source=notification`);
+  const labels = useTxStore.getState().accountLabels;
+  await postParsedTxNotification(id, tx, accountLabel(tx.bankName, tx.accountLast4 ?? null, labels));
+}
+
+/** An unreadable amount becomes a suggestion, never a transaction. */
+async function suggest(data: IncomingNotification, candidates: string[]): Promise<void> {
+  const context = `${data.title}\n${data.body}`;
+  const appName = await appDisplayName(data.packageName);
+
+  if (isTransactionLike(context)) {
     await recordUnsupportedNotification({
       packageName: data.packageName,
       appName,
       title: data.title,
-      text: data.text,
+      text: data.body,
       timestamp: data.timestamp,
     });
-    return null;
   }
 
-  logEvent('notifsrc.parsed', `success app=${tx.bankName} type=${tx.type}`);
+  const body = candidates.find((c) => findAmount(c) != null);
+  if (!body || isJunkNotification(context)) return;
+  const found = findAmount(body)!;
+  const added = await addNotificationSuggestion({
+    packageName: data.packageName,
+    appName,
+    body,
+    amount: found.amount,
+    currency: found.currency,
+    direction: guessDirection(context),
+    timestamp: data.timestamp,
+  });
+  if (added) await postSuggestionNotification(appName).catch(() => {});
+}
 
-  const id = await useTxStore.getState().addParsedWithLocation(tx, 'notification');
-  if (id === null) return null; // duplicate (incl. cross-source), or a hidden account
-  logEvent('tx.inserted', `txId=${id} source=notification`);
+export async function processIncomingNotification(data: IncomingNotification): Promise<void> {
+  // Native filters by the monitored set too, but the two stores can drift
+  if (!(await getNotificationSourceEnabled())) return;
+  if (!(await getMonitoredNotificationPackages()).includes(data.packageName)) return;
 
-  const labels = useTxStore.getState().accountLabels;
-  const bankLabel = accountLabel(tx.bankName, tx.accountLast4 ?? null, labels);
-  await postParsedTxNotification(id, tx, bankLabel);
+  // Parsers anchor on one line and apps differ on where it goes, so try each, fullest first
+  const candidates = [...new Set([data.body, data.text, data.title].map((s) => s.trim()).filter(Boolean))];
 
-  return id;
+  let tx: ParsedTransaction | null = null;
+  for (const candidate of candidates) {
+    tx = parseAppNotification(data.packageName, candidate, data.timestamp);
+    if (tx) break;
+  }
+  tx ??= await matchTaughtFormat(data, candidates);
+
+  if (tx) await book(tx);
+  else await suggest(data, candidates);
+}
+
+export interface SuggestionChoice {
+  amount: number;
+  merchant: string;
+  direction: Direction;
+  remember: boolean;
+}
+
+export type ConfirmResult = 'booked' | 'booked-not-learned' | 'duplicate' | 'gone';
+
+export async function confirmSuggestion(s: NotificationSuggestion, choice: SuggestionChoice): Promise<ConfirmResult> {
+  if (!(await resolveNotificationSuggestion(s.id))) return 'gone';
+  const merchant = choice.merchant.trim() || null;
+  try {
+    const result = await insertParsedTx(
+      transactionFrom(
+        {
+          amount: choice.amount,
+          currency: s.currency,
+          merchant,
+          smsBody: s.body,
+          sender: s.packageName,
+          timestamp: s.timestamp,
+          bankName: s.appName,
+        },
+        choice.direction,
+      ),
+      'notification',
+    );
+    await useTxStore.getState().refresh();
+    if (result === null) return 'duplicate';
+    runAlertChecks(useTxStore.getState().txs);
+  } catch (e) {
+    await reopenNotificationSuggestion(s.id);
+    throw e;
+  }
+
+  if (!choice.remember) return 'booked';
+  const pattern = learnPattern(s.body, merchant);
+  if (!pattern) return 'booked-not-learned';
+  await addNotificationRule(s.packageName, { pattern, direction: choice.direction, merchant });
+  return 'booked';
 }

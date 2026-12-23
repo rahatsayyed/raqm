@@ -1,6 +1,6 @@
 import { requireNativeModule } from 'expo-modules-core';
 import type { EventSubscription } from 'expo-modules-core';
-import type { SmsMessage, InstalledApp, LaunchDeepLink } from './SmsReader.types';
+import type { SmsMessage, InstalledApp, LaunchDeepLink, PendingNotification } from './SmsReader.types';
 
 const native = requireNativeModule('SmsReader');
 
@@ -115,4 +115,21 @@ export function requestVoicePermission(): Promise<boolean> {
 /** On-device ML Kit OCR of a local image; Android only. */
 export function recognizeText(uri: string): Promise<{ text: string; x: number; y: number; h: number }[]> {
   return native.recognizeText(uri);
+}
+
+/** Call only after Raqm posted its own alert for this SMS; lets the SMS app's alert be hidden. */
+export function markSmsAlerted(body: string): Promise<void> {
+  return native.markSmsAlerted(body);
+}
+
+export function getPendingNotifications(): Promise<PendingNotification[]> {
+  return native.getPendingNotifications();
+}
+
+export function ackPendingNotification(id: string): Promise<void> {
+  return native.ackPendingNotification(id);
+}
+
+export function failPendingNotification(id: string): Promise<void> {
+  return native.failPendingNotification(id);
 }

@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, FlatList, TouchableOpacity, TextInput, ActivityIndicator, Switch, Alert } from 'react-native';
-import { BUILT_IN_NOTIFICATION_APPS } from '@rahatsayyed/bank-sms-parser';
 import { MainStackScreenProps } from '../../navigation/types';
 import { Colors } from '../../theme';
 import { BackIcon, SearchIcon } from '../../components/TabIcon';
@@ -10,9 +9,15 @@ import {
   setMonitoredNotificationPackages,
   getNotificationSourceEnabled,
   setNotificationSourceEnabled,
+  getTaughtNotificationPackages,
+  deleteNotificationRules,
 } from '../../db/database';
+import { SUPPORTED_PACKAGES, PARSED_PACKAGES } from '../../services/notificationApps';
 
-const BUILT_IN_PACKAGES = new Set(BUILT_IN_NOTIFICATION_APPS.map((a) => a.packageName));
+function supportLabel(packageName: string): string {
+  if (PARSED_PACKAGES.has(packageName)) return 'Built-in support';
+  return SUPPORTED_PACKAGES.has(packageName) ? 'You confirm each payment' : packageName;
+}
 
 function keyExtractor(app: InstalledApp): string {
   return app.packageName;
@@ -26,14 +31,16 @@ const AppRow = React.memo(function AppRow({
   packageName,
   appName,
   checked,
-  supported,
+  taught,
   onToggle,
+  onForget,
 }: {
   packageName: string;
   appName: string;
   checked: boolean;
-  supported: boolean;
+  taught: boolean;
   onToggle: (packageName: string) => void;
+  onForget: (packageName: string) => void;
 }) {
   return (
     <TouchableOpacity
@@ -44,9 +51,14 @@ const AppRow = React.memo(function AppRow({
       <View className="flex-1 pr-sm">
         <Text className="font-inter text-body-standard text-on-surface" numberOfLines={1}>{appName}</Text>
         <Text className="font-inter text-annotation text-on-surface-variant mt-[2px]" numberOfLines={1}>
-          {supported ? 'Built-in parser' : packageName}
+          {supportLabel(packageName)}
         </Text>
       </View>
+      {taught && (
+        <TouchableOpacity className="pr-md" onPress={() => onForget(packageName)} hitSlop={8}>
+          <Text className="font-inter-semibold text-annotation text-primary">FORGET</Text>
+        </TouchableOpacity>
+      )}
       <View
         className={`w-6 h-6 rounded-sm items-center justify-center border ${
           checked ? 'bg-primary border-primary' : 'border-outline-variant'
@@ -64,8 +76,24 @@ export function NotificationAppsScreen({ navigation }: MainStackScreenProps<'Not
   const [query, setQuery] = useState('');
   const [enabled, setEnabled] = useState(false);
 
+  const [taught, setTaught] = useState<Set<string>>(new Set());
+
   useEffect(() => {
     getNotificationSourceEnabled().then(setEnabled);
+    getTaughtNotificationPackages().then((p) => setTaught(new Set(p)));
+  }, []);
+
+  const handleForget = useCallback((packageName: string) => {
+    Alert.alert('Forget learned messages?', 'Alerts from this app will ask for confirmation again.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Forget',
+        onPress: async () => {
+          await deleteNotificationRules(packageName);
+          setTaught((prev) => new Set([...prev].filter((p) => p !== packageName)));
+        },
+      },
+    ]);
   }, []);
 
   // Turning ON needs Android's notification-listener access (Raqm may already have it — the
@@ -119,7 +147,7 @@ export function NotificationAppsScreen({ navigation }: MainStackScreenProps<'Not
       const initial =
         saved.length > 0
           ? new Set(saved)
-          : new Set(installed.map((a) => a.packageName).filter((p) => BUILT_IN_PACKAGES.has(p)));
+          : new Set(installed.map((a) => a.packageName).filter((p) => SUPPORTED_PACKAGES.has(p)));
 
       setApps(installed);
       setSelected(initial);
@@ -170,11 +198,12 @@ export function NotificationAppsScreen({ navigation }: MainStackScreenProps<'Not
         packageName={item.packageName}
         appName={item.appName}
         checked={selected.has(item.packageName)}
-        supported={BUILT_IN_PACKAGES.has(item.packageName)}
+        taught={taught.has(item.packageName)}
         onToggle={handleToggle}
+        onForget={handleForget}
       />
     ),
-    [selected, handleToggle],
+    [selected, taught, handleToggle, handleForget],
   );
 
   return (
@@ -190,9 +219,9 @@ export function NotificationAppsScreen({ navigation }: MainStackScreenProps<'Not
       </View>
 
       <Text className="font-inter text-annotation text-on-surface-variant mt-xs">
-        Raqm reads transaction notifications only from the apps you check below. Apps with a
-        built-in parser are pre-selected; anything else you add gets queued for reporting
-        until its format is supported.
+        Raqm reads transaction notifications only from the apps you check below. Supported apps
+        are pre-selected. For anything else, amounts wait for your confirmation before they are
+        added. Everything stays on this phone.
       </Text>
 
       <View className="flex-row items-center justify-between py-md mt-sm border-b border-border-subtle">

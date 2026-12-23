@@ -2,7 +2,15 @@ import React, { memo, useCallback, useState } from 'react';
 import { View, Text, FlatList, TouchableOpacity, Alert, Linking } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { MainStackScreenProps } from '../../navigation/types';
-import { getFailedSms, dismissFailedSms, dismissAllFailedSms, type FailedSms } from '../../db/database';
+import {
+  getFailedSms,
+  dismissFailedSms,
+  dismissAllFailedSms,
+  getNotificationSuggestions,
+  type FailedSms,
+  type NotificationSuggestion,
+} from '../../db/database';
+import { formatAmount } from '../../utils/format';
 import { Colors } from '../../theme';
 import { BackIcon } from '../../components/TabIcon';
 import { FEEDBACK_EMAIL } from '../../constants/support';
@@ -50,15 +58,44 @@ const FailedSmsRow = memo(function FailedSmsRow({ id, sender, body, timestamp, o
   );
 });
 
+interface SuggestionRowProps {
+  id: number;
+  appName: string;
+  body: string;
+  amount: number;
+  currency: string;
+  timestamp: number;
+  onReview: (id: number) => void;
+}
+
+const SuggestionRow = memo(function SuggestionRow({ id, appName, body, amount, currency, timestamp, onReview }: SuggestionRowProps) {
+  return (
+    <TouchableOpacity
+      className="bg-surface-container-lowest border border-border-subtle rounded-lg p-md mb-sm"
+      activeOpacity={0.6}
+      onPress={() => onReview(id)}
+    >
+      <Text className="font-inter text-annotation text-on-surface-variant mb-xs">
+        {formatDateTime(timestamp)} · {appName}
+      </Text>
+      <Text className="font-mono text-body-standard text-on-surface mb-xs">{formatAmount(amount, currency)}</Text>
+      <Text className="font-inter text-body-standard text-on-surface" numberOfLines={3}>{body}</Text>
+      <Text className="font-inter-semibold text-annotation text-primary mt-md">CONFIRM</Text>
+    </TouchableOpacity>
+  );
+});
+
 export function NeedsAttentionScreen({ navigation }: MainStackScreenProps<'NeedsAttention'>) {
   const [items, setItems] = useState<FailedSms[]>([]);
+  const [suggestions, setSuggestions] = useState<NotificationSuggestion[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
-      getFailedSms().then((rows) => {
+      Promise.all([getFailedSms(), getNotificationSuggestions()]).then(([rows, pending]) => {
         setItems(rows);
+        setSuggestions(pending);
         setLoaded(true);
       });
     }, []),
@@ -89,6 +126,11 @@ export function NeedsAttentionScreen({ navigation }: MainStackScreenProps<'Needs
     ]);
   }, [busy]);
 
+  const handleReview = useCallback(
+    (suggestionId: number) => navigation.navigate('ConfirmPayment', { suggestionId }),
+    [navigation],
+  );
+
   const renderItem = useCallback(
     ({ item }: { item: FailedSms }) => (
       <FailedSmsRow id={item.id} sender={item.sender} body={item.body} timestamp={item.timestamp} onDismiss={handleDismiss} />
@@ -112,10 +154,26 @@ export function NeedsAttentionScreen({ navigation }: MainStackScreenProps<'Needs
         data={items}
         keyExtractor={keyExtractor}
         renderItem={renderItem}
+        ListHeaderComponent={
+          <View>
+            {suggestions.map((s) => (
+              <SuggestionRow
+                key={s.id}
+                id={s.id}
+                appName={s.appName}
+                body={s.body}
+                amount={s.amount}
+                currency={s.currency}
+                timestamp={s.timestamp}
+                onReview={handleReview}
+              />
+            ))}
+          </View>
+        }
         contentContainerClassName="pb-[32px]"
         showsVerticalScrollIndicator={false}
         ListEmptyComponent={
-          loaded ? (
+          loaded && suggestions.length === 0 ? (
             <View className="pt-[60px] items-center">
               <Text className="font-inter text-body-md text-on-surface-variant text-center">Nothing needs your attention.</Text>
             </View>

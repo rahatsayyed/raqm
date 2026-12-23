@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 import type { EventSubscription } from 'expo-modules-core';
 import * as SmsReaderModule from '../../modules/sms-reader/src/SmsReaderModule';
 
-export type { SmsMessage, InstalledApp } from '../../modules/sms-reader/src/SmsReader.types';
+export type { SmsMessage, InstalledApp, PendingNotification } from '../../modules/sms-reader/src/SmsReader.types';
 
 export const SmsReader = {
   readInbox(fromTimestamp: number, toTimestamp: number) {
@@ -59,6 +59,26 @@ export const SmsReader = {
   setMonitoredNotificationPackages(packages: string[]): Promise<void> {
     if (Platform.OS !== 'android') return Promise.resolve();
     return SmsReaderModule.setMonitoredNotificationPackages(packages);
+  },
+
+  markSmsAlerted(body: string): Promise<void> {
+    if (Platform.OS !== 'android') return Promise.resolve();
+    return SmsReaderModule.markSmsAlerted(body);
+  },
+
+  getPendingNotifications() {
+    if (Platform.OS !== 'android') return Promise.resolve([]);
+    return SmsReaderModule.getPendingNotifications();
+  },
+
+  ackPendingNotification(id: string): Promise<void> {
+    if (Platform.OS !== 'android') return Promise.resolve();
+    return SmsReaderModule.ackPendingNotification(id);
+  },
+
+  failPendingNotification(id: string): Promise<void> {
+    if (Platform.OS !== 'android') return Promise.resolve();
+    return SmsReaderModule.failPendingNotification(id);
   },
 
   getInstalledApps() {

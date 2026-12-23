@@ -37,7 +37,7 @@ interface TxStore {
   refresh: () => Promise<void>;
   add: (input: NewTxInput) => Promise<number>;
   addParsed: (tx: ParsedTransaction) => Promise<void>;
-  addParsedWithLocation: (tx: ParsedTransaction, source?: TxSource) => Promise<number | null>;
+  addParsedWithLocation: (tx: ParsedTransaction, source?: TxSource, onMerged?: () => void) => Promise<number | null>;
   update: (id: number, patch: TxPatch) => Promise<void>;
   remove: (id: number) => Promise<void>;
   restore: (id: number) => Promise<void>;
@@ -84,7 +84,7 @@ export const useTxStore = create<TxStore>((set, get) => ({
     runAlertChecks(get().txs);
   },
 
-  addParsedWithLocation: async (tx, source = 'sms') => {
+  addParsedWithLocation: async (tx, source = 'sms', onMerged) => {
     const state = get();
     const last = state.txs[0]
       ? {
@@ -96,7 +96,8 @@ export const useTxStore = create<TxStore>((set, get) => ({
         }
       : null;
 
-    if (isDuplicateSms(last, { amount: tx.amount, sender: tx.bankName, timestamp: tx.timestamp, reference: tx.reference, type: tx.type })) {
+    // App reposts are filtered natively; two identical app payments are both real
+    if (source !== 'notification' && isDuplicateSms(last, { amount: tx.amount, sender: tx.bankName, timestamp: tx.timestamp, reference: tx.reference, type: tx.type })) {
       return null;
     }
 
@@ -117,6 +118,7 @@ export const useTxStore = create<TxStore>((set, get) => ({
       // above, but this is not a fresh transaction — return null (like a true duplicate) so
       // callers (processIncomingSms/processIncomingNotification) skip posting a duplicate
       // notification and skip self-transfer pairing.
+      onMerged?.();
       return null;
     }
 

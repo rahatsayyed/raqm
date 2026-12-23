@@ -135,6 +135,18 @@ export async function postParseFailureNotification(sender: string): Promise<void
   });
 }
 
+/** An app notification with an amount Raqm could not read; tapping opens Needs attention. */
+export async function postSuggestionNotification(appName: string): Promise<void> {
+  await Notifications.scheduleNotificationAsync({
+    content: {
+      title: 'Confirm a payment?',
+      body: `${appName} sent an alert with an amount. Tap to review it.`,
+      data: { screen: 'NeedsAttention' },
+    },
+    trigger: null,
+  });
+}
+
 /**
  * Wires up the single global notification-response listener — for the notifications actually
  * still posted through expo-notifications (budget alerts, daily/weekly/monthly summaries; see

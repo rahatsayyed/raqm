@@ -3,7 +3,7 @@ import { AppRegistry } from 'react-native';
 
 import App from './App';
 import { processIncomingSms } from './src/services/smsProcessing';
-import { processIncomingNotification } from './src/services/notificationProcessing';
+import { drainNotificationQueue } from './src/services/notificationProcessing';
 
 // Registered regardless of whether any screen is mounted — HeadlessSmsTaskService (native,
 // modules/sms-reader) starts this task on every incoming SMS, including when Android has
@@ -12,14 +12,10 @@ AppRegistry.registerHeadlessTask('SmsBackgroundTask', () => async (data: { body:
   await processIncomingSms(data);
 });
 
-// Started by RaqmNotificationListenerService (via HeadlessSmsTaskService) for every
-// notification posted by an app the user monitors. See notificationProcessing.ts.
-AppRegistry.registerHeadlessTask(
-  'NotificationBackgroundTask',
-  () => async (data: { packageName: string; title: string; text: string; timestamp: number }) => {
-    await processIncomingNotification(data);
-  },
-);
+// Started by RaqmNotificationListenerService; the notifications themselves wait in a native queue.
+AppRegistry.registerHeadlessTask('NotificationBackgroundTask', () => async () => {
+  await drainNotificationQueue();
+});
 
 // registerRootComponent calls AppRegistry.registerComponent('main', () => App);
 // It also ensures that whether you load the app in Expo Go or in a native build,

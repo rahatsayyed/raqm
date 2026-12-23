@@ -24,3 +24,12 @@ export type VoiceErrorCode =
   | 'BUSY'
   | 'UNSUPPORTED'
   | 'ERROR';
+
+export interface PendingNotification {
+  id: string;
+  packageName: string;
+  title: string;
+  body: string;
+  text: string;
+  timestamp: number;
+}

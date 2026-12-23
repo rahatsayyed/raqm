@@ -11,6 +11,7 @@ import { checkSubscriptionNudges } from '../services/subscriptionNudges';
 import { syncCardDueReminders } from '../services/cardDueReminders';
 import { navigationRef } from './navigationRef';
 import { syncDiscoveredAccounts, getSetting } from '../db/database';
+import { drainNotificationQueue } from '../services/notificationProcessing';
 import { initNotifications, attachNotificationHandlers, scheduleSummaries } from '../notifications/notifications';
 import { attachDeepLinkHandler } from './deepLinks';
 import { Colors } from '../theme';
@@ -96,6 +97,8 @@ export function AppNavigator() {
         timed('startup.subscriptionNudges', checkSubscriptionNudges);
         timed('startup.cardDueReminders', syncCardDueReminders);
         useTxStore.getState().refresh();
+        // Retries notifications whose background task failed
+        detached('startup.notificationQueue', drainNotificationQueue);
       } catch (e) {
         logEvent('startup.failed', e instanceof Error ? e.message : String(e));
       } finally {

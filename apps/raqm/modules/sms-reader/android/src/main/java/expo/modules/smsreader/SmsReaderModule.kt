@@ -212,6 +212,27 @@ class SmsReaderModule : Module() {
       MonitoredApps.set(context, packages)
     }
 
+    AsyncFunction("markSmsAlerted") { body: String ->
+      val context = appContext.reactContext ?: return@AsyncFunction
+      SmsAlerts.record(context, body)
+      RaqmNotificationListenerService.dismissAlertedSms()
+    }
+
+    AsyncFunction("getPendingNotifications") {
+      val context = appContext.reactContext ?: throw Exception("No context available")
+      PendingNotifications.list(context)
+    }
+
+    AsyncFunction("ackPendingNotification") { id: String ->
+      val context = appContext.reactContext ?: throw Exception("No context available")
+      PendingNotifications.remove(context, id)
+    }
+
+    AsyncFunction("failPendingNotification") { id: String ->
+      val context = appContext.reactContext ?: throw Exception("No context available")
+      PendingNotifications.markFailed(context, id)
+    }
+
     /** Mirrors the JS month_start_day setting into SharedPreferences for the widgets. */
     AsyncFunction("setMonthStartDay") { day: Int ->
       val context = appContext.reactContext ?: return@AsyncFunction

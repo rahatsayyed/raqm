@@ -1,4 +1,6 @@
 import { isUsableReference } from '../services/txIntelligenceCore';
+import { payeeTokens, payeesMatch, sameCurrency } from '../services/paymentMatch';
+import { isTransactionLike, type Direction } from '../services/notificationText';
 import * as SQLite from 'expo-sqlite';
 import { TransactionType } from '@rahatsayyed/bank-sms-parser';
 import type { ParsedTransaction } from '@rahatsayyed/bank-sms-parser';
@@ -718,6 +720,44 @@ async function runMigrations(database: SQLite.SQLiteDatabase): Promise<void> {
       throw e;
     }
   }
+
+  if (current < 25) {
+    await database.runAsync(`BEGIN`);
+    try {
+      // Comma-separated app packages that have already reported this payment
+      await database.runAsync(`ALTER TABLE transactions ADD COLUMN notif_apps TEXT`);
+      await database.runAsync(
+        `CREATE TABLE IF NOT EXISTS notification_suggestions (
+           id INTEGER PRIMARY KEY AUTOINCREMENT,
+           package_name TEXT NOT NULL,
+           app_name TEXT NOT NULL,
+           body TEXT NOT NULL,
+           amount REAL NOT NULL,
+           currency TEXT NOT NULL,
+           direction TEXT NOT NULL,
+           timestamp INTEGER NOT NULL,
+           resolved_at INTEGER,
+           UNIQUE (package_name, timestamp, body)
+         )`,
+      );
+      await database.runAsync(
+        `CREATE TABLE IF NOT EXISTS notification_rules (
+           id INTEGER PRIMARY KEY AUTOINCREMENT,
+           package_name TEXT NOT NULL,
+           pattern TEXT NOT NULL,
+           direction TEXT NOT NULL,
+           merchant TEXT,
+           created_at INTEGER NOT NULL,
+           UNIQUE (package_name, pattern)
+         )`,
+      );
+      await database.runAsync(`INSERT INTO schema_migrations VALUES (25)`);
+      await database.runAsync(`COMMIT`);
+    } catch (e) {
+      await database.runAsync(`ROLLBACK`);
+      throw e;
+    }
+  }
 }
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -818,6 +858,7 @@ export interface NewTxInput {
   isManual?: boolean;
   linkSettled?: boolean;
   source?: TxSource;
+  notifApps?: string | null;
 }
 
 export interface TxPatch {
@@ -844,6 +885,7 @@ export interface TxPatch {
   reference?: string | null;
   bankName?: string;
   accountLast4?: string | null;
+  source?: TxSource;
 }
 
 export interface Category {
@@ -1283,8 +1325,107 @@ export async function recordUnsupportedNotification(entry: UnsupportedNotificati
   const existing = await getUnsupportedNotifications();
   const isSame = (e: UnsupportedNotification) =>
     e.packageName === entry.packageName && e.title === entry.title && e.text === entry.text;
-  const next = [...existing.filter((e) => !isSame(e)), entry].slice(-UNSUPPORTED_NOTIFICATIONS_MAX);
+  // Also evicts OTP/promo samples stored by earlier versions
+  const kept = existing.filter((e) => !isSame(e) && isTransactionLike(`${e.title}\n${e.text}`));
+  const next = [...kept, entry].slice(-UNSUPPORTED_NOTIFICATIONS_MAX);
   await setSetting(UNSUPPORTED_NOTIFICATIONS_KEY, JSON.stringify(next));
+}
+
+export interface NotificationSuggestion {
+  id: number;
+  packageName: string;
+  appName: string;
+  body: string;
+  amount: number;
+  currency: string;
+  direction: Direction;
+  timestamp: number;
+}
+
+const SUGGESTIONS_MAX = 100;
+
+/** Returns true only when the suggestion is new. */
+export async function addNotificationSuggestion(s: Omit<NotificationSuggestion, 'id'>): Promise<boolean> {
+  const database = await getDb();
+  const res = await database.runAsync(
+    `INSERT OR IGNORE INTO notification_suggestions
+       (package_name, app_name, body, amount, currency, direction, timestamp)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [s.packageName, s.appName, s.body, s.amount, s.currency, s.direction, s.timestamp],
+  );
+  await database.runAsync(
+    `DELETE FROM notification_suggestions
+     WHERE id NOT IN (SELECT id FROM notification_suggestions ORDER BY id DESC LIMIT ?)`,
+    [SUGGESTIONS_MAX],
+  );
+  return res.changes > 0;
+}
+
+export async function getNotificationSuggestions(): Promise<NotificationSuggestion[]> {
+  const database = await getDb();
+  return database.getAllAsync<NotificationSuggestion>(
+    `SELECT id, package_name AS packageName, app_name AS appName, body, amount, currency, direction, timestamp
+     FROM notification_suggestions WHERE resolved_at IS NULL ORDER BY timestamp DESC`,
+  );
+}
+
+/** False when another tap already resolved it. */
+export async function resolveNotificationSuggestion(id: number): Promise<boolean> {
+  const database = await getDb();
+  const res = await database.runAsync(
+    `UPDATE notification_suggestions SET resolved_at = ? WHERE id = ? AND resolved_at IS NULL`,
+    [Date.now(), id],
+  );
+  return res.changes > 0;
+}
+
+export async function reopenNotificationSuggestion(id: number): Promise<void> {
+  const database = await getDb();
+  await database.runAsync(`UPDATE notification_suggestions SET resolved_at = NULL WHERE id = ?`, [id]);
+}
+
+export interface NotificationRule {
+  pattern: string;
+  direction: Direction;
+  merchant: string | null;
+}
+
+export async function addNotificationRule(packageName: string, rule: NotificationRule): Promise<void> {
+  const database = await getDb();
+  await database.runAsync(
+    `INSERT OR REPLACE INTO notification_rules (package_name, pattern, direction, merchant, created_at)
+     VALUES (?, ?, ?, ?, ?)`,
+    [packageName, rule.pattern, rule.direction, rule.merchant, Date.now()],
+  );
+}
+
+export async function getNotificationRules(packageName: string): Promise<NotificationRule[]> {
+  const database = await getDb();
+  return database.getAllAsync<NotificationRule>(
+    `SELECT pattern, direction, merchant FROM notification_rules WHERE package_name = ? ORDER BY id DESC`,
+    [packageName],
+  );
+}
+
+export async function getTaughtNotificationPackages(): Promise<string[]> {
+  const database = await getDb();
+  const rows = await database.getAllAsync<{ p: string }>(`SELECT DISTINCT package_name AS p FROM notification_rules`);
+  return rows.map((r) => r.p);
+}
+
+export async function deleteNotificationRules(packageName: string): Promise<void> {
+  const database = await getDb();
+  await database.runAsync(`DELETE FROM notification_rules WHERE package_name = ?`, [packageName]);
+}
+
+/** Lets the confirm form warn that this payment may already be booked under another name. */
+export async function hasTxNear(amount: number, timestamp: number): Promise<boolean> {
+  const database = await getDb();
+  const row = await database.getFirstAsync<{ id: number }>(
+    `SELECT id FROM transactions WHERE amount = ? AND deleted_at IS NULL AND ABS(timestamp - ?) <= ? LIMIT 1`,
+    [amount, timestamp, 10 * 60 * 1000],
+  );
+  return row != null;
 }
 
 export interface FailedSms {
@@ -1390,8 +1531,8 @@ export async function insertTx(input: NewTxInput): Promise<number> {
   const result = await database.runAsync(
     `INSERT INTO transactions
        (amount, type, merchant, bankName, accountLast4, timestamp, balance, currency, isFromCard,
-        category_id, subcategory_id, notes, tags, raw_sms, reference, lat, lng, is_manual, link_settled, source)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        category_id, subcategory_id, notes, tags, raw_sms, reference, lat, lng, is_manual, link_settled, source, notif_apps)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     input.amount,
     input.type,
     input.merchant ?? null,
@@ -1412,6 +1553,7 @@ export async function insertTx(input: NewTxInput): Promise<number> {
     input.isManual ? 1 : 0,
     input.linkSettled ? 1 : 0,
     input.source ?? 'sms',
+    input.notifApps ?? null,
   );
   if (input.balance != null) {
     await updateAccountBalanceFromTx({
@@ -1669,18 +1811,22 @@ async function findTxByReference(
   amount: number,
   type: TransactionType,
   timestamp: number,
+  accountLast4: string | null = null,
 ): Promise<{ id: number; merchant: string | null } | null> {
   if (!isUsableReference(reference)) return null;
   const database = await getDb();
   const row = await database.getFirstAsync<{ id: number; merchant: string | null }>(
     `SELECT id, merchant FROM transactions
      WHERE reference = ? AND amount = ? AND type = ? AND deleted_at IS NULL AND ABS(timestamp - ?) <= ?
+       AND (? IS NULL OR accountLast4 IS NULL OR accountLast4 = ?)
      LIMIT 1`,
     reference,
     amount,
     type,
     timestamp,
     REFERENCE_DUP_WINDOW_MS,
+    accountLast4,
+    accountLast4,
   );
   return row ?? null;
 }
@@ -1690,8 +1836,9 @@ async function isReferenceDuplicate(
   amount: number,
   type: TransactionType,
   timestamp: number,
+  accountLast4: string | null,
 ): Promise<boolean> {
-  return (await findTxByReference(reference, amount, type, timestamp)) != null;
+  return (await findTxByReference(reference, amount, type, timestamp, accountLast4)) != null;
 }
 
 /** Keys (`bankName|last4`, last4 normalized to '') of accounts hidden via the manage-accounts screen. */
@@ -1705,7 +1852,6 @@ export async function getHiddenAccountKeys(): Promise<Set<string>> {
 
 /** Half of PennywiseAI's ±2 min window on each side — see the design doc. */
 const CROSS_SOURCE_WINDOW_MS = 2 * 60 * 1000;
-const MIN_MERCHANT_KEY_LEN = 3;
 
 /** Lowercase, punctuation-free merchant key. "SWIGGY LIMITED*IN" -> "swiggy limited in". */
 export function normalizeMerchantKey(name: string | null | undefined): string {
@@ -1715,52 +1861,52 @@ export function normalizeMerchantKey(name: string | null | undefined): string {
     .trim();
 }
 
-function merchantKeysMatch(a: string, b: string): boolean {
-  if (a.length < MIN_MERCHANT_KEY_LEN || b.length < MIN_MERCHANT_KEY_LEN) return false;
-  return a === b || a.includes(b) || b.includes(a);
-}
+const splitApps = (raw: unknown): string[] => String(raw ?? '').split(',').filter(Boolean);
 
-/**
- * Finds an existing transaction from the OTHER ingestion source that is the same real-world
- * transaction as `tx`: same amount, overlapping merchant, within ±2 minutes.
- *
- * Deliberately does NOT match on bankName/accountLast4, unlike the design doc's first draft:
- * an SMS row for a Swiggy payment carries bankName 'HDFC Bank' while the GPay notification
- * for that same payment carries 'Google Pay' and no account digits, so requiring bank
- * identity to match would make this check never fire — i.e. ship the duplicate-row bug it
- * exists to prevent. Merchant containment covers the naming gap ('SWIGGY LIMITED' vs
- * 'Swiggy'); a row with no usable merchant on either side is never matched, because
- * amount+time alone would collapse genuinely distinct transactions.
- *
- * Soft-deleted rows are excluded — a transaction the user deleted must not be silently
- * resurrected by an update-in-place.
- */
+// Same payment from the other channel; bank names differ, and unsure means no match
 export async function findCrossSourceDuplicate(
-  tx: { amount: number; merchant: string | null; timestamp: number },
+  tx: {
+    amount: number;
+    type: TransactionType;
+    merchant: string | null;
+    timestamp: number;
+    currency?: string | null;
+    accountLast4?: string | null;
+    notifApp?: string | null;
+  },
   source: TxSource,
   options?: { includeDeleted?: boolean },
-): Promise<TxRecord | null> {
-  const key = normalizeMerchantKey(tx.merchant);
-  if (key.length < MIN_MERCHANT_KEY_LEN) return null;
+): Promise<(TxRecord & { notifApps: string[] }) | null> {
+  if (payeeTokens(tx.merchant).length === 0) return null;
 
+  // An SMS only pairs with a still-unpaired notification row; merging flips it to 'sms'
   const otherSource: TxSource = source === 'sms' ? 'notification' : 'sms';
   const database = await getDb();
-  // includeDeleted is used only by the bulk-scan path, to detect (and not resurrect) a
-  // cross-source transaction the user has since soft-deleted — see insertParsedTxs.
+  // includeDeleted is used only by the bulk-scan path, so a deleted payment is not re-added
   const deletedClause = options?.includeDeleted ? '' : 'AND deleted_at IS NULL';
   const rows = await database.getAllAsync<Record<string, unknown>>(
     `SELECT * FROM transactions
-     WHERE source = ? AND amount = ? ${deletedClause} AND ABS(timestamp - ?) <= ?`,
+     WHERE source = ? AND amount = ? AND is_manual = 0 ${deletedClause} AND ABS(timestamp - ?) <= ?`,
     otherSource,
     tx.amount,
     tx.timestamp,
     CROSS_SOURCE_WINDOW_MS,
   );
 
-  const match = rows
-    .map(rowToTxRecord)
-    .find((r) => merchantKeysMatch(normalizeMerchantKey(r.merchant), key));
-  return match ?? null;
+  const incoming = tx.type === TransactionType.INCOME;
+  const matches = rows
+    .map((r) => ({ ...rowToTxRecord(r), notifApps: splitApps(r.notif_apps) }))
+    .filter(
+      (r) =>
+        (r.type === TransactionType.INCOME) === incoming &&
+        sameCurrency(r.currency, tx.currency) &&
+        (!r.accountLast4 || !tx.accountLast4 || r.accountLast4 === tx.accountLast4) &&
+        // The same app reporting again is a second payment, not a second report
+        !(tx.notifApp && r.notifApps.includes(tx.notifApp)) &&
+        payeesMatch(r.merchant, tx.merchant),
+    )
+    .sort((a, b) => Math.abs(a.timestamp - tx.timestamp) - Math.abs(b.timestamp - tx.timestamp));
+  return matches[0] ?? null;
 }
 
 /**
@@ -1775,7 +1921,7 @@ export async function insertParsedTx(
   source: TxSource = 'sms',
 ): Promise<{ id: number; merged: boolean } | null> {
   await restoreGate;
-  if (tx.reference && (await isReferenceDuplicate(tx.reference, tx.amount, tx.type, tx.timestamp))) {
+  if (tx.reference && (await isReferenceDuplicate(tx.reference, tx.amount, tx.type, tx.timestamp, tx.accountLast4 ?? null))) {
     return null;
   }
 
@@ -1806,6 +1952,17 @@ export async function insertParsedTx(
     categoryId = await getCategoryIdByName('Transfer');
   }
   const autoTags = getAutoTags(tx.merchant);
+  const notifApp = source === 'notification' ? tx.sender : null;
+
+  // A retried notification must not book twice
+  if (notifApp) {
+    const database = await getDb();
+    const replay = await database.getFirstAsync<{ id: number }>(
+      `SELECT id FROM transactions WHERE source = 'notification' AND amount = ? AND timestamp = ? AND raw_sms = ? LIMIT 1`,
+      [tx.amount, tx.timestamp, tx.smsBody],
+    );
+    if (replay) return null;
+  }
 
   // Symmetric cross-source dedup: whichever source arrives second finds the first and
   // does NOT insert a second row. SMS content wins when both exist (SMS parsing is the
@@ -1813,7 +1970,15 @@ export async function insertParsedTx(
   // that row's content in place; a notification landing on top of an SMS row is simply
   // dropped. The stored timestamp is whichever arrived first.
   const crossDup = await findCrossSourceDuplicate(
-    { amount: tx.amount, merchant: tx.merchant ?? null, timestamp: tx.timestamp },
+    {
+      amount: tx.amount,
+      type: effectiveTx.type,
+      merchant: tx.merchant ?? null,
+      timestamp: tx.timestamp,
+      currency: tx.currency,
+      accountLast4: tx.accountLast4,
+      notifApp,
+    },
     source,
   );
   if (crossDup) {
@@ -1825,6 +1990,7 @@ export async function insertParsedTx(
         timestamp: Math.min(crossDup.timestamp, tx.timestamp),
         rawSms: tx.smsBody,
         reference: tx.reference ?? crossDup.reference,
+        source: 'sms',
         // The merged row's identity must become the SMS's — the notification app's
         // bankName ('Google Pay') would otherwise stick around forever, breaking account
         // labels, hidden-account filtering (keyed on bankName|accountLast4), and balance sync.
@@ -1834,7 +2000,12 @@ export async function insertParsedTx(
       });
       return { id: crossDup.id, merged: true };
     }
-    // Notification arriving second onto an SMS row: dropped, nothing changed.
+    // Notification arriving second is dropped, but remembered so this app cannot match again
+    const database = await getDb();
+    await database.runAsync(`UPDATE transactions SET notif_apps = ? WHERE id = ?`, [
+      [...crossDup.notifApps, notifApp].join(','),
+      crossDup.id,
+    ]);
     return null;
   }
 
@@ -1855,6 +2026,7 @@ export async function insertParsedTx(
     tags: autoTags.length > 0 ? autoTags : undefined,
     isManual: false,
     source,
+    notifApps: notifApp,
   });
   return { id: newId, merged: false };
 }
@@ -1920,7 +2092,7 @@ export async function insertParsedTxs(
       // See isReferenceDuplicate above insertParsedTx — catches the same real transfer
       // reported by two different bank/sender identities, which a bulk scan can just as
       // easily pull in together as the live-SMS path can.
-      if (tx.reference && (await isReferenceDuplicate(tx.reference, tx.amount, tx.type, tx.timestamp))) {
+      if (tx.reference && (await isReferenceDuplicate(tx.reference, tx.amount, tx.type, tx.timestamp, tx.accountLast4 ?? null))) {
         continue;
       }
       // Same "hide stops intake" rule as insertParsedTx — checked once against an
@@ -1939,8 +2111,22 @@ export async function insertParsedTxs(
       // includeDeleted: true — a rescan must also see a soft-deleted cross-source row, so it
       // can recognize "the user already deleted this real-world transaction" and skip
       // re-inserting it, rather than only ever finding (and merging into) live rows.
+      // An already-merged SMS keeps the earlier of the two timestamps, so match its body
+      const merged = await database.getFirstAsync<{ id: number }>(
+        `SELECT id FROM transactions
+         WHERE source = 'sms' AND amount = ? AND notif_apps IS NOT NULL AND raw_sms = ? AND ABS(timestamp - ?) <= ? LIMIT 1`,
+        [tx.amount, tx.smsBody, tx.timestamp, CROSS_SOURCE_WINDOW_MS],
+      );
+      if (merged) continue;
       const crossDup = await findCrossSourceDuplicate(
-        { amount: tx.amount, merchant: tx.merchant ?? null, timestamp: tx.timestamp },
+        {
+          amount: tx.amount,
+          type: forcedTransfers[i] ? TransactionType.TRANSFER : tx.type,
+          merchant: tx.merchant ?? null,
+          timestamp: tx.timestamp,
+          currency: tx.currency,
+          accountLast4: tx.accountLast4,
+        },
         'sms',
         { includeDeleted: true },
       );
@@ -1953,7 +2139,7 @@ export async function insertParsedTxs(
         }
         await database.runAsync(
           `UPDATE transactions
-             SET amount = ?, type = ?, merchant = ?, timestamp = ?, raw_sms = ?, reference = ?, bankName = ?, accountLast4 = ?
+             SET amount = ?, type = ?, merchant = ?, timestamp = ?, raw_sms = ?, reference = ?, bankName = ?, accountLast4 = ?, source = 'sms'
            WHERE id = ?`,
           tx.amount,
           forcedTransfers[i] ? TransactionType.TRANSFER : tx.type,
@@ -2177,6 +2363,7 @@ export async function updateTx(id: number, patch: TxPatch): Promise<void> {
     ['reference', 'reference', (v) => v],
     ['bankName', 'bankName', (v) => v],
     ['accountLast4', 'accountLast4', (v) => v],
+    ['source', 'source', (v) => v],
   ];
 
   for (const [key, column, transform] of columnMap) {

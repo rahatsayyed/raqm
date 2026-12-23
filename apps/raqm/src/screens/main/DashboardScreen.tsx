@@ -37,6 +37,7 @@ import {
   getDismissedMismatchKeys,
   dismissMismatchKey,
   getFailedSms,
+  getNotificationSuggestions,
   getAccountOrder,
 } from "../../db/database";
 import { countsTowardTotals } from "../../services/txIntelligence";
@@ -203,6 +204,7 @@ export function DashboardScreen() {
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [dismissedMismatchKeys, setDismissedMismatchKeys] = useState<Set<string>>(new Set());
   const [failedSmsCount, setFailedSmsCount] = useState(0);
+  const [suggestionCount, setSuggestionCount] = useState(0);
   const [manualUpdateTarget, setManualUpdateTarget] = useState<BalanceMismatch | null>(null);
   const groceriesCategoryId = useMemo(
     () => categories.find((c) => c.name === "Groceries")?.id ?? null,
@@ -236,6 +238,7 @@ export function DashboardScreen() {
       loadReminders();
       getDismissedMismatchKeys().then(setDismissedMismatchKeys);
       getFailedSms().then((rows) => setFailedSmsCount(rows.length));
+      getNotificationSuggestions().then((rows) => setSuggestionCount(rows.length));
     }, [loadReminders]),
   );
 
@@ -836,6 +839,14 @@ export function DashboardScreen() {
             ))
           )}
         </View>
+
+        {suggestionCount > 0 && (
+          <NeedsAttentionCard
+            message={`${suggestionCount} app ${suggestionCount === 1 ? "alert needs" : "alerts need"} your confirmation before being added.`}
+            ctaLabel="REVIEW PAYMENTS"
+            onPressCta={() => navigation.navigate("NeedsAttention")}
+          />
+        )}
 
         {failedSmsCount > 0 && (
           <NeedsAttentionCard

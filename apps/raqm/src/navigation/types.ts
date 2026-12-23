@@ -88,6 +88,7 @@ export type MainStackParamList = {
   ManageAccounts: undefined;
   SmsInbox: undefined;
   NeedsAttention: undefined;
+  ConfirmPayment: { suggestionId: number };
   SmsThread: { key: string };
   CategoryOverview: undefined;
   SpendDetail:

@@ -5,6 +5,9 @@ import { captureParseFailure } from './parseFailures';
 import { accountLabel } from '../utils/accountLabel';
 import { getCategories, linkTxs, getTxById } from '../db/database';
 import { findSelfTransferPartner } from './txIntelligence';
+import { sameCurrency } from './paymentMatch';
+import { formatAmount } from '../utils/format';
+import { SmsReader } from '../native/SmsReader';
 import { Colors } from '../theme';
 import { logEvent } from './logger';
 
@@ -59,7 +62,9 @@ export async function postParsedTxNotification(
   bankLabel: string,
 ): Promise<string> {
   const debit = isDebit(tx.type);
-  const amountStr = `₹${tx.amount.toLocaleString('en-IN')}`;
+  const amountStr = sameCurrency(tx.currency, 'INR')
+    ? `₹${tx.amount.toLocaleString('en-IN')}`
+    : formatAmount(tx.amount, tx.currency);
   const action = debit ? 'debited' : 'credited';
   const notifTitle = tx.merchant
     ? debit
@@ -93,6 +98,10 @@ export async function postParsedTxNotification(
   }
 }
 
+async function markAlerted(body: string): Promise<void> {
+  await SmsReader.markSmsAlerted(body).catch(() => {});
+}
+
 /**
  * Single entry point for turning an incoming bank SMS into a stored transaction + system
  * notification. Invoked exclusively from the "SmsBackgroundTask" headless JS task
@@ -117,7 +126,10 @@ export async function processIncomingSms(data: { body: string; sender: string; t
     return null;
   }
 
-  const id = await useTxStore.getState().addParsedWithLocation(tx);
+  let merged = false;
+  const id = await useTxStore.getState().addParsedWithLocation(tx, 'sms', () => { merged = true; });
+  // Merged means the app notification's row already got Raqm's alert
+  if (merged) await markAlerted(data.body);
   if (id === null) return null; // duplicate, reference-duplicate, or a hidden account — see insertParsedTx
   logEvent('tx.inserted', `txId=${id}`);
 
@@ -161,7 +173,7 @@ export async function processIncomingSms(data: { body: string; sender: string; t
           `${amount} transferred from ${fromLabel} to ${toLabel}`,
           'Not An Expense',
           SELF_TRANSFER_COLOR,
-        );
+        ).then((posted) => (posted ? markAlerted(data.body) : undefined));
         logEvent('notif.posted', `txId=${debitId}`);
       } catch {
         logEvent('notif.posted', `failed txId=${debitId}`);
@@ -172,6 +184,7 @@ export async function processIncomingSms(data: { body: string; sender: string; t
   }
 
   const notificationId = await postParsedTxNotification(id, tx, bankLabel);
+  if (notificationId) await markAlerted(data.body);
   prunePendingLegNotifications();
   pendingLegNotifications.set(id, { notificationId, timestamp: Date.now() });
 

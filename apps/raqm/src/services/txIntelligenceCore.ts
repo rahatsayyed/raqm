@@ -162,9 +162,9 @@ export function computeRecurringIds(txs: TxRecord[]): number[] {
   return Array.from(result);
 }
 
-// Parsers sometimes capture a stray word as the reference; only number-like ones may drop a row.
+// Only a UTR/RRN-sized number may drop a row; words and ATM/terminal ids repeat across transactions.
 export function isUsableReference(reference: string): boolean {
-  return (reference.match(/\d/g)?.length ?? 0) >= 6;
+  return (reference.match(/\d/g)?.length ?? 0) >= 12;
 }
 
 /**
