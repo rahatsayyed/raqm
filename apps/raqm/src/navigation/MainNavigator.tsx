@@ -22,6 +22,7 @@ import { BudgetsScreen } from '../screens/main/BudgetsScreen';
 import { NotificationSettingsScreen } from '../screens/main/NotificationSettingsScreen';
 import { NotificationAppsScreen } from '../screens/main/NotificationAppsScreen';
 import { HideBalancesScreen } from '../screens/main/HideBalancesScreen';
+import { BackupRestoreScreen } from '../screens/main/BackupRestoreScreen';
 import { CategoryDetailScreen } from '../screens/main/CategoryDetailScreen';
 import { DeletedTransactionsScreen } from '../screens/main/DeletedTransactionsScreen';
 import { ImportScreen } from '../screens/main/ImportScreen';
@@ -128,6 +129,7 @@ export function MainNavigator({ launchDeepLink = null }: { launchDeepLink?: Laun
       <Stack.Screen name="NotificationSettings" component={NotificationSettingsScreen} options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="NotificationApps" component={NotificationAppsScreen} options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="HideBalances" component={HideBalancesScreen} options={{ animation: 'slide_from_right' }} />
+      <Stack.Screen name="BackupRestore" component={BackupRestoreScreen} options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="CategoryDetail" component={CategoryDetailScreen} options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="DeletedTransactions" component={DeletedTransactionsScreen} options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="Import" component={ImportScreen} options={{ animation: 'slide_from_right' }} />

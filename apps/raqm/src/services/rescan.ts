@@ -31,6 +31,9 @@ function serialize<T>(op: () => Promise<T>): Promise<T> {
   return run;
 }
 
+/** Runs op with no scan or post-import detection interleaved. */
+export const runExclusive = serialize;
+
 /**
  * Missing-only scan core: reads the inbox over [from, to], parses bank SMS (S5 filter),
  * and inserts ONLY transactions whose identity (`bankName|amount|smsTimestamp`) exists in

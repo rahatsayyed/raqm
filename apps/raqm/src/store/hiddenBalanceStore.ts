@@ -95,6 +95,11 @@ export const useHiddenBalanceStore = create<HiddenBalanceStore>((set) => ({
   lockSession: () => set({ sessionUnlocked: false }),
 }));
 
+export function reloadHiddenBalances(): Promise<void> {
+  hydratePromise = null;
+  return useHiddenBalanceStore.getState().hydrate();
+}
+
 // Kick hydration off at module load. This module is imported by MaskedValue,
 // which is imported by the screens, so the read starts during bundle
 // evaluation — strictly earlier than txStore's transaction load, which is what
