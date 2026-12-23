@@ -133,3 +133,12 @@ export function ackPendingNotification(id: string): Promise<void> {
 export function failPendingNotification(id: string): Promise<void> {
   return native.failPendingNotification(id);
 }
+
+/** Android Keystore-encrypted value on this device only; get rejects if it can no longer be read. */
+export function setSecure(name: string, value: string | null): Promise<void> {
+  return native.setSecure(name, value);
+}
+
+export function getSecure(name: string): Promise<string | null> {
+  return native.getSecure(name);
+}

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, ActivityIndicator } from 'react-native';
+import { View, ActivityIndicator, AppState } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { OnboardingNavigator } from './OnboardingNavigator';
 import { MainNavigator } from './MainNavigator';
@@ -10,6 +10,7 @@ import { checkAndSendReminders } from '../services/splitReminders';
 import { checkSubscriptionNudges, checkPriceChanges } from '../services/subscriptionNudges';
 import { syncCardDueReminders } from '../services/cardDueReminders';
 import { runAutoAddBills } from '../services/bills';
+import { runAutoBackupIfDue } from '../services/backup/auto';
 import { navigationRef } from './navigationRef';
 import { syncDiscoveredAccounts, getSetting } from '../db/database';
 import { drainNotificationQueue } from '../services/notificationProcessing';
@@ -104,6 +105,7 @@ export function AppNavigator() {
         useTxStore.getState().refresh();
         // Retries notifications whose background task failed
         detached('startup.notificationQueue', drainNotificationQueue);
+        detached('startup.autoBackup', runAutoBackupIfDue);
       } catch (e) {
         logEvent('startup.failed', e instanceof Error ? e.message : String(e));
       } finally {
@@ -140,6 +142,14 @@ export function AppNavigator() {
       detachDeepLinks();
     };
   }, []);
+
+  // The app can stay alive for days, so a due backup also runs on return to the foreground.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && ready && isOnboardingComplete) runAutoBackupIfDue();
+    });
+    return () => sub.remove();
+  }, [ready, isOnboardingComplete]);
 
   if (!ready) {
     return (

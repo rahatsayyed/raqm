@@ -48,20 +48,28 @@ function deriveKey(passphrase: string, salt: Uint8Array, n: number): Promise<Uin
   return scryptAsync(utf8ToBytes(passphrase.normalize('NFKC')), salt, { N: n, r: KDF.r, p: KDF.p, dkLen: 32 });
 }
 
+/** A scrypt result kept so scheduled backups need not store the passphrase. */
+export interface BackupKey { key: string; salt: string }
+
+export async function deriveBackupKey(passphrase: string, random: (length: number) => Uint8Array): Promise<BackupKey> {
+  const salt = random(16);
+  return { key: bytesToHex(await deriveKey(passphrase, salt, KDF.N)), salt: bytesToHex(salt) };
+}
+
 export async function encodeBackup(
   payload: BackupPayload,
-  passphrase: string | null,
+  secret: string | BackupKey | null,
   random: (length: number) => Uint8Array,
 ): Promise<Uint8Array> {
   const plain = utf8ToBytes(JSON.stringify(payload));
-  if (!passphrase) return plain;
+  if (!secret) return plain;
 
-  const salt = random(16);
+  const salt = typeof secret === 'string' ? random(16) : hexToBytes(secret.salt);
   const nonce = random(24);
   const header = utf8ToBytes(
     `${ENCRYPTED_MAGIC}${JSON.stringify({ kdf: { ...KDF, salt: bytesToHex(salt) }, cipher: CIPHER, nonce: bytesToHex(nonce) })}\n`,
   );
-  const key = await deriveKey(passphrase, salt, KDF.N);
+  const key = typeof secret === 'string' ? await deriveKey(secret, salt, KDF.N) : hexToBytes(secret.key);
   // The whole header is authenticated, so tampering with KDF settings fails decryption.
   const sealed = xchacha20poly1305(key, nonce, header).encrypt(plain);
   const out = new Uint8Array(header.length + sealed.length);

@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, Alert, Platform } from 'react-native';
 import { Colors, Spacing } from '../../theme';
 import { MainStackScreenProps } from '../../navigation/types';
 import { KeyboardAwareScrollView } from '../../components/KeyboardAwareScrollView';
 import { exportBackup, pickBackup, readBackup, restoreBackup, type PickedBackup } from '../../services/backup';
 import { MIN_PASSPHRASE_LENGTH, type BackupPayload } from '../../services/backup/codec';
 import { cn } from '../../utils/cn';
+import { AutoBackupSection } from '../../components/AutoBackupSection';
 
 const INPUT_CLASS = 'font-inter text-body-standard text-on-surface bg-bg-surface rounded-lg border border-border-subtle px-md py-3 mb-sm';
 
@@ -158,6 +159,8 @@ export function BackupRestoreScreen({ navigation }: MainStackScreenProps<'Backup
           disabled={working !== null}
           onPress={handleExport}
         />
+
+        {Platform.OS === 'android' && <AutoBackupSection />}
 
         <Text className="font-inter-semibold text-section-header text-ink-label uppercase tracking-widest mt-xl mb-xs">Restore</Text>
         <Text className="font-inter text-supporting-text text-on-surface-variant mb-sm">

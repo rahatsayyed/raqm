@@ -186,6 +186,16 @@ class SmsReaderModule : Module() {
       )
     }
 
+    AsyncFunction("setSecure") { name: String, value: String? ->
+      val context = appContext.reactContext ?: throw IllegalStateException("No context")
+      SecureStore.set(context, name, value)
+    }
+
+    AsyncFunction("getSecure") { name: String ->
+      val context = appContext.reactContext ?: throw IllegalStateException("No context")
+      SecureStore.get(context, name)
+    }
+
     Function("isVoiceAvailable") {
       voiceRecognizer()?.isAvailable() ?: false
     }

@@ -17,7 +17,7 @@ import { syncCardDueReminders } from '../cardDueReminders';
 import { logEvent } from '../logger';
 import {
   assertFitsSchema, buildPayload, decodeBackup, encodeBackup, isEncrypted,
-  type BackupPayload, type BackupReceipt,
+  type BackupKey, type BackupPayload, type BackupReceipt,
 } from './codec';
 
 const EXPORT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
@@ -29,8 +29,8 @@ function receiptFiles(): File[] {
   return dir.list().filter((entry): entry is File => entry instanceof File);
 }
 
-export async function exportBackup(passphrase: string | null): Promise<void> {
-  const bytes = await runExclusive(async () => {
+export function createBackupBytes(secret: string | BackupKey | null): Promise<Uint8Array> {
+  return runExclusive(async () => {
     const receipts: BackupReceipt[] = receiptFiles().map((f) => ({ name: f.name, data: f.base64Sync() }));
     const { userName, userPhone, userEmail } = useAppStore.getState();
     const payload = buildPayload({
@@ -40,9 +40,12 @@ export async function exportBackup(passphrase: string | null): Promise<void> {
       profile: { userName, userPhone, userEmail },
       receipts,
     });
-    return encodeBackup(payload, passphrase, Crypto.getRandomBytes);
+    return encodeBackup(payload, secret, Crypto.getRandomBytes);
   });
+}
 
+export async function exportBackup(passphrase: string | null): Promise<void> {
+  const bytes = await createBackupBytes(passphrase);
   cleanupOldExports('raqm-backup-', EXPORT_MAX_AGE_MS);
   const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
   const file = new File(Paths.cache, `raqm-backup-${stamp}.raqm`);
