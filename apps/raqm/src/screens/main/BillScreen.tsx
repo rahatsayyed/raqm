@@ -7,11 +7,11 @@ import { Colors, Spacing } from '../../theme';
 import { KeyboardAwareScrollView } from '../../components/KeyboardAwareScrollView';
 import { MainStackScreenProps } from '../../navigation/types';
 import {
-  deleteReminder, getBillLinkedTxIds, getBillPayments, getCategories, getReminder, saveReminder,
+  getBillLinkedTxIds, getBillPayments, getCategories, getReminder, saveReminder,
   type BillPayment, type Category, type Reminder, type TxRecord,
 } from '../../db/database';
 import { BILL_FREQUENCIES, isPriceChange, type BillFrequency } from '../../services/billMath';
-import { markBillPaid, runAutoAddBills } from '../../services/bills';
+import { markBillPaid, runAutoAddBills, removeBill } from '../../services/bills';
 import { syncCardDueReminders } from '../../services/cardDueReminders';
 import { useTxStore } from '../../store/txStore';
 import { homeCurrency } from '../../utils/homeCurrency';
@@ -126,7 +126,7 @@ export function BillScreen({ navigation, route }: MainStackScreenProps<'Bill'>) 
         text: 'Delete',
         style: 'destructive',
         onPress: () => guard(async () => {
-          await deleteReminder(reminderId!);
+          await removeBill(reminderId!);
           syncCardDueReminders();
           navigation.goBack();
         }),

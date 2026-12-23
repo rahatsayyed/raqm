@@ -1,4 +1,4 @@
-import { getReminders, getReminder, payBill } from '../db/database';
+import { getReminders, getReminder, payBill, deleteReminder } from '../db/database';
 import { useTxStore } from '../store/txStore';
 import { runExclusive } from './rescan';
 import { runAlertChecks } from './alerts';
@@ -16,10 +16,10 @@ export function runAutoAddBills(): Promise<number> {
       let current = bill;
       for (let i = 0; i < MAX_CATCH_UP; i++) {
         if (!current.autoAdd || current.paused || current.endedAt != null || current.dueDate > now) break;
-        if (!(await payBill(current.id, current.dueDate, { amount: current.amount, createCash: true }))) break;
-        added++;
+        const paid = await payBill(current.id, current.dueDate, { amount: current.amount, createCash: true });
+        if (paid) added++;
         const next = await getReminder(current.id);
-        if (!next) break;
+        if (!next || (!paid && next.dueDate === current.dueDate)) break;
         current = next;
       }
     }
@@ -31,6 +31,9 @@ export function runAutoAddBills(): Promise<number> {
     return added;
   });
 }
+
+/** Serialized because it opens its own transaction. */
+export const removeBill = (id: number): Promise<void> => runExclusive(() => deleteReminder(id));
 
 /** Marks the current occurrence paid, serialized with scans so no two transactions overlap. */
 export async function markBillPaid(

@@ -17,6 +17,17 @@ export function nextDueDate(due: number, frequency: BillFrequency, anchorDay: nu
   return new Date(year, month, Math.min(anchorDay, lastDay), d.getHours(), d.getMinutes()).getTime();
 }
 
+/** First occurrence on or after `from`; a one-off bill keeps its date. */
+export function resumeDueDate(due: number, frequency: BillFrequency, anchorDay: number, from: number): number {
+  let next = due;
+  while (next < from) {
+    const after = nextDueDate(next, frequency, anchorDay);
+    if (after == null) return due;
+    next = after;
+  }
+  return next;
+}
+
 /** Upcoming occurrences starting at `due`, honouring the remaining-payments limit. */
 export function billOccurrences(
   due: number, frequency: BillFrequency, anchorDay: number, remaining: number | null, count: number,

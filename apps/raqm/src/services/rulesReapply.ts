@@ -8,6 +8,8 @@ import {
   amountMatchesThreshold,
   getCategoryIdByName,
   ruleTargetFor,
+  transferOutcome,
+  type TxRecord,
 } from '../db/database';
 import { evaluateRules, matchesRule, type SmartRule } from './smartRules';
 import { runExclusive } from './rescan';
@@ -56,6 +58,14 @@ export function reapplyAmountMaskRule(): Promise<void> {
   });
 }
 
+const alreadyTransfer = (tx: TxRecord) =>
+  tx.type === TransactionType.TRANSFER || (tx.linkSettled && transferOutcome(tx.type, true).exclude);
+
+const transferPatch = (tx: TxRecord) => {
+  const out = transferOutcome(tx.type, true);
+  return out.exclude ? { linkSettled: true } : { type: out.type };
+};
+
 /**
  * Read-only count of how many non-deleted, non-already-TRANSFER transactions currently
  * match the Amount → Transfer rule's filter — used to show the user how many rows will
@@ -66,7 +76,7 @@ export async function countAmountTransferMatches(threshold: number): Promise<num
   const txs = await loadTxRecords();
   let count = 0;
   for (const tx of txs) {
-    if (tx.deletedAt || tx.type === TransactionType.TRANSFER) continue;
+    if (tx.deletedAt || alreadyTransfer(tx)) continue;
     if (!amountMatchesThreshold(tx.amount, threshold, 'above')) continue;
     count++;
   }
@@ -78,10 +88,10 @@ export function reapplyAmountTransferRule(threshold: number): Promise<number> {
     const txs = await loadTxRecords();
     let count = 0;
     for (const tx of txs) {
-      if (tx.deletedAt || tx.type === TransactionType.TRANSFER) continue;
+      if (tx.deletedAt || alreadyTransfer(tx)) continue;
       if (!amountMatchesThreshold(tx.amount, threshold, 'above')) continue;
       const categoryId = tx.categoryId ?? (await getCategoryIdByName('Transfer'));
-      await updateTx(tx.id, { type: TransactionType.TRANSFER, categoryId });
+      await updateTx(tx.id, { ...transferPatch(tx), categoryId });
       count++;
     }
     await useTxStore.getState().refresh();
@@ -125,7 +135,7 @@ export function reapplySmartRule(rule: SmartRule): Promise<number> {
         ...(out.categoryId != null ? { categoryId: out.categoryId, subcategoryId: null } : {}),
         ...(out.tags.length > 0 ? { tags: [...new Set([...tx.tags, ...out.tags])] } : {}),
         ...(out.note != null && !tx.notes ? { notes: out.note } : {}),
-        ...(out.transfer && free ? { type: TransactionType.TRANSFER } : {}),
+        ...(out.transfer && free ? transferPatch(tx) : {}),
         ...(out.exclude && free ? { linkSettled: true } : {}),
       });
       count++;

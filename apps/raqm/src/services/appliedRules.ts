@@ -24,7 +24,7 @@ export interface AppliedRule {
   detail: string;
 }
 
-type RuleTarget = Pick<TxRecord, 'merchant' | 'categoryId' | 'subcategoryId' | 'type' | 'amount' | 'currency'>;
+type RuleTarget = Pick<TxRecord, 'merchant' | 'categoryId' | 'subcategoryId' | 'type' | 'amount' | 'currency' | 'linkSettled'>;
 
 /** Rules aren't recorded on rows, so this reports current rules whose outcome the row still shows. */
 export function findAppliedRules(tx: RuleTarget, rules: RuleSet): AppliedRule[] {
@@ -43,7 +43,8 @@ export function findAppliedRules(tx: RuleTarget, rules: RuleSet): AppliedRule[] 
     );
   }
 
-  if (tx.type === TransactionType.TRANSFER && getTransferRuleMatch(tx.amount, rules.amount)) {
+  const asTransfer = tx.type === TransactionType.TRANSFER || (tx.linkSettled && (tx.type === TransactionType.INCOME || tx.type === TransactionType.CREDIT));
+  if (asTransfer && getTransferRuleMatch(tx.amount, rules.amount)) {
     const hit = rules.amount.find((r) => r.kind === 'transfer' && getTransferRuleMatch(tx.amount, [r]))!;
     applied.push({
       section: 'amount',

@@ -12,7 +12,8 @@ import { planImport, smsMatchesImport, type ExistingRow, type ImportRow } from '
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js';
 import type { BackupCell, BackupTables, DbSchema } from '../services/backup/codec';
 import { accountKey, sortByAccountOrder } from '../utils/accountOrder';
-import { nextDueDate, type BillFrequency } from '../services/billMath';
+import { nextDueDate, resumeDueDate, type BillFrequency } from '../services/billMath';
+import { getDayBounds } from '../utils/period';
 import { isMoneyOut, type LoanEntry, type LoanKind } from '../services/loanMath';
 import { evaluateRules, type RuleAction, type RuleTarget, type SmartRule } from '../services/smartRules';
 
@@ -2067,17 +2068,19 @@ async function findTxByReference(
   type: TransactionType,
   timestamp: number,
   accountLast4: string | null = null,
+  storedType: TransactionType = type,
 ): Promise<{ id: number; merchant: string | null } | null> {
   if (!isUsableReference(reference)) return null;
   const database = await getDb();
   const row = await database.getFirstAsync<{ id: number; merchant: string | null }>(
     `SELECT id, merchant FROM transactions
-     WHERE reference = ? AND amount = ? AND type = ? AND deleted_at IS NULL AND ABS(timestamp - ?) <= ?
+     WHERE reference = ? AND amount = ? AND type IN (?, ?) AND deleted_at IS NULL AND ABS(timestamp - ?) <= ?
        AND (? IS NULL OR accountLast4 IS NULL OR accountLast4 = ?)
      LIMIT 1`,
     reference,
     amount,
     type,
+    storedType,
     timestamp,
     REFERENCE_DUP_WINDOW_MS,
     accountLast4,
@@ -2092,8 +2095,15 @@ async function isReferenceDuplicate(
   type: TransactionType,
   timestamp: number,
   accountLast4: string | null,
+  storedType: TransactionType,
 ): Promise<boolean> {
-  return (await findTxByReference(reference, amount, type, timestamp, accountLast4)) != null;
+  return (await findTxByReference(reference, amount, type, timestamp, accountLast4, storedType)) != null;
+}
+
+// A credit keeps its type: TRANSFER would count it as spend, so it is excluded instead
+export function transferOutcome(type: TransactionType, transfer: boolean): { type: TransactionType; exclude: boolean } {
+  if (!transfer) return { type, exclude: false };
+  return isCreditType(type) ? { type, exclude: true } : { type: TransactionType.TRANSFER, exclude: false };
 }
 
 /** Keys (`bankName|last4`, last4 normalized to '') of accounts hidden via the manage-accounts screen. */
@@ -2168,7 +2178,7 @@ export async function findCrossSourceDuplicate(
 async function claimImportedRow(tx: ParsedTransaction, type: TransactionType): Promise<number | null> {
   const database = await getDb();
   const rows = await database.getAllAsync<ExistingRow>(
-    `SELECT id, amount, type, merchant, timestamp, reference, accountLast4, currency FROM transactions
+    `SELECT id, amount, type, merchant, timestamp, reference, accountLast4, currency, balance FROM transactions
      WHERE source IN ('import', 'pdf_import') AND amount = ? AND ABS(timestamp - ?) <= ?`,
     tx.amount,
     tx.timestamp,
@@ -2182,6 +2192,7 @@ async function claimImportedRow(tx: ParsedTransaction, type: TransactionType): P
     reference: tx.reference ?? null,
     accountLast4: tx.accountLast4 ?? null,
     currency: tx.currency ?? '₹',
+    balance: tx.balance ?? null,
   };
   const match = rows
     .filter((row) => smsMatchesImport(sms, row))
@@ -2190,7 +2201,8 @@ async function claimImportedRow(tx: ParsedTransaction, type: TransactionType): P
   await database.runAsync(
     `UPDATE transactions
        SET raw_sms = ?, reference = COALESCE(?, reference), merchant = COALESCE(merchant, ?), bankName = ?,
-           accountLast4 = COALESCE(?, accountLast4), balance = ?, timestamp = ?, is_manual = 0, source = 'sms'
+           accountLast4 = COALESCE(?, accountLast4), balance = ?, timestamp = ?, isFromCard = ?,
+           account_currency = COALESCE(?, account_currency), is_manual = 0, source = 'sms'
      WHERE id = ?`,
     tx.smsBody ?? null,
     tx.reference ?? null,
@@ -2199,6 +2211,8 @@ async function claimImportedRow(tx: ParsedTransaction, type: TransactionType): P
     tx.accountLast4 ?? null,
     tx.balance ?? null,
     tx.timestamp,
+    tx.isFromCard ? 1 : 0,
+    tx.accountCurrency ?? null,
     match.id,
   );
   return match.id;
@@ -2216,10 +2230,6 @@ export async function insertParsedTx(
   source: TxSource = 'sms',
 ): Promise<{ id: number; merged: boolean } | null> {
   await restoreGate;
-  if (tx.reference && (await isReferenceDuplicate(tx.reference, tx.amount, tx.type, tx.timestamp, tx.accountLast4 ?? null))) {
-    return null;
-  }
-
   // A hidden account is the user saying "stop tracking this one" — new SMS from it
   // shouldn't get parsed into the ledger at all (distinct from delete, which soft-deletes
   // what's already there; hide just stops future intake).
@@ -2240,7 +2250,7 @@ export async function insertParsedTx(
   // them with an opposite transaction (see spec's Non-goals).
   const transferRules = await getAmountRules('transfer');
   const forcedTransfer = getTransferRuleMatch(tx.amount, transferRules);
-  const effectiveTx = forcedTransfer ? { ...tx, type: TransactionType.TRANSFER } : tx;
+  const effectiveTx = { ...tx, type: transferOutcome(tx.type, forcedTransfer).type };
 
   let { categoryId, subcategoryId } = await categorizeParsedTx(effectiveTx);
   if (forcedTransfer && categoryId === null) {
@@ -2251,7 +2261,9 @@ export async function insertParsedTx(
     categoryId = ruled.categoryId;
     subcategoryId = null;
   }
-  const finalType = ruled.transfer ? TransactionType.TRANSFER : effectiveTx.type;
+  const outcome = transferOutcome(tx.type, forcedTransfer || ruled.transfer);
+  const finalType = outcome.type;
+  const excluded = ruled.exclude || outcome.exclude;
   const autoTags = [...new Set([...getAutoTags(tx.merchant), ...ruled.tags])];
   const notifApp = source === 'notification' ? tx.sender : null;
 
@@ -2269,6 +2281,11 @@ export async function insertParsedTx(
       }
       return { id: imported, merged: true };
     }
+  }
+
+  // After the claim, so an imported row with the same reference still gets its SMS
+  if (tx.reference && (await isReferenceDuplicate(tx.reference, tx.amount, tx.type, tx.timestamp, tx.accountLast4 ?? null, finalType))) {
+    return null;
   }
 
   // A retried notification must not book twice
@@ -2314,6 +2331,7 @@ export async function insertParsedTx(
         bankName: tx.bankName,
         accountLast4: tx.accountLast4 ?? null,
         ...(categoryId != null ? { categoryId, subcategoryId } : {}),
+        ...(excluded ? { linkSettled: true } : {}),
       });
       return { id: crossDup.id, merged: true };
     }
@@ -2343,7 +2361,7 @@ export async function insertParsedTx(
     reference: tx.reference ?? null,
     tags: autoTags.length > 0 ? autoTags : undefined,
     notes: ruled.note,
-    linkSettled: ruled.exclude,
+    linkSettled: excluded,
     isManual: false,
     source,
     notifApps: notifApp,
@@ -2386,7 +2404,7 @@ export async function insertParsedTxs(
     const tx = txs[ci];
     const forcedTransfer = getTransferRuleMatch(tx.amount, transferRules);
     forcedTransfers.push(forcedTransfer);
-    const effectiveTx = forcedTransfer ? { ...tx, type: TransactionType.TRANSFER } : tx;
+    const effectiveTx = { ...tx, type: transferOutcome(tx.type, forcedTransfer).type };
     const decision = await categorizeParsedTx(effectiveTx, ruleCache, majorityCache, wordMatchCache);
     if (forcedTransfer && decision.categoryId === null) {
       decision.categoryId = await getCategoryIdByName('Transfer');
@@ -2410,12 +2428,6 @@ export async function insertParsedTxs(
       // Reported unconditionally per iteration (top of loop, not after the insert) so
       // skipped rows (dup/hidden/merged — every `continue` below) still advance progress.
       reportProgress(txs.length + i + 1);
-      // See isReferenceDuplicate above insertParsedTx — catches the same real transfer
-      // reported by two different bank/sender identities, which a bulk scan can just as
-      // easily pull in together as the live-SMS path can.
-      if (tx.reference && (await isReferenceDuplicate(tx.reference, tx.amount, tx.type, tx.timestamp, tx.accountLast4 ?? null))) {
-        continue;
-      }
       // Same "hide stops intake" rule as insertParsedTx — checked once against an
       // in-memory Set rather than per-row, to keep this loop's per-iteration DB calls flat.
       if (hiddenKeys.has(`${tx.bankName}|${tx.accountLast4 ?? ''}`)) {
@@ -2439,11 +2451,18 @@ export async function insertParsedTxs(
         [tx.amount, tx.smsBody, tx.timestamp, CROSS_SOURCE_WINDOW_MS],
       );
       if (merged) continue;
-      if ((await claimImportedRow(tx, forcedTransfers[i] ? TransactionType.TRANSFER : tx.type)) != null) continue;
+      const ruled = evaluateRules(smartRules, ruleTargetFor(tx));
+      const outcome = transferOutcome(tx.type, forcedTransfers[i] || ruled.transfer);
+      const excluded = ruled.exclude || outcome.exclude;
+      if ((await claimImportedRow(tx, outcome.type)) != null) continue;
+      // Same transfer reported by two senders; after the claim so an imported row gets its SMS
+      if (tx.reference && (await isReferenceDuplicate(tx.reference, tx.amount, tx.type, tx.timestamp, tx.accountLast4 ?? null, outcome.type))) {
+        continue;
+      }
       const crossDup = await findCrossSourceDuplicate(
         {
           amount: tx.amount,
-          type: forcedTransfers[i] ? TransactionType.TRANSFER : tx.type,
+          type: outcome.type,
           merchant: tx.merchant ?? null,
           timestamp: tx.timestamp,
           currency: tx.currency,
@@ -2461,21 +2480,22 @@ export async function insertParsedTxs(
         }
         await database.runAsync(
           `UPDATE transactions
-             SET amount = ?, type = ?, merchant = ?, timestamp = ?, raw_sms = ?, reference = ?, bankName = ?, accountLast4 = ?, source = 'sms'
+             SET amount = ?, type = ?, merchant = ?, timestamp = ?, raw_sms = ?, reference = ?, bankName = ?, accountLast4 = ?, source = 'sms',
+                 link_settled = CASE WHEN ? THEN 1 ELSE link_settled END
            WHERE id = ?`,
           tx.amount,
-          forcedTransfers[i] ? TransactionType.TRANSFER : tx.type,
+          outcome.type,
           tx.merchant ?? crossDup.merchant,
           Math.min(crossDup.timestamp, tx.timestamp),
           tx.smsBody ?? null,
           tx.reference ?? crossDup.reference,
           tx.bankName,
           tx.accountLast4 ?? null,
+          excluded ? 1 : 0,
           crossDup.id,
         );
         continue;
       }
-      const ruled = evaluateRules(smartRules, ruleTargetFor(tx));
       const categoryId = ruled.categoryId ?? decisions[i].categoryId;
       const subcategoryId = ruled.categoryId != null ? null : decisions[i].subcategoryId;
       const autoTags = [...new Set([...getAutoTags(tx.merchant), ...ruled.tags])];
@@ -2485,7 +2505,7 @@ export async function insertParsedTxs(
             category_id, subcategory_id, tags, raw_sms, reference, account_currency, is_manual, notes, link_settled)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
         tx.amount,
-        forcedTransfers[i] || ruled.transfer ? TransactionType.TRANSFER : tx.type,
+        outcome.type,
         tx.merchant ?? null,
         tx.bankName,
         tx.accountLast4 ?? null,
@@ -2500,7 +2520,7 @@ export async function insertParsedTxs(
         tx.reference ?? null,
         tx.accountCurrency ?? null,
         ruled.note,
-        ruled.exclude ? 1 : 0,
+        excluded ? 1 : 0,
       );
     }
     await database.runAsync('COMMIT');
@@ -2716,6 +2736,19 @@ const isTransferLeg = (tx: TxRecord) => tx.isManual && tx.tags.includes(TRANSFER
 async function transferPartner(tx: TxRecord): Promise<TxRecord | null> {
   if (tx.linkType !== 'self_transfer' || tx.linkPartnerId == null) return null;
   return getTxById(tx.linkPartnerId);
+}
+
+/** Clears a removed row's links; a created transfer leg keeps its own so a restore never counts it. */
+async function clearLinksInTx(database: SQLite.SQLiteDatabase, tx: TxRecord): Promise<void> {
+  const partner = tx.linkPartnerId != null ? await getTxById(tx.linkPartnerId) : null;
+  for (const row of [tx, partner]) {
+    if (!row || (row !== tx && row.linkPartnerId !== tx.id)) continue;
+    if (tx.linkType === 'self_transfer' && isTransferLeg(row)) continue;
+    await database.runAsync(
+      `UPDATE transactions SET link_type = NULL, link_partner_id = NULL, link_settled = 0 WHERE id = ?`,
+      row.id,
+    );
+  }
 }
 
 /** Soft-deletes the created leg when its other side is unlinked, split or merged. */
@@ -3569,7 +3602,7 @@ async function loadImportCandidates(): Promise<ExistingRow[]> {
   const database = await getDb();
   // Deleted rows are included so an import never brings back a deletion
   return database.getAllAsync<ExistingRow>(
-    `SELECT id, amount, type, merchant, timestamp, reference, accountLast4, currency
+    `SELECT id, amount, type, merchant, timestamp, reference, accountLast4, currency, bankName
      FROM transactions WHERE type != 'BALANCE_UPDATE'`,
   );
 }
@@ -3615,7 +3648,7 @@ export async function importStatementRows(rows: ImportRow[]): Promise<StatementI
     const forced = getTransferRuleMatch(row.amount, transferRules);
     const parsed = {
       amount: row.amount,
-      type: forced ? TransactionType.TRANSFER : row.type,
+      type: transferOutcome(row.type, forced).type,
       merchant: row.merchant,
       smsBody: row.merchant ?? '',
       bankName: row.bankName,
@@ -3629,9 +3662,10 @@ export async function importStatementRows(rows: ImportRow[]): Promise<StatementI
     const ruled = evaluateRules(smartRules, ruleTargetFor({ ...parsed, type: row.type }));
     if (ruled.categoryId != null) [categoryId, subcategoryId] = [ruled.categoryId, null];
     const tags = [...new Set([...getAutoTags(row.merchant), ...ruled.tags])];
+    const outcome = transferOutcome(row.type, forced || ruled.transfer);
     pending.push([
       row.amount,
-      ruled.transfer ? TransactionType.TRANSFER : parsed.type,
+      outcome.type,
       row.merchant,
       row.bankName,
       row.accountLast4,
@@ -3642,7 +3676,7 @@ export async function importStatementRows(rows: ImportRow[]): Promise<StatementI
       [row.notes, ruled.note].filter(Boolean).join('\n') || null,
       tags.length > 0 ? JSON.stringify(tags) : null,
       row.reference,
-      ruled.exclude ? 1 : 0,
+      ruled.exclude || outcome.exclude ? 1 : 0,
     ]);
   }
 
@@ -3809,19 +3843,7 @@ export async function splitTx(
   await database.runAsync('BEGIN');
   try {
     await dropTransferLegInTx(database, parent);
-    // Clear link state if parent is linked
-    if (parent.linkPartnerId != null) {
-      // Clear partner's link state
-      await database.runAsync(
-        `UPDATE transactions SET link_type = NULL, link_partner_id = NULL, link_settled = 0 WHERE id = ?`,
-        parent.linkPartnerId,
-      );
-      // Clear parent's link state
-      await database.runAsync(
-        `UPDATE transactions SET link_type = NULL, link_partner_id = NULL, link_settled = 0 WHERE id = ?`,
-        parentId,
-      );
-    }
+    if (parent.linkPartnerId != null) await clearLinksInTx(database, parent);
 
     // Soft-delete parent
     await database.runAsync(`UPDATE transactions SET deleted_at = ? WHERE id = ?`, Date.now(), parentId);
@@ -3893,21 +3915,9 @@ export async function mergeTxs(ids: number[], merchant: string): Promise<number>
   let newId = 0;
   await database.runAsync('BEGIN');
   try {
-    // Clear link state for any merged transactions that are linked
     for (const tx of txs) {
       await dropTransferLegInTx(database, tx);
-      if (tx.linkPartnerId != null) {
-        // Clear partner's link state
-        await database.runAsync(
-          `UPDATE transactions SET link_type = NULL, link_partner_id = NULL, link_settled = 0 WHERE id = ?`,
-          tx.linkPartnerId,
-        );
-        // Clear tx's link state
-        await database.runAsync(
-          `UPDATE transactions SET link_type = NULL, link_partner_id = NULL, link_settled = 0 WHERE id = ?`,
-          tx.id,
-        );
-      }
+      if (tx.linkPartnerId != null) await clearLinksInTx(database, tx);
     }
 
     // Create merged transaction
@@ -4070,22 +4080,10 @@ export async function unlinkTxs(aId: number): Promise<void> {
   const database = await getDb();
   await database.runAsync('BEGIN');
   try {
-    await database.runAsync(
-      `UPDATE transactions SET link_type = NULL, link_partner_id = NULL, link_settled = 0 WHERE id = ?`,
-      aId,
-    );
+    await clearLinksInTx(database, a);
     await dropTransferLegInTx(database, a);
     if (a.linkType === 'self_transfer' && isTransferLeg(a)) {
       await database.runAsync(`UPDATE transactions SET deleted_at = ? WHERE id = ?`, [Date.now(), aId]);
-    }
-    if (a.linkPartnerId != null) {
-      const partner = await getTxById(a.linkPartnerId);
-      if (partner?.linkPartnerId === aId) {
-        await database.runAsync(
-          `UPDATE transactions SET link_type = NULL, link_partner_id = NULL, link_settled = 0 WHERE id = ?`,
-          a.linkPartnerId,
-        );
-      }
     }
     await database.runAsync('COMMIT');
   } catch (e) {
@@ -5211,17 +5209,26 @@ export async function getReminder(id: number): Promise<Reminder | null> {
   return row ? rowToReminder(row) : null;
 }
 
-/** Inserts when id is null; an edit restarts an ended bill and re-anchors on a changed date. */
+/** Inserts when id is null; a new date or repeat setting restarts an ended bill. */
 export async function saveReminder(id: number | null, input: ReminderInput): Promise<number> {
   const database = await getDb();
   const previous = id != null ? await getReminder(id) : null;
   const anchorDay = previous && previous.dueDate === input.dueDate ? previous.anchorDay : new Date(input.dueDate).getDate();
+  const frequency = input.frequency ?? 'once';
+  const rescheduled =
+    !!previous &&
+    (previous.dueDate !== input.dueDate || previous.frequency !== frequency || (previous.remaining || null) !== (input.remaining || null));
+  // Resuming an auto-add bill must not book the paused period
+  const dueDate =
+    previous?.paused && !input.paused && input.autoAdd && previous.dueDate === input.dueDate
+      ? resumeDueDate(input.dueDate, frequency, anchorDay, getDayBounds(new Date()).from)
+      : input.dueDate;
   const values = [
     input.name,
     input.amount,
-    input.dueDate,
+    dueDate,
     input.currency ?? null,
-    input.frequency ?? 'once',
+    frequency,
     anchorDay,
     input.remaining ?? null,
     input.paused ? 1 : 0,
@@ -5232,8 +5239,9 @@ export async function saveReminder(id: number | null, input: ReminderInput): Pro
   if (id != null) {
     await database.runAsync(
       `UPDATE reminders SET name = ?, amount = ?, due_date = ?, currency = ?, frequency = ?, anchor_day = ?,
-         remaining = ?, paused = ?, auto_add = ?, category_id = ?, merchant = ?, ended_at = NULL WHERE id = ?`,
-      [...values, id],
+         remaining = ?, paused = ?, auto_add = ?, category_id = ?, merchant = ?,
+         ended_at = CASE WHEN ? THEN NULL ELSE ended_at END WHERE id = ?`,
+      [...values, rescheduled ? 1 : 0, id],
     );
     return id;
   }
@@ -5300,6 +5308,20 @@ export async function payBill(
       await database.runAsync('ROLLBACK');
       return false;
     }
+    const booked = await database.getFirstAsync(
+      `SELECT id FROM bill_payments WHERE reminder_id = ? AND due_date = ?`,
+      reminderId,
+      dueDate,
+    );
+    if (booked) {
+      const after = nextDueDate(bill.dueDate, bill.frequency, bill.anchorDay);
+      await database.runAsync(
+        `UPDATE reminders SET due_date = ?, ended_at = ? WHERE id = ?`,
+        [after ?? bill.dueDate, after == null ? Date.now() : null, reminderId],
+      );
+      await database.runAsync('COMMIT');
+      return false;
+    }
     let txId = payment.txId ?? null;
     if (payment.createCash) {
       txId = await insertTx({
@@ -5315,7 +5337,7 @@ export async function payBill(
       });
     }
     await database.runAsync(
-      `INSERT OR IGNORE INTO bill_payments (reminder_id, due_date, tx_id, amount, paid_at) VALUES (?, ?, ?, ?, ?)`,
+      `INSERT INTO bill_payments (reminder_id, due_date, tx_id, amount, paid_at) VALUES (?, ?, ?, ?, ?)`,
       [reminderId, dueDate, txId, payment.amount, Date.now()],
     );
     const remaining = bill.remaining == null ? null : Math.max(0, bill.remaining - 1);
@@ -5339,7 +5361,10 @@ export const LOAN_TAG = 'loan';
 export async function getLoanEntries(): Promise<LoanEntry[]> {
   const database = await getDb();
   const rows = await database.getAllAsync<Record<string, unknown>>(
-    `SELECT * FROM loan_entries ORDER BY date DESC, id DESC`,
+    // A deleted transaction takes its entry out of the totals until it is restored
+    `SELECT * FROM loan_entries
+     WHERE tx_id IS NULL OR tx_id NOT IN (SELECT id FROM transactions WHERE deleted_at IS NOT NULL)
+     ORDER BY date DESC, id DESC`,
   );
   return rows.map((r) => ({
     id: r.id as number,
@@ -5410,7 +5435,7 @@ export async function removeLoanEntry(id: number): Promise<void> {
     const tx = entry?.tx_id != null ? await getTxById(entry.tx_id) : null;
     if (tx) {
       if (tx.isManual && tx.bankName === CASH_ACCOUNT && tx.tags.includes(LOAN_TAG)) {
-        await database.runAsync(`UPDATE transactions SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL`, [Date.now(), tx.id]);
+        await database.runAsync(`UPDATE transactions SET deleted_at = COALESCE(deleted_at, ?), link_type = NULL WHERE id = ?`, [Date.now(), tx.id]);
       } else {
         await database.runAsync(`UPDATE transactions SET link_type = NULL WHERE id = ? AND link_type = 'loan'`, tx.id);
       }

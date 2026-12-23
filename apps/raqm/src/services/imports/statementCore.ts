@@ -25,6 +25,8 @@ export interface ExistingRow {
   reference: string | null;
   accountLast4: string | null;
   currency: string | null;
+  bankName?: string;
+  balance?: number | null;
 }
 
 type Comparable = Omit<ExistingRow, 'id'>;
@@ -44,6 +46,19 @@ const clashing = (a: Comparable, b: Comparable) => {
 };
 const otherAccount = (a: Comparable, b: Comparable) =>
   !!a.accountLast4 && !!b.accountLast4 && a.accountLast4.slice(-3) !== b.accountLast4.slice(-3);
+
+// The CSV fallback name 'Imported' says nothing about the bank
+const bankKey = (name: string | undefined) => {
+  const key = (name ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '').replace(/bank$/, '');
+  return key === 'imported' ? '' : key;
+};
+/** Without both account numbers, two known banks must agree or the payees must. */
+const otherBank = (a: Comparable, b: Comparable) => {
+  if (a.accountLast4 && b.accountLast4) return false;
+  const x = bankKey(a.bankName);
+  const y = bankKey(b.bankName);
+  return !!x && !!y && x !== y && !payeesMatch(a.merchant, b.merchant);
+};
 
 /** True per row when a stored transaction accounts for it; each stored one covers one row only. */
 export function planImport(rows: ImportRow[], existing: ExistingRow[]): boolean[] {
@@ -72,7 +87,7 @@ export function planImport(rows: ImportRow[], existing: ExistingRow[]): boolean[
     if (duplicate[i]) return;
     for (const e of bucketFor(row)) {
       const distance = Math.abs(e.timestamp - row.timestamp);
-      if (claimed.has(e.id) || !sameMoney(row, e) || clashing(row, e) || otherAccount(row, e)) continue;
+      if (claimed.has(e.id) || !sameMoney(row, e) || clashing(row, e) || otherAccount(row, e) || otherBank(row, e)) continue;
       if (distance > TIMED_WINDOW_MS && !sameDay(e.timestamp, row.timestamp)) continue;
       pairs.push({ row: i, id: e.id, distance });
     }
@@ -94,6 +109,8 @@ export function smsMatchesImport(sms: Comparable, stored: Comparable): boolean {
   if (dateOnly ? !sameDay(sms.timestamp, stored.timestamp) : Math.abs(sms.timestamp - stored.timestamp) > TIMED_WINDOW_MS) return false;
   const ref = usable(sms.reference);
   if (ref && ref === usable(stored.reference)) return true;
-  if (sms.accountLast4 && stored.accountLast4) return true;
+  // A date alone cannot tell two same-amount payments apart, so it needs balance or payee
+  if (dateOnly && stored.balance != null && sms.balance === stored.balance) return true;
+  if (!dateOnly && sms.accountLast4 && stored.accountLast4) return true;
   return payeesMatch(sms.merchant, stored.merchant);
 }
