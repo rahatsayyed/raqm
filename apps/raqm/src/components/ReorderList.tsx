@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Text } from 'react-native';
+import { View, Text, TouchableOpacity } from 'react-native';
 import { Gesture, GestureDetector, ScrollView } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 
@@ -14,6 +14,7 @@ export interface ReorderItem {
 interface Props {
   items: ReorderItem[];
   onReorder: (ids: string[]) => void;
+  onPressItem?: (id: string) => void;
 }
 
 function move(ids: string[], from: number, to: number): string[] {
@@ -28,9 +29,10 @@ interface RowProps {
   order: SharedValue<string[]>;
   scrollRef: React.RefObject<React.ComponentRef<typeof ScrollView> | null>;
   onReorder: (ids: string[]) => void;
+  onPressItem?: (id: string) => void;
 }
 
-function Row({ item, order, scrollRef, onReorder }: RowProps) {
+function Row({ item, order, scrollRef, onReorder, onPressItem }: RowProps) {
   const { id } = item;
   const dragging = useSharedValue(false);
   const startTop = useSharedValue(0);
@@ -72,10 +74,10 @@ function Row({ item, order, scrollRef, onReorder }: RowProps) {
   return (
     <Animated.View style={[{ position: 'absolute', left: 0, right: 0, height: ROW_HEIGHT }, style]}>
       <View className="flex-row items-center bg-surface-container-lowest rounded-xl border border-outline-variant pl-lg h-[60px]">
-        <View className="flex-1">
+        <TouchableOpacity className="flex-1 h-full justify-center" disabled={!onPressItem} onPress={() => onPressItem?.(id)}>
           <Text className="font-inter-medium text-body-standard text-on-surface" numberOfLines={1}>{item.title}</Text>
           <Text className="font-inter text-annotation text-on-surface-variant" numberOfLines={1}>{item.subtitle}</Text>
-        </View>
+        </TouchableOpacity>
         <GestureDetector gesture={pan}>
           <View
             className="h-full px-lg items-center justify-center"
@@ -92,7 +94,7 @@ function Row({ item, order, scrollRef, onReorder }: RowProps) {
   );
 }
 
-export function ReorderList({ items, onReorder }: Props) {
+export function ReorderList({ items, onReorder, onPressItem }: Props) {
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const order = useSharedValue(items.map((i) => i.id));
   const idsKey = items.map((i) => i.id).join('\n');
@@ -105,7 +107,7 @@ export function ReorderList({ items, onReorder }: Props) {
     <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false}>
       <View style={{ height: items.length * ROW_HEIGHT }}>
         {items.map((item) => (
-          <Row key={item.id} item={item} order={order} scrollRef={scrollRef} onReorder={onReorder} />
+          <Row key={item.id} item={item} order={order} scrollRef={scrollRef} onReorder={onReorder} onPressItem={onPressItem} />
         ))}
       </View>
     </ScrollView>

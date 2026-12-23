@@ -283,8 +283,8 @@ export function MoreScreen() {
           ? [{ key: 'cycle-days', label: 'Cycle Length', Icon: CalendarMonthIcon, meta: `${cycleDays} days`, onPress: () => setEditField('cycleDays') }]
           : [{ key: 'month-start', label: 'Month Start Date', Icon: CalendarMonthIcon, meta: monthStartDay === LAST_WORKING_DAY ? 'Last working day' : ordinal(monthStartDay), onPress: () => setShowDayPicker(true) }]),
         { key: 'budgets', label: 'Budgets', Icon: BanknoteIcon, onPress: () => navigation.navigate('Budgets') },
-        { key: 'categories', label: 'Categories', Icon: LayersIcon, comingSoon: true },
-        { key: 'tags', label: 'Tags', Icon: PinIcon, comingSoon: true },
+        { key: 'categories', label: 'Categories', Icon: LayersIcon, onPress: () => navigation.navigate('ManageCategories') },
+        { key: 'tags', label: 'Tags', Icon: PinIcon, onPress: () => navigation.navigate('ManageTags') },
         {
           key: 'rules',
           label: 'Rules',

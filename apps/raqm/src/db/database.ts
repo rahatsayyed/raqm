@@ -2,6 +2,7 @@ import { isUsableReference } from '../services/txIntelligenceCore';
 import { payeeTokens, payeesMatch, sameCurrency } from '../services/paymentMatch';
 import { isTransactionLike, type Direction } from '../services/notificationText';
 import * as SQLite from 'expo-sqlite';
+import { orderTags, rewriteTags } from '../utils/tags';
 import type { ScannedRow } from '../services/scanIdentity';
 import { TransactionType } from '@rahatsayyed/bank-sms-parser';
 import type { ParsedTransaction } from '@rahatsayyed/bank-sms-parser';
@@ -24,6 +25,11 @@ async function markManualRefunds(database: SQLite.SQLiteDatabase): Promise<void>
      WHERE link_type = 'manual' AND type = 'EXPENSE'
        AND link_partner_id IN (SELECT id FROM transactions WHERE link_type = 'refund')`,
   );
+}
+
+// Built-ins are looked up by their original name, even after a rename
+async function keyDefaultCategories(database: SQLite.SQLiteDatabase): Promise<void> {
+  await database.runAsync(`UPDATE categories SET default_key = name WHERE is_custom = 0 AND default_key IS NULL`);
 }
 
 async function runMigrations(database: SQLite.SQLiteDatabase): Promise<void> {
@@ -798,6 +804,21 @@ async function runMigrations(database: SQLite.SQLiteDatabase): Promise<void> {
       throw e;
     }
   }
+
+  if (current < 28) {
+    await database.runAsync(`BEGIN`);
+    try {
+      await database.runAsync(`ALTER TABLE categories ADD COLUMN default_key TEXT`);
+      await database.runAsync(`ALTER TABLE categories ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0`);
+      await database.runAsync(`ALTER TABLE categories ADD COLUMN sort_order INTEGER`);
+      await keyDefaultCategories(database);
+      await database.runAsync(`INSERT INTO schema_migrations VALUES (28)`);
+      await database.runAsync(`COMMIT`);
+    } catch (e) {
+      await database.runAsync(`ROLLBACK`);
+      throw e;
+    }
+  }
 }
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -936,6 +957,9 @@ export interface Category {
   emoji: string;
   isCustom: boolean;
   direction: 'expense' | 'income' | 'both';
+  /** Stable built-in name; survives a rename. */
+  key: string;
+  hidden: boolean;
 }
 
 export interface Subcategory {
@@ -1241,6 +1265,7 @@ export async function replaceAllTables(tables: BackupTables): Promise<void> {
     }
     // Restored rows may predate migration 27
     await markManualRefunds(database);
+    await keyDefaultCategories(database);
     await database.runAsync('COMMIT');
   } catch (e) {
     await database.runAsync('ROLLBACK');
@@ -1248,10 +1273,7 @@ export async function replaceAllTables(tables: BackupTables): Promise<void> {
   } finally {
     openGate();
   }
-  cachedSalaryCategoryId = undefined;
-  categoryIdByNameCache.clear();
-  wordMatchRulesCache = null;
-  wordMatchLowerCache = null;
+  clearCategoryCaches();
 }
 
 // ── Settings helpers ──────────────────────────────────────────────────────────
@@ -1616,7 +1638,7 @@ async function getSalaryCategoryId(): Promise<number | null> {
   if (cachedSalaryCategoryId !== undefined) return cachedSalaryCategoryId;
   const database = await getDb();
   const salaryCat = await database.getFirstAsync<{ id: number }>(
-    `SELECT id FROM categories WHERE name = 'Salary' LIMIT 1`,
+    `SELECT id FROM categories WHERE default_key = 'Salary' OR name = 'Salary' ORDER BY default_key IS 'Salary' DESC LIMIT 1`,
   );
   cachedSalaryCategoryId = salaryCat ? salaryCat.id : null;
   return cachedSalaryCategoryId;
@@ -1823,8 +1845,8 @@ export async function getCategoryIdByName(name: string): Promise<number | null> 
   if (categoryIdByNameCache.has(name)) return categoryIdByNameCache.get(name)!;
   const database = await getDb();
   const row = await database.getFirstAsync<{ id: number }>(
-    `SELECT id FROM categories WHERE name = ?`,
-    name,
+    `SELECT id FROM categories WHERE default_key = ? OR name = ? ORDER BY default_key IS ? DESC LIMIT 1`,
+    [name, name, name],
   );
   const id = row?.id ?? null;
   categoryIdByNameCache.set(name, id);
@@ -2520,10 +2542,11 @@ export async function seedDefaults(): Promise<void> {
       const idByName = new Map<string, number>();
       for (const [name, emoji, direction] of DEFAULT_CATEGORIES) {
         const result = await database.runAsync(
-          `INSERT INTO categories (name, emoji, is_custom, direction) VALUES (?, ?, 0, ?)`,
+          `INSERT INTO categories (name, emoji, is_custom, direction, default_key) VALUES (?, ?, 0, ?, ?)`,
           name,
           emoji,
           direction,
+          name,
         );
         idByName.set(name, result.lastInsertRowId);
       }
@@ -2566,21 +2589,167 @@ export async function seedDefaults(): Promise<void> {
  */
 export async function getCategories(direction?: 'expense' | 'income'): Promise<Category[]> {
   const database = await getDb();
-  const rows = direction
-    ? await database.getAllAsync<{ id: number; name: string; emoji: string; is_custom: number; direction: string }>(
-        `SELECT id, name, emoji, is_custom, direction FROM categories WHERE direction = ? OR direction = 'both' ORDER BY id ASC`,
-        direction,
-      )
-    : await database.getAllAsync<{ id: number; name: string; emoji: string; is_custom: number; direction: string }>(
-        `SELECT id, name, emoji, is_custom, direction FROM categories ORDER BY id ASC`,
-      );
+  const rows = await database.getAllAsync<{
+    id: number; name: string; emoji: string; is_custom: number; direction: string; default_key: string | null; hidden: number;
+  }>(
+    `SELECT id, name, emoji, is_custom, direction, default_key, hidden FROM categories
+     ${direction ? "WHERE direction = ? OR direction = 'both'" : ''} ORDER BY IFNULL(sort_order, 1000000), id`,
+    direction ? [direction] : [],
+  );
   return rows.map((r) => ({
     id: r.id,
     name: r.name,
+    key: r.default_key ?? r.name,
+    hidden: r.hidden === 1,
     emoji: r.emoji,
     isCustom: r.is_custom === 1,
     direction: r.direction as Category['direction'],
   }));
+}
+
+function clearCategoryCaches(): void {
+  cachedSalaryCategoryId = undefined;
+  categoryIdByNameCache.clear();
+  wordMatchRulesCache = null;
+  wordMatchLowerCache = null;
+}
+
+export async function renameCategory(id: number, name: string): Promise<void> {
+  const database = await getDb();
+  const clash = await database.getFirstAsync<{ id: number }>(
+    `SELECT id FROM categories WHERE LOWER(name) = LOWER(?) AND id != ?`,
+    [name, id],
+  );
+  if (clash) throw new Error(`A category named "${name}" already exists`);
+  await database.runAsync(`UPDATE categories SET name = ? WHERE id = ?`, [name, id]);
+  clearCategoryCaches();
+}
+
+/** Hidden categories leave the pickers but keep labelling past transactions. */
+export async function setCategoryHidden(id: number, hidden: boolean): Promise<void> {
+  const database = await getDb();
+  await database.runAsync(`UPDATE categories SET hidden = ? WHERE id = ?`, [hidden ? 1 : 0, id]);
+}
+
+export async function reorderCategories(orderedIds: number[]): Promise<void> {
+  const database = await getDb();
+  await database.runAsync('BEGIN');
+  try {
+    for (let i = 0; i < orderedIds.length; i++) {
+      await database.runAsync(`UPDATE categories SET sort_order = ? WHERE id = ?`, [i, orderedIds[i]]);
+    }
+    await database.runAsync('COMMIT');
+  } catch (e) {
+    await database.runAsync('ROLLBACK');
+    throw e;
+  }
+}
+
+export async function countCategoryTxs(id: number): Promise<number> {
+  const database = await getDb();
+  const row = await database.getFirstAsync<{ n: number }>(
+    `SELECT COUNT(*) AS n FROM transactions WHERE category_id = ? AND deleted_at IS NULL`,
+    [id],
+  );
+  return row?.n ?? 0;
+}
+
+/** Custom categories only; transactions and rules move to the replacement, its budget is dropped. */
+export async function deleteCategory(id: number, replacementId: number | null): Promise<void> {
+  const database = await getDb();
+  const row = await database.getFirstAsync<{ is_custom: number }>(`SELECT is_custom FROM categories WHERE id = ?`, [id]);
+  if (row?.is_custom !== 1) throw new Error('Built-in categories can be hidden, not deleted');
+  if (replacementId === id) throw new Error('Pick a different category');
+  await database.runAsync('BEGIN');
+  try {
+    await database.runAsync(
+      `UPDATE transactions SET category_id = ?, subcategory_id = NULL WHERE category_id = ?`,
+      [replacementId, id],
+    );
+    for (const table of ['category_rules', 'word_match_rules']) {
+      if (replacementId == null) {
+        await database.runAsync(`DELETE FROM ${table} WHERE category_id = ?`, [id]);
+      } else {
+        await database.runAsync(
+          `UPDATE ${table} SET category_id = ?, subcategory_id = NULL WHERE category_id = ?`,
+          [replacementId, id],
+        );
+      }
+    }
+    await database.runAsync(`DELETE FROM budgets WHERE category_id = ?`, [id]);
+    await database.runAsync(`DELETE FROM subcategories WHERE category_id = ?`, [id]);
+    await database.runAsync(`DELETE FROM categories WHERE id = ?`, [id]);
+    await database.runAsync('COMMIT');
+  } catch (e) {
+    await database.runAsync('ROLLBACK');
+    throw e;
+  }
+  clearCategoryCaches();
+}
+
+export interface TagUsage {
+  name: string;
+  count: number;
+  hidden: boolean;
+}
+
+async function getStringList(key: string): Promise<string[]> {
+  return parseTags(await getSetting(key));
+}
+
+export async function getTags(): Promise<TagUsage[]> {
+  const database = await getDb();
+  const rows = await database.getAllAsync<{ tags: string }>(
+    `SELECT tags FROM transactions WHERE tags IS NOT NULL AND tags != '[]' AND deleted_at IS NULL`,
+  );
+  const hidden = new Set((await getStringList('hidden_tags')).map((t) => t.toLowerCase()));
+  const byKey = new Map<string, TagUsage>();
+  for (const row of rows) {
+    for (const name of parseTags(row.tags)) {
+      if (name === SPLIT_CASH_TAG) continue;
+      const key = name.toLowerCase();
+      const found = byKey.get(key);
+      if (found) found.count++;
+      else byKey.set(key, { name, count: 1, hidden: hidden.has(key) });
+    }
+  }
+  return orderTags(Array.from(byKey.values()), await getStringList('tag_order'));
+}
+
+export async function setTagOrder(names: string[]): Promise<void> {
+  await setSetting('tag_order', JSON.stringify(names));
+}
+
+export async function setTagHidden(name: string, hidden: boolean): Promise<void> {
+  const rest = (await getStringList('hidden_tags')).filter((t) => t.toLowerCase() !== name.toLowerCase());
+  await setSetting('hidden_tags', JSON.stringify(hidden ? [...rest, name] : rest));
+}
+
+/** Renames, or removes when `to` is null, on every row including soft-deleted ones. */
+export async function rewriteTag(from: string, to: string | null): Promise<void> {
+  if (from === SPLIT_CASH_TAG || to === SPLIT_CASH_TAG) throw new Error('That tag is used by Split');
+  const database = await getDb();
+  const rows = await database.getAllAsync<{ id: number; tags: string }>(
+    `SELECT id, tags FROM transactions WHERE tags IS NOT NULL AND tags != '[]'`,
+  );
+  await database.runAsync('BEGIN');
+  try {
+    for (const row of rows) {
+      const tags = parseTags(row.tags);
+      if (!tags.some((t) => t.toLowerCase() === from.toLowerCase())) continue;
+      await database.runAsync(`UPDATE transactions SET tags = ? WHERE id = ?`, [
+        JSON.stringify(rewriteTags(tags, from, to)),
+        row.id,
+      ]);
+    }
+    await database.runAsync('COMMIT');
+  } catch (e) {
+    await database.runAsync('ROLLBACK');
+    throw e;
+  }
+  for (const key of ['tag_order', 'hidden_tags']) {
+    await setSetting(key, JSON.stringify(rewriteTags(await getStringList(key), from, to)));
+  }
 }
 
 export async function getSubcategories(categoryId: number): Promise<Subcategory[]> {

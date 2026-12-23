@@ -89,7 +89,7 @@ export function GroceryScreen({ navigation }: MainStackScreenProps<'Grocery'>) {
           getFrequentItems(10),
         ]);
         setTopItems(freq);
-        const groceriesCategoryId = categories.find((c) => c.name === 'Groceries')?.id ?? null;
+        const groceriesCategoryId = categories.find((c) => c.key === 'Groceries')?.id ?? null;
         const startDay = startDayStr ? Number(startDayStr) : 1;
         const txs = useTxStore.getState().txs;
         const now = new Date();

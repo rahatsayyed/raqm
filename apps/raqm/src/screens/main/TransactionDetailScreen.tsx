@@ -25,6 +25,7 @@ import { useTxStore } from "../../store/txStore";
 import {
   getCategories,
   getSubcategories,
+  getTags,
   getTxById,
   getSplitUsageForTx,
   detachTxFromSplits,
@@ -147,6 +148,12 @@ export function TransactionDetailScreen({
       clearTimeout(focusTimer);
       clearTimeout(scrollTimer);
     };
+  }, [addingTag]);
+
+  const [tagSuggestions, setTagSuggestions] = useState<string[]>([]);
+  useEffect(() => {
+    if (!addingTag) return;
+    getTags().then((tags) => setTagSuggestions(tags.filter((t) => !t.hidden).map((t) => t.name))).catch(() => {});
   }, [addingTag]);
 
   // Sheets / modals
@@ -444,6 +451,14 @@ export function TransactionDetailScreen({
       savedNotesRef.current = notesDraft;
       updateTx(tx.id, { notes: notesDraft });
     }
+  };
+
+  // The input stays open, so a later blur cannot overwrite this with stale text
+  const addTag = (tag: string) => {
+    const next = [...tagsDraft, tag];
+    setTagsDraft(next);
+    setNewTag("");
+    updateTx(tx.id, { tags: next });
   };
 
   const commitTag = () => {
@@ -802,7 +817,17 @@ export function TransactionDetailScreen({
             ))}
           </View>
           {addingTag && (
-            <View className="mt-md pl-sm">
+            <View className="mt-md pl-sm gap-sm">
+              <View className="flex-row flex-wrap gap-sm">
+                {tagSuggestions
+                  .filter((s) => !tagsDraft.some((t) => t.toLowerCase() === s.toLowerCase()))
+                  .slice(0, 12)
+                  .map((s) => (
+                    <TouchableOpacity key={s} className="border border-brand-line rounded-xs px-3 py-xs" onPress={() => addTag(s)}>
+                      <Text className="font-inter text-annotation text-brand-muted">#{s}</Text>
+                    </TouchableOpacity>
+                  ))}
+              </View>
               <TextInput
                 ref={newTagInputRef}
                 className="font-inter text-body-standard text-brand-ink bg-brand-sunken rounded-xs px-3 py-xs"
@@ -947,7 +972,7 @@ export function TransactionDetailScreen({
       <CategorySheet
         visible={categorySheetVisible}
         onClose={() => setCategorySheetVisible(false)}
-        categories={categories}
+        categories={categories.filter((c) => !c.hidden || c.id === tx.categoryId)}
         direction={isCredit(tx.type) ? "income" : "expense"}
         currentCategoryId={tx.categoryId}
         currentSubcategoryId={tx.subcategoryId}
@@ -1313,7 +1338,7 @@ function CategorySheet({
     setAddingCategory(true);
     try {
       const id = await addCategory(name, "🏷", direction);
-      const category: Category = { id, name, emoji: "🏷", isCustom: true, direction };
+      const category: Category = { id, name, emoji: "🏷", isCustom: true, direction, key: name, hidden: false };
       onCategoryCreated(category);
       setNewCategoryName("");
       setActiveCategory(category);

@@ -86,6 +86,8 @@ export type MainStackParamList = {
   SplitDetail: { splitId: number };
   Rules: { section?: 'category' | 'merchant' | 'amount' | 'word_match' | 'privacy' } | undefined;
   ManageAccounts: undefined;
+  ManageCategories: undefined;
+  ManageTags: undefined;
   SmsInbox: undefined;
   NeedsAttention: undefined;
   ConfirmPayment: { suggestionId: number };

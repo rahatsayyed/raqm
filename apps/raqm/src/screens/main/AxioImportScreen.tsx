@@ -128,7 +128,7 @@ export function AxioImportScreen({ navigation }: MainStackScreenProps<'AxioImpor
                 >
                   <Text className="font-inter text-caption text-on-surface">Leave blank</Text>
                 </TouchableOpacity>
-                {categories.map((cat) => (
+                {categories.filter((c) => !c.hidden).map((cat) => (
                   <TouchableOpacity
                     key={cat.id}
                     onPress={() => setCategoryOverrides((prev) => ({ ...prev, [rawName]: cat.id }))}

@@ -34,7 +34,7 @@ export function BudgetsScreen({ navigation }: MainStackScreenProps<'Budgets'>) {
       getSetting(PLANNED_MONTHLY_EXPENSE_KEY),
     ]);
     setBudgetAlerts(alerts !== '0');
-    setCategories(cats);
+    setCategories(cats.filter((c) => !c.hidden || buds.some((b) => b.categoryId === c.id)));
     setBudgets(buds);
     setPlannedExpense(planned ?? '');
     const nextDrafts: Record<number, Draft> = {};

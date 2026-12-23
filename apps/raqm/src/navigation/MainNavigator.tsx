@@ -31,6 +31,8 @@ import { GPayPdfImportScreen } from '../screens/main/GPayPdfImportScreen';
 import { DuesRemindersScreen } from '../screens/main/DuesRemindersScreen';
 import { RulesScreen } from '../screens/main/RulesScreen';
 import { ManageAccountsScreen } from '../screens/main/ManageAccountsScreen';
+import { ManageCategoriesScreen } from '../screens/main/ManageCategoriesScreen';
+import { ManageTagsScreen } from '../screens/main/ManageTagsScreen';
 import { SmsInboxScreen } from '../screens/main/SmsInboxScreen';
 import { NeedsAttentionScreen } from '../screens/main/NeedsAttentionScreen';
 import { ConfirmPaymentScreen } from '../screens/main/ConfirmPaymentScreen';
@@ -141,6 +143,8 @@ export function MainNavigator({ launchDeepLink = null }: { launchDeepLink?: Laun
       <Stack.Screen name="CategoryOverview" component={CategoryOverviewScreen} options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="SpendDetail" component={SpendDetailScreen} options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="ManageAccounts" component={ManageAccountsScreen} options={{ animation: 'slide_from_right' }} />
+      <Stack.Screen name="ManageCategories" component={ManageCategoriesScreen} options={{ animation: 'slide_from_right' }} />
+      <Stack.Screen name="ManageTags" component={ManageTagsScreen} options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="SmsInbox" component={SmsInboxScreen} options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="NeedsAttention" component={NeedsAttentionScreen} options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="ConfirmPayment" component={ConfirmPaymentScreen} options={{ animation: 'slide_from_right' }} />

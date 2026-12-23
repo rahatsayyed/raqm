@@ -209,7 +209,7 @@ export function DashboardScreen() {
   const [suggestionCount, setSuggestionCount] = useState(0);
   const [manualUpdateTarget, setManualUpdateTarget] = useState<BalanceMismatch | null>(null);
   const groceriesCategoryId = useMemo(
-    () => categories.find((c) => c.name === "Groceries")?.id ?? null,
+    () => categories.find((c) => c.key === "Groceries")?.id ?? null,
     [categories],
   );
   // Read inside the SMS listener instead of depending on it directly — categories load
@@ -380,7 +380,7 @@ export function DashboardScreen() {
         txs,
         { from, to },
         last,
-        categories.find((c) => c.name === "Salary")?.id ?? null,
+        categories.find((c) => c.key === "Salary")?.id ?? null,
       );
       const net = income - monthSpent;
 

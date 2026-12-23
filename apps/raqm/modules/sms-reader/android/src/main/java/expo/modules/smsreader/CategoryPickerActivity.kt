@@ -93,8 +93,9 @@ class CategoryPickerActivity : Activity() {
     val loadedCategories = mutableListOf<Triple<Int, String, String>>() // id, name, emoji
     try {
       database.rawQuery(
-        "SELECT id, name, emoji FROM categories WHERE direction = ? OR direction = 'both' ORDER BY name ASC",
-        arrayOf(direction),
+        "SELECT id, name, emoji FROM categories WHERE (direction = ? OR direction = 'both') " +
+          "AND (hidden = 0 OR id = ?) ORDER BY IFNULL(sort_order, 1000000), name ASC",
+        arrayOf(direction, currentCategoryId.toString()),
       ).use { cursor ->
         while (cursor.moveToNext()) {
           loadedCategories.add(Triple(cursor.getInt(0), cursor.getString(1), cursor.getString(2)))

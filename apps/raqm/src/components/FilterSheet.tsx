@@ -26,7 +26,7 @@ export function FilterSheet<T extends string | number>({
             data={options}
             keyExtractor={(o) => String(o.value)}
             renderItem={({ item }) => (
-              <TouchableOpacity className="py-[12px] border-b border-brand-line" onPress={() => { onSelect(item.value); onClose(); }}>
+              <TouchableOpacity className="py-[12px] border-b border-brand-line" onPress={() => { onClose(); onSelect(item.value); }}>
                 <Text className={cn('font-inter text-body-standard', item.value === selected ? 'text-brand-green' : 'text-brand-ink')}>
                   {item.label}
                 </Text>

@@ -410,7 +410,7 @@ export function RulesScreen({ navigation, route }: MainStackScreenProps<'Rules'>
                 className="border border-outline-variant rounded-sm px-md py-sm font-inter text-on-surface"
               />
               <View className="flex-row flex-wrap gap-xs">
-                {categories.map((c) => (
+                {categories.filter((c) => !c.hidden).map((c) => (
                   <TouchableOpacity
                     key={c.id}
                     onPress={() => setNewCategoryId(c.id)}

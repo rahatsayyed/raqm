@@ -35,7 +35,7 @@ export function CategoryPickerScreen({ route, navigation }: MainStackScreenProps
   }, [addingSubFor]);
 
   const refreshCategories = () => {
-    getCategories(direction).then(setCategories);
+    getCategories(direction).then((all) => setCategories(all.filter((c) => !c.hidden)));
   };
 
   useEffect(() => {
