@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { View, Text, FlatList, TextInput, TouchableOpacity, Modal, Pressable } from 'react-native';
 import { Colors } from '../../theme';
 import { useTxStore } from '../../store/txStore';
@@ -10,6 +10,9 @@ import { getCategories, getSetting, mergeTxs, groupTxs, type Category, type TxRe
 import { getMonthBounds } from '../../utils/period';
 import { MonthSwitcher } from '../../components/MonthSwitcher';
 import { TransactionType } from '@rahatsayyed/bank-sms-parser';
+import { FilterSheet, type FilterOption } from '../../components/FilterSheet';
+import { filterLedger, hasFilters, NO_FILTERS, UNCATEGORIZED_FILTER, type LedgerFilters } from '../../services/ledgerFilter';
+import { cn } from '../../utils/cn';
 import { countsTowardTotals } from '../../services/txIntelligence';
 import { formatAmount } from '../../utils/format';
 import { MaskedTxAmount } from '../../components/MaskedTxAmount';
@@ -99,6 +102,9 @@ export function TransactionsScreen() {
   const route = useRoute<RouteProp<MainStackParamList, 'Transactions'>>();
   const [query, setQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
+  const [filters, setFilters] = useState<LedgerFilters>(NO_FILTERS);
+  const [filterSheet, setFilterSheet] = useState<keyof LedgerFilters | null>(null);
+  const deferredQuery = useDeferredValue(query);
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [expandedGroups, setExpandedGroups] = useState<Set<number>>(new Set());
@@ -178,17 +184,43 @@ export function TransactionsScreen() {
     [sorted, bounds],
   );
 
+  const searching = deferredQuery.trim() !== '' || hasFilters(filters);
+
   const filtered = useMemo(() => {
-    if (!query.trim()) return monthScoped;
-    const q = query.toLowerCase();
-    return sorted.filter(
-      tx =>
-        (tx.merchant ?? '').toLowerCase().includes(q) ||
-        (tx.merchantDisplay ?? '').toLowerCase().includes(q) ||
-        tx.bankName.toLowerCase().includes(q) ||
-        accountLabel(tx.bankName, tx.accountLast4, accountLabels).toLowerCase().includes(q),
+    if (!searching) return monthScoped;
+    return filterLedger(
+      sorted,
+      deferredQuery,
+      filters,
+      (id) => categoryNames.get(id),
+      (tx) => accountLabel(tx.bankName, tx.accountLast4, accountLabels),
     );
-  }, [sorted, monthScoped, query, accountLabels]);
+  }, [sorted, monthScoped, searching, deferredQuery, filters, categoryNames, accountLabels]);
+
+  const typeOptions = useMemo<FilterOption<TransactionType>[]>(() => [
+    { value: null, label: 'All types' },
+    ...[TransactionType.EXPENSE, TransactionType.INCOME, TransactionType.CREDIT, TransactionType.TRANSFER, TransactionType.INVESTMENT]
+      .map((t) => ({ value: t, label: txTypeLabel(t) })),
+  ], []);
+  const categoryOptions = useMemo<FilterOption<number>[]>(() => [
+    { value: null, label: 'All categories' },
+    { value: UNCATEGORIZED_FILTER, label: 'Uncategorized' },
+    ...categories.map((c) => ({ value: c.id, label: `${c.emoji} ${c.name}` })),
+  ], [categories]);
+  const accountOptions = useMemo<FilterOption<string>[]>(() => {
+    const seen = new Map<string, string>();
+    for (const t of realTxs) {
+      const key = `${t.bankName}|${t.accountLast4 ?? ''}`;
+      if (!seen.has(key)) seen.set(key, accountLabel(t.bankName, t.accountLast4, accountLabels));
+    }
+    return [{ value: null, label: 'All accounts' }, ...Array.from(seen, ([value, label]) => ({ value, label }))];
+  }, [realTxs, accountLabels]);
+
+  const chips: { key: keyof LedgerFilters; label: string }[] = [
+    { key: 'type', label: filters.type != null ? txTypeLabel(filters.type) : 'Type' },
+    { key: 'categoryId', label: categoryOptions.find((o) => o.value === filters.categoryId && o.value != null)?.label ?? 'Category' },
+    { key: 'accountKey', label: accountOptions.find((o) => o.value === filters.accountKey && o.value != null)?.label ?? 'Account' },
+  ];
 
   // Narrative statement: this week (since Monday) vs the same span last week.
   const statement = useMemo(() => {
@@ -408,7 +440,13 @@ export function TransactionsScreen() {
           </TouchableOpacity>
         ) : (
           <TouchableOpacity
-            onPress={() => setSearchOpen(open => { if (open) setQuery(''); return !open; })}
+            onPress={() => {
+              if (searchOpen) {
+                setQuery('');
+                setFilters(NO_FILTERS);
+              }
+              setSearchOpen(!searchOpen);
+            }}
             hitSlop={8}
           >
             <SearchIcon color={Colors.brandGreen} size={22} />
@@ -449,7 +487,7 @@ export function TransactionsScreen() {
         <View className="px-[24px] pb-[16px]">
           <TextInput
             className="bg-brand-surface rounded-[12px] border border-brand-line px-[16px] py-[10px] font-inter text-body-standard text-brand-ink"
-            placeholder="Search merchant or bank…"
+            placeholder="Search name, amount, note, tag…"
             placeholderTextColor={Colors.brandSubtle}
             value={query}
             onChangeText={setQuery}
@@ -457,6 +495,17 @@ export function TransactionsScreen() {
             autoCorrect={false}
             autoFocus
           />
+          <View className="flex-row gap-[8px] mt-[8px]">
+            {chips.map((chip) => (
+              <TouchableOpacity
+                key={chip.key}
+                className={cn('flex-1 rounded-full border px-[12px] py-[6px] items-center', filters[chip.key] != null ? 'border-brand-green bg-brand-green-soft' : 'border-brand-line')}
+                onPress={() => setFilterSheet(chip.key)}
+              >
+                <Text className="font-inter text-caption text-brand-ink" numberOfLines={1}>{chip.label} ▾</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
         </View>
       )}
 
@@ -466,6 +515,7 @@ export function TransactionsScreen() {
         renderItem={renderItem}
         contentContainerClassName="px-[24px] pb-[100px]"
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
         stickyHeaderIndices={stickyIndices}
         ListHeaderComponent={
           !searchOpen && statement ? (
@@ -475,7 +525,7 @@ export function TransactionsScreen() {
         ListEmptyComponent={
           <View className="pt-[80px] items-center px-[24px]">
             <Text className="font-inter text-supporting-text text-brand-muted text-center">
-              {query.trim()
+              {searching
                 ? 'Nothing matches your search.'
                 : "We're still learning your financial patterns. Transactions will appear as your timeline grows."}
             </Text>
@@ -504,6 +554,31 @@ export function TransactionsScreen() {
           <Text className="text-[26px] leading-[28px] text-white">＋</Text>
         </TouchableOpacity>
       )}
+
+      <FilterSheet
+        visible={filterSheet === 'type'}
+        title="Type"
+        options={typeOptions}
+        selected={filters.type}
+        onSelect={(type) => setFilters((f) => ({ ...f, type }))}
+        onClose={() => setFilterSheet(null)}
+      />
+      <FilterSheet
+        visible={filterSheet === 'categoryId'}
+        title="Category"
+        options={categoryOptions}
+        selected={filters.categoryId}
+        onSelect={(categoryId) => setFilters((f) => ({ ...f, categoryId }))}
+        onClose={() => setFilterSheet(null)}
+      />
+      <FilterSheet
+        visible={filterSheet === 'accountKey'}
+        title="Account"
+        options={accountOptions}
+        selected={filters.accountKey}
+        onSelect={(accountKey) => setFilters((f) => ({ ...f, accountKey }))}
+        onClose={() => setFilterSheet(null)}
+      />
 
       <Modal visible={modal !== null} transparent animationType="fade" onRequestClose={() => { setModal(null); setModalError(null); }}>
         <Pressable className="flex-1 bg-black/50 items-center justify-center" onPress={() => { setModal(null); setModalError(null); }}>
