@@ -75,6 +75,7 @@ object WidgetData {
     val db = openDb(context) ?: return fallback
     return try {
       loadFx(db)
+      loadHidden(db)
       block(db)
     } catch (e: Exception) {
       DiagnosticLog.write(context, "WidgetData", "Query failed: ${e.message}")
@@ -115,6 +116,20 @@ object WidgetData {
       converted = JSONObject()
     }
   }
+
+  // Hide Balances: widgets have no unlock, so a hidden kind is always masked
+  @Volatile private var hiddenKinds = setOf("income", "expense", "net")
+
+  private fun loadHidden(db: SQLiteDatabase) {
+    hiddenKinds = try {
+      db.rawQuery("SELECT key FROM app_settings WHERE key IN ('hide_income', 'hide_expense', 'hide_net') AND value = '1'", null)
+        .use { c -> buildSet { while (c.moveToNext()) add(c.getString(0).removePrefix("hide_")) } }
+    } catch (e: Exception) {
+      setOf("income", "expense", "net")
+    }
+  }
+
+  private const val MASK = "••••"
 
   /** Null when the amount is foreign and has no rate. */
   private fun homeAmount(id: Int, amount: Double, currency: String?): Double? {
@@ -216,7 +231,9 @@ object WidgetData {
     }
 
   /** "₹8,064.65" — en-IN grouping, decimals only when present, capped at 2. */
-  fun formatAmount(value: Double): String = homeSymbol + amountFormat.format(Math.abs(value))
+  fun formatAmount(value: Double, vararg also: String): String =
+    if ("expense" in hiddenKinds || also.any { it in hiddenKinds }) MASK
+    else homeSymbol + amountFormat.format(Math.abs(value))
 
   // --- shared query --------------------------------------------------------------------
 
@@ -525,6 +542,6 @@ object WidgetData {
     rows
   }
 
-  fun formatIn(value: Double, currency: String?): String =
-    symbolOf(currency) + amountFormat.format(Math.abs(value))
+  fun formatIn(value: Double, currency: String?, kind: String = "expense"): String =
+    if (kind in hiddenKinds) MASK else symbolOf(currency) + amountFormat.format(Math.abs(value))
 }

@@ -142,7 +142,7 @@ class RecentTransactionsWidget : GlanceAppWidget() {
         )
       }
       Text(
-        text = (if (tx.isCredit) "+" else "−") + WidgetData.formatIn(tx.amount, tx.currency),
+        text = (if (tx.isCredit) "+" else "−") + WidgetData.formatIn(tx.amount, tx.currency, if (tx.isCredit) "income" else "expense"),
         style = TextStyle(
           color = ColorProvider(if (tx.isCredit) WidgetTheme.Primary else WidgetTheme.OnSurface),
           fontSize = 13.sp,

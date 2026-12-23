@@ -78,7 +78,7 @@ class SafeToSpendWidget : GlanceAppWidget() {
       }
 
       Text(
-        text = WidgetData.formatAmount(amount),
+        text = WidgetData.formatAmount(amount, "net"),
         style = TextStyle(
           color = ColorProvider(if (amount < 0) WidgetTheme.ErrorMuted else WidgetTheme.OnSurface),
           fontSize = if (detailed) 28.sp else 20.sp,

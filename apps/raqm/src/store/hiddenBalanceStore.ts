@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { getSetting, setSetting } from '../db/database';
 import { logEvent } from '../services/logger';
+import { refreshWidgets } from '../native/widgets';
 
 /** The four maskable figure classes, one per `hide_*` setting. */
 export type MaskedKind = 'income' | 'expense' | 'net' | 'bank_balance';
@@ -89,6 +90,7 @@ export const useHiddenBalanceStore = create<HiddenBalanceStore>((set) => ({
     // on-screen MaskedValue flip in the same frame; the write follows.
     set((state) => ({ hidden: { ...state.hidden, [kind]: value } }));
     await setSetting(HIDE_SETTING_KEYS[kind], value ? '1' : '0');
+    refreshWidgets();
   },
 
   unlockSession: () => set({ sessionUnlocked: true }),
