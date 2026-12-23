@@ -61,6 +61,7 @@ export type MainStackParamList = {
   NotificationSettings: undefined;
   NotificationApps: undefined;
   HideBalances: undefined;
+  BackupRestore: undefined;
   CategoryDetail: { categoryId: number; categoryName: string; period?: string };
   DeletedTransactions: undefined;
   Import: undefined;

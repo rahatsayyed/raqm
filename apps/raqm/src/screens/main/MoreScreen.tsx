@@ -366,7 +366,7 @@ export function MoreScreen() {
         { key: 'import-csv', label: 'Import', Icon: ImportIcon, onPress: () => navigation.navigate('Import') },
         { key: 'export', label: 'Export', Icon: ExportIcon, onPress: handleExportData },
         { key: 'deleted', label: 'Deleted Transactions', Icon: TrashIcon, onPress: () => navigation.navigate('DeletedTransactions') },
-        { key: 'backup-restore', label: 'Backup & Restore', Icon: MergeIcon, comingSoon: true },
+        { key: 'backup-restore', label: 'Backup & Restore', Icon: MergeIcon, onPress: () => navigation.navigate('BackupRestore') },
         { key: 'report-undetected-sms', label: 'Report Undetected SMS & Apps', Icon: FlagIcon, onPress: () => navigation.navigate('SmsInbox') },
       ],
     },

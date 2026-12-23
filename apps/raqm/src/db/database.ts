@@ -3,6 +3,8 @@ import { TransactionType } from '@rahatsayyed/bank-sms-parser';
 import type { ParsedTransaction } from '@rahatsayyed/bank-sms-parser';
 import type { ReconciliationCandidate, PlannedUpdate, PlannedInsert } from '../services/imports/reconcile';
 import type { GpayPdfRow } from '../services/imports/gpayPdf';
+import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js';
+import type { BackupCell, BackupTables, DbSchema } from '../services/backup/codec';
 
 
 async function runMigrations(database: SQLite.SQLiteDatabase): Promise<void> {
@@ -1056,6 +1058,85 @@ export async function getTransactionCount(): Promise<number> {
     'SELECT COUNT(*) as count FROM transactions WHERE deleted_at IS NULL',
   );
   return row?.count ?? 0;
+}
+
+// ── Backup & restore ─────────────────────────────────────────────────────────
+
+const quoteIdent = (name: string) => `"${name.replace(/"/g, '""')}"`;
+
+export async function getDbSchema(): Promise<DbSchema> {
+  const database = await getDb();
+  const version = await database.getFirstAsync<{ v: number }>(`SELECT MAX(version) as v FROM schema_migrations`);
+  const tables = await database.getAllAsync<{ name: string }>(
+    `SELECT name FROM sqlite_master WHERE type = 'table'
+     AND name NOT LIKE 'sqlite_%' AND name NOT IN ('schema_migrations', 'android_metadata')`,
+  );
+  const columns: Record<string, string[]> = {};
+  for (const { name } of tables) {
+    const info = await database.getAllAsync<{ name: string }>(`PRAGMA table_info(${quoteIdent(name)})`);
+    columns[name] = info.map((c) => c.name);
+  }
+  return { version: version?.v ?? 0, columns };
+}
+
+export async function dumpTables(): Promise<BackupTables> {
+  const database = await getDb();
+  const { columns } = await getDbSchema();
+  const tables: BackupTables = {};
+  for (const table of Object.keys(columns)) {
+    const rows = await database.getAllAsync<Record<string, unknown>>(`SELECT * FROM ${quoteIdent(table)}`);
+    tables[table] = rows.map((row) =>
+      Object.fromEntries(
+        Object.entries(row).map(([k, v]) => [k, v instanceof Uint8Array ? { $blob: bytesToHex(v) } : (v as BackupCell)]),
+      ),
+    );
+  }
+  return tables;
+}
+
+/** Replaces every user table in one transaction; callers must run assertFitsSchema first. */
+export async function replaceAllTables(tables: BackupTables): Promise<void> {
+  const database = await getDb();
+  const { columns } = await getDbSchema();
+  await database.runAsync('BEGIN');
+  try {
+    await database.runAsync('PRAGMA defer_foreign_keys = ON');
+    for (const table of Object.keys(columns)) {
+      await database.runAsync(`DELETE FROM ${quoteIdent(table)}`);
+    }
+    for (const [table, rows] of Object.entries(tables)) {
+      const statements = new Map<string, SQLite.SQLiteStatement>();
+      try {
+        for (const row of rows) {
+          const keys = Object.keys(row);
+          const signature = JSON.stringify(keys);
+          let statement = statements.get(signature);
+          if (!statement) {
+            statement = await database.prepareAsync(
+              `INSERT INTO ${quoteIdent(table)} (${keys.map(quoteIdent).join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`,
+            );
+            statements.set(signature, statement);
+          }
+          await statement.executeAsync(
+            keys.map((k) => {
+              const v = row[k];
+              return v !== null && typeof v === 'object' ? hexToBytes(v.$blob) : v;
+            }),
+          );
+        }
+      } finally {
+        for (const statement of statements.values()) await statement.finalizeAsync();
+      }
+    }
+    await database.runAsync('COMMIT');
+  } catch (e) {
+    await database.runAsync('ROLLBACK');
+    throw e;
+  }
+  cachedSalaryCategoryId = undefined;
+  categoryIdByNameCache.clear();
+  wordMatchRulesCache = null;
+  wordMatchLowerCache = null;
 }
 
 // ── Settings helpers ──────────────────────────────────────────────────────────
