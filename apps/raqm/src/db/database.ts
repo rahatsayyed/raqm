@@ -3211,12 +3211,7 @@ export interface CsvImportResult {
   duplicates: number;
 }
 
-/**
- * More → Import CSV. Dedupes against every existing row (live or soft-deleted, any source)
- * on `bankName|amount|timestamp`, one stored row per file row, so re-importing is a no-op. categoryName resolves against existing categories by name;
- * failing that, an existing category rule for the merchant is applied (same C7 lookup used
- * by EditTransactionScreen) — otherwise the row is left uncategorized.
- */
+// More → Import: re-importing is a no-op; category comes from the file's name column, else a merchant rule
 export async function insertCsvRows(rows: CsvImportRow[]): Promise<CsvImportResult> {
   if (rows.length === 0) return { inserted: 0, duplicates: 0 };
 
