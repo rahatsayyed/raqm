@@ -169,8 +169,8 @@ export function isUsableReference(reference: string): boolean {
 
 /** T13: same type, amount and sender within 60s is a duplicate; two usable references decide on their own. */
 export function isDuplicateSms(
-  prev: { amount: number; sender: string; timestamp: number; reference?: string | null; type: TransactionType } | null,
-  next: { amount: number; sender: string; timestamp: number; reference?: string | null; type: TransactionType },
+  prev: { amount: number; sender: string; timestamp: number; reference?: string | null; type: TransactionType; body?: string | null } | null,
+  next: { amount: number; sender: string; timestamp: number; reference?: string | null; type: TransactionType; body?: string | null },
 ): boolean {
   if (!prev) return false;
   // A transfer's two legs share one UPI reference, so only the same type can be a resend
@@ -181,6 +181,8 @@ export function isDuplicateSms(
   }
   if (prev.amount !== next.amount) return false;
   if (prev.sender !== next.sender) return false;
+  // Separate withdrawals differ in time or balance text; only a resend repeats the body
+  if (prev.body && next.body && prev.body !== next.body) return false;
   return Math.abs(next.timestamp - prev.timestamp) <= 60_000;
 }
 

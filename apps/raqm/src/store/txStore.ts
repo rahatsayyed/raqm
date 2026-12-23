@@ -93,11 +93,12 @@ export const useTxStore = create<TxStore>((set, get) => ({
           timestamp: state.txs[0].timestamp,
           reference: state.txs[0].reference,
           type: state.txs[0].type,
+          body: state.txs[0].rawSms,
         }
       : null;
 
     // App reposts are filtered natively; two identical app payments are both real
-    if (source !== 'notification' && isDuplicateSms(last, { amount: tx.amount, sender: tx.bankName, timestamp: tx.timestamp, reference: tx.reference, type: tx.type })) {
+    if (source !== 'notification' && isDuplicateSms(last, { amount: tx.amount, sender: tx.bankName, timestamp: tx.timestamp, reference: tx.reference, type: tx.type, body: tx.smsBody })) {
       return null;
     }
 
