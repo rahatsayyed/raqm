@@ -46,6 +46,7 @@ import { txTypeLabel } from "./TransactionsScreen";
 import { formatAmount } from "../../utils/format";
 import { MaskedTxAmount } from "../../components/MaskedTxAmount";
 import { accountLabel } from "../../utils/accountLabel";
+import { AppliedRules } from "../../components/AppliedRules";
 import {
   iconForCategoryName,
   FALLBACK_CATEGORY_ICON,
@@ -818,6 +819,7 @@ export function TransactionDetailScreen({
         </View>
 
         <ReceiptSection key={tx.id} txId={tx.id} />
+        <AppliedRules tx={tx} />
 
         {/* Other info */}
         <View className="mb-[64px]">

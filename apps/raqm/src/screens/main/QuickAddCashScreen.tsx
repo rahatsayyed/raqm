@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, AppState, Linking, Platform, View, Text, TextInput, TouchableOpacity, ToastAndroid } from 'react-native';
+import { Alert, AppState, Keyboard, Linking, Platform, View, Text, TextInput, TouchableOpacity, ToastAndroid } from 'react-native';
 import { Colors, Spacing } from '../../theme';
 import { KeyboardAwareScrollView } from '../../components/KeyboardAwareScrollView';
 import { MainStackScreenProps } from '../../navigation/types';
@@ -18,6 +18,7 @@ import type { VoiceErrorCode } from '../../../modules/sms-reader/src/SmsReader.t
 import { TransactionType } from '@rahatsayyed/bank-sms-parser';
 import { confirmNotDuplicate } from '../../utils/confirmDuplicate';
 import { showToast } from '../../utils/toast';
+import { AmountPad } from '../../components/NumberPad';
 
 /**
  * The single destination for every "quick add" entry point — the launcher shortcut,
@@ -30,7 +31,7 @@ import { showToast } from '../../utils/toast';
  */
 export function QuickAddCashScreen({ route, navigation }: MainStackScreenProps<'QuickAddCash'>) {
   const addTx = useTxStore((s) => s.add);
-  const amountRef = useRef<TextInput>(null);
+  const [padOpen, setPadOpen] = useState(true);
 
   const [amount, setAmount] = useState('');
   const [merchant, setMerchant] = useState('');
@@ -49,13 +50,6 @@ export function QuickAddCashScreen({ route, navigation }: MainStackScreenProps<'
 
   const parsedAmount = parseFloat(amount);
   const canSave = !Number.isNaN(parsedAmount) && parsedAmount > 0;
-
-  // autoFocus fires before KeyboardAwareScrollView has measured the field (see CLAUDE.md's
-  // note on the add-tag input in TransactionDetailScreen) — use a delayed ref focus instead.
-  useEffect(() => {
-    const t = setTimeout(() => amountRef.current?.focus(), 80);
-    return () => clearTimeout(t);
-  }, []);
 
   useEffect(() => {
     const pickedCategoryId = route.params?.pickedCategoryId;
@@ -253,14 +247,17 @@ export function QuickAddCashScreen({ route, navigation }: MainStackScreenProps<'
         {listening && partial ? (
           <Text className="font-inter text-body-md text-on-surface-variant mb-sm">{partial}</Text>
         ) : null}
-        <TextInput
-          ref={amountRef}
-          className="font-mono-medium text-numeric-lg text-on-surface bg-surface-container-lowest rounded-xl border border-outline-variant px-md py-md"
-          placeholder="0"
-          placeholderTextColor={Colors.outline}
+        <AmountPad
           value={amount}
-          onChangeText={setAmount}
-          keyboardType="decimal-pad"
+          active={padOpen}
+          onPress={() => {
+            Keyboard.dismiss();
+            setPadOpen(true);
+          }}
+          onChange={setAmount}
+          className="bg-surface-container-lowest border-outline-variant"
+          keyClassName="bg-surface-container-lowest border-outline-variant"
+          textClassName="text-on-surface"
         />
 
         <Text className="font-mono text-label-sm text-on-surface-variant mt-lg mb-sm">Merchant</Text>
@@ -269,6 +266,7 @@ export function QuickAddCashScreen({ route, navigation }: MainStackScreenProps<'
           placeholder="e.g. Chai stall"
           placeholderTextColor={Colors.outline}
           value={merchant}
+          onFocus={() => setPadOpen(false)}
           onChangeText={setMerchant}
         />
 
@@ -288,6 +286,7 @@ export function QuickAddCashScreen({ route, navigation }: MainStackScreenProps<'
           placeholder="Optional note…"
           placeholderTextColor={Colors.outline}
           value={notes}
+          onFocus={() => setPadOpen(false)}
           onChangeText={setNotes}
           multiline
         />

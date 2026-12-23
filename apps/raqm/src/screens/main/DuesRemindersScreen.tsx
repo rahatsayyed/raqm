@@ -6,8 +6,8 @@ import { Colors, Spacing } from '../../theme';
 import { KeyboardAwareScrollView } from '../../components/KeyboardAwareScrollView';
 import { MainStackScreenProps } from '../../navigation/types';
 import { useTxStore } from '../../store/txStore';
-import { getReminders, addReminder, deleteReminder, getSplits, getSplitParticipants, upsertMerchantPrivacyRule, type Reminder, type Split, type SplitParticipant } from '../../db/database';
-import { detectRecurringDues, mergeDues, splitDues, type DueItem } from '../../services/dues';
+import { getReminders, addReminder, deleteReminder, getSplits, getSplitParticipants, getAccounts, upsertMerchantPrivacyRule, type Account, type Reminder, type Split, type SplitParticipant } from '../../db/database';
+import { cardDues, detectRecurringDues, mergeDues, splitDues, type DueItem } from '../../services/dues';
 import { formatAmount } from '../../utils/format';
 import { TrashIcon, PeopleIcon } from '../../components/TabIcon';
 
@@ -28,6 +28,7 @@ export function DuesRemindersScreen({ navigation }: MainStackScreenProps<'DuesRe
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [splits, setSplits] = useState<Split[]>([]);
   const [participantsBySplit, setParticipantsBySplit] = useState<Map<number, SplitParticipant[]>>(new Map());
+  const [accounts, setAccounts] = useState<Account[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
@@ -55,12 +56,17 @@ export function DuesRemindersScreen({ navigation }: MainStackScreenProps<'DuesRe
     useCallback(() => {
       loadReminders();
       loadSplits();
+      getAccounts().then(setAccounts);
     }, [loadReminders, loadSplits]),
   );
 
   const detected = useMemo(() => detectRecurringDues(txs, FUTURE_WINDOW_MS), [txs]);
   const splitItems = useMemo(() => splitDues(splits, participantsBySplit), [splits, participantsBySplit]);
-  const dues: DueItem[] = useMemo(() => mergeDues(detected, reminders, splitItems), [detected, reminders, splitItems]);
+  const cardItems = useMemo(() => cardDues(accounts), [accounts]);
+  const dues: DueItem[] = useMemo(
+    () => mergeDues(detected, reminders, [...splitItems, ...cardItems]),
+    [detected, reminders, splitItems, cardItems],
+  );
 
   const handleAdd = async () => {
     const parsedAmount = Number(amount);
@@ -150,7 +156,9 @@ export function DuesRemindersScreen({ navigation }: MainStackScreenProps<'DuesRe
               </View>
               <Text className="font-mono text-label-sm text-on-surface-variant">{dueLabel(d.dueTs)}</Text>
             </View>
-            <Text className="font-mono-medium text-body-sm text-on-surface">{formatAmount(d.amount, d.currency ?? currency)}</Text>
+            {d.source !== 'card' && (
+              <Text className="font-mono-medium text-body-sm text-on-surface">{formatAmount(d.amount, d.currency ?? currency)}</Text>
+            )}
             {d.source === 'detected' && (
               <TouchableOpacity hitSlop={8} onPress={() => handleMarkCancelled(d.rawMerchant ?? d.name, d.name)}>
                 <Text className="font-inter-medium text-label-sm text-primary">Cancel?</Text>
