@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Image, Platform, View, Text, TextInput, TouchableOpacity } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Colors, Spacing } from '../../theme';
 import { KeyboardAwareScrollView } from '../../components/KeyboardAwareScrollView';
@@ -10,6 +10,10 @@ import type { Category } from '../../db/database';
 import { TransactionType } from '@rahatsayyed/bank-sms-parser';
 import { isCreditType } from '../../services/txIntelligence';
 import { confirmNotDuplicate } from '../../utils/confirmDuplicate';
+import { showToast } from '../../utils/toast';
+import { attachReceipt, discardPickedPhoto, pickReceiptPhoto } from '../../services/receipts';
+import { parseReceipt, toRows } from '../../services/receiptParse';
+import { recognizeText } from '../../../modules/sms-reader/src/SmsReaderModule';
 
 function fmtDate(ts: number): string {
   return new Date(ts).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -31,9 +35,49 @@ export function AddTransactionScreen({ route, navigation }: MainStackScreenProps
   const [tags, setTags] = useState<string[]>([]);
   const [newTag, setNewTag] = useState('');
   const [saving, setSaving] = useState(false);
+  const [receipt, setReceipt] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const scanningRef = useRef(false);
+  const receiptRef = useRef<string | null>(null);
+  receiptRef.current = receipt;
+
+  // Drops the temporary photo if the screen closes without saving it.
+  useEffect(() => () => {
+    if (receiptRef.current) discardPickedPhoto(receiptRef.current);
+  }, []);
 
   const parsedAmount = parseFloat(amount);
   const canSave = !Number.isNaN(parsedAmount) && parsedAmount > 0 && bankName.trim().length > 0;
+
+  const handleScan = async () => {
+    if (scanningRef.current || saving) return;
+    scanningRef.current = true;
+    setScanning(true);
+    try {
+      const uri = await pickReceiptPhoto();
+      if (!uri) return;
+      if (receiptRef.current) discardPickedPhoto(receiptRef.current);
+      setReceipt(uri);
+      const found = parseReceipt(toRows(await recognizeText(uri)));
+      if (found.amount != null) {
+        setAmount(String(found.amount));
+        setType(TransactionType.EXPENSE);
+      }
+      if (found.merchant) setMerchant(found.merchant);
+      if (found.timestamp != null) setDate(new Date(found.timestamp));
+      showToast(found.amount != null ? 'Check the details before saving' : "Couldn't read the amount. Photo attached.");
+    } catch {
+      showToast("Couldn't read the receipt. Photo attached.");
+    } finally {
+      scanningRef.current = false;
+      setScanning(false);
+    }
+  };
+
+  const removeReceiptPhoto = () => {
+    if (receipt) discardPickedPhoto(receipt);
+    setReceipt(null);
+  };
 
   const openCategoryPicker = () => {
     navigation.navigate('CategoryPicker', {
@@ -69,14 +113,14 @@ export function AddTransactionScreen({ route, navigation }: MainStackScreenProps
   const removeTag = (tag: string) => setTags(tags.filter((t) => t !== tag));
 
   const handleSave = async () => {
-    if (!canSave || saving) return;
+    if (!canSave || saving || scanningRef.current) return;
     setSaving(true);
     try {
       if (!(await confirmNotDuplicate(parsedAmount, type, date.getTime()))) {
         navigation.goBack();
         return;
       }
-      await addTx({
+      const id = await addTx({
         amount: parsedAmount,
         type,
         merchant: merchant.trim() || null,
@@ -88,6 +132,7 @@ export function AddTransactionScreen({ route, navigation }: MainStackScreenProps
         tags,
         isManual: true,
       });
+      if (receipt) await attachReceipt(id, receipt).catch(() => showToast('Saved, but the receipt photo could not be stored'));
       navigation.goBack();
     } finally {
       setSaving(false);
@@ -105,6 +150,25 @@ export function AddTransactionScreen({ route, navigation }: MainStackScreenProps
       </View>
 
       <KeyboardAwareScrollView enableOnAndroid extraScrollHeight={Spacing.lg} keyboardShouldPersistTaps="handled" contentContainerClassName="px-container-margin pb-[48px]" showsVerticalScrollIndicator={false}>
+        {Platform.OS === 'android' && (
+          <TouchableOpacity
+            className={`items-center py-[12px] rounded-xl border border-brand-green bg-brand-green-soft ${scanning ? 'opacity-40' : ''}`}
+            onPress={handleScan}
+            disabled={scanning || saving}
+          >
+            <Text className="font-inter-medium text-body-md text-brand-green">{scanning ? 'Reading receipt…' : 'Scan receipt'}</Text>
+          </TouchableOpacity>
+        )}
+        {receipt && (
+          <View className="flex-row items-center gap-md mt-md">
+            <Image source={{ uri: receipt }} className="w-[64px] h-[64px] rounded-md bg-brand-sunken" resizeMethod="resize" />
+            <Text className="flex-1 font-inter text-body-sm text-brand-muted">Receipt attached</Text>
+            <TouchableOpacity onPress={removeReceiptPhoto} hitSlop={8}>
+              <Text className="font-inter text-body-sm text-brand-muted">Remove</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
         <Text className="font-mono text-label-sm text-brand-muted mt-lg mb-sm">Amount</Text>
         <TextInput
           className="font-mono-medium text-numeric-lg text-brand-ink bg-brand-surface rounded-xl border border-brand-line px-md py-md"
@@ -240,9 +304,9 @@ export function AddTransactionScreen({ route, navigation }: MainStackScreenProps
         </View>
 
         <TouchableOpacity
-          className={`mt-xl py-md items-center bg-brand-green rounded-xl ${!canSave || saving ? 'opacity-40' : ''}`}
+          className={`mt-xl py-md items-center bg-brand-green rounded-xl ${!canSave || saving || scanning ? 'opacity-40' : ''}`}
           onPress={handleSave}
-          disabled={!canSave || saving}
+          disabled={!canSave || saving || scanning}
         >
           <Text className="font-inter-medium text-body-md text-white">Save transaction</Text>
         </TouchableOpacity>

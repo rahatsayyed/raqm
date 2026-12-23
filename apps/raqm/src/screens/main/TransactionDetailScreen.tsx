@@ -18,6 +18,7 @@ import DateTimePicker from "@react-native-community/datetimepicker";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAwareScrollView } from "../../components/KeyboardAwareScrollView";
 import { LocationMap } from "../../components/LocationMap";
+import { ReceiptSection } from "../../components/ReceiptSection";
 import { Colors, Spacing } from "../../theme";
 import { MainStackScreenProps } from "../../navigation/types";
 import { useTxStore } from "../../store/txStore";
@@ -815,6 +816,8 @@ export function TransactionDetailScreen({
             </View>
           )}
         </View>
+
+        <ReceiptSection key={tx.id} txId={tx.id} />
 
         {/* Other info */}
         <View className="mb-[64px]">
