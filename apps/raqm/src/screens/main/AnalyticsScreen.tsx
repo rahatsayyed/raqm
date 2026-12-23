@@ -21,6 +21,7 @@ import { formatAmount } from '../../utils/format';
 import { MaskedValue } from '../../components/MaskedValue';
 import { accountLabel } from '../../utils/accountLabel';
 import { homeCurrency } from '../../utils/homeCurrency';
+import { sumByCurrency } from '../../services/netWorthMath';
 
 /** Whether a transaction should be included in analytics at all (soft-deleted rows are always excluded). */
 function isCounted(tx: TxRecord): boolean {
@@ -185,7 +186,7 @@ export function AnalyticsScreen({ navigation }: MainTabScreenProps<'Analytics'>)
       if (acc) acc.monthSpend += tx.amount;
     }
     const accounts = Array.from(map.values()).sort((a, b) => b.monthSpend - a.monthSpend);
-    const total = accounts.reduce((sum, a) => sum + a.balance, 0);
+    const { total } = sumByCurrency(accounts.map((acc) => ({ amount: acc.balance, currency: acc.currency })), homeCurrency(txs));
     return { accounts, total };
   }, [txs, bounds]);
 

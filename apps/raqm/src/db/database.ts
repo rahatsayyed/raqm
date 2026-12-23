@@ -952,6 +952,35 @@ async function runMigrations(database: SQLite.SQLiteDatabase): Promise<void> {
       throw e;
     }
   }
+
+  if (current < 34) {
+    await database.runAsync(`BEGIN`);
+    try {
+      await database.runAsync(
+        `CREATE TABLE IF NOT EXISTS investments (
+           id INTEGER PRIMARY KEY AUTOINCREMENT,
+           name TEXT NOT NULL,
+           currency TEXT NOT NULL,
+           created_at INTEGER NOT NULL,
+           deleted_at INTEGER
+         )`,
+      );
+      await database.runAsync(
+        `CREATE TABLE IF NOT EXISTS investment_snapshots (
+           id INTEGER PRIMARY KEY AUTOINCREMENT,
+           investment_id INTEGER NOT NULL,
+           date INTEGER NOT NULL,
+           invested REAL NOT NULL,
+           value REAL NOT NULL
+         )`,
+      );
+      await database.runAsync(`INSERT INTO schema_migrations VALUES (34)`);
+      await database.runAsync(`COMMIT`);
+    } catch (e) {
+      await database.runAsync(`ROLLBACK`);
+      throw e;
+    }
+  }
 }
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -5493,4 +5522,68 @@ export async function addGoalContribution(goalId: number, amount: number): Promi
 export async function removeGoalContribution(id: number): Promise<void> {
   const database = await getDb();
   await database.runAsync(`DELETE FROM goal_contributions WHERE id = ?`, id);
+}
+
+// ── Investments ─────────────────────────────────────────────────────────────
+
+export interface Investment {
+  id: number;
+  name: string;
+  currency: string;
+  /** Newest first */
+  snapshots: { id: number; date: number; invested: number; value: number }[];
+}
+
+export async function getInvestments(): Promise<Investment[]> {
+  const database = await getDb();
+  const investments = await database.getAllAsync<{ id: number; name: string; currency: string }>(
+    `SELECT id, name, currency FROM investments WHERE deleted_at IS NULL ORDER BY created_at ASC`,
+  );
+  const rows = await database.getAllAsync<{ id: number; investment_id: number; date: number; invested: number; value: number }>(
+    `SELECT * FROM investment_snapshots ORDER BY date DESC, id DESC`,
+  );
+  return investments.map((i) => ({
+    ...i,
+    snapshots: rows.filter((r) => r.investment_id === i.id).map(({ id, date, invested, value }) => ({ id, date, invested, value })),
+  }));
+}
+
+/** Records what has been put in and what it is worth today; creates the investment when id is null. */
+export async function recordInvestment(
+  id: number | null,
+  input: { name: string; currency: string; invested: number; value: number },
+): Promise<void> {
+  if (!input.name.trim()) throw new Error('Give the investment a name.');
+  if (!(input.invested >= 0) || !(input.value >= 0)) throw new Error('Enter the invested amount and current value.');
+  const database = await getDb();
+  await database.runAsync('BEGIN');
+  try {
+    let investmentId = id;
+    if (investmentId == null) {
+      investmentId = (await database.runAsync(
+        `INSERT INTO investments (name, currency, created_at) VALUES (?, ?, ?)`,
+        input.name.trim(), input.currency, Date.now(),
+      )).lastInsertRowId;
+    } else {
+      await database.runAsync(`UPDATE investments SET name = ? WHERE id = ?`, input.name.trim(), investmentId);
+    }
+    await database.runAsync(
+      `INSERT INTO investment_snapshots (investment_id, date, invested, value) VALUES (?, ?, ?, ?)`,
+      investmentId, Date.now(), input.invested, input.value,
+    );
+    await database.runAsync('COMMIT');
+  } catch (e) {
+    await database.runAsync('ROLLBACK');
+    throw e;
+  }
+}
+
+export async function removeInvestmentSnapshot(id: number): Promise<void> {
+  const database = await getDb();
+  await database.runAsync(`DELETE FROM investment_snapshots WHERE id = ?`, id);
+}
+
+export async function deleteInvestment(id: number): Promise<void> {
+  const database = await getDb();
+  await database.runAsync(`UPDATE investments SET deleted_at = ? WHERE id = ?`, Date.now(), id);
 }

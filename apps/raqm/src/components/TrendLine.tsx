@@ -20,14 +20,14 @@ export function TrendLine({ data, height = 120 }: Props) {
   const [width, setWidth] = React.useState(0);
 
   const max = Math.max(...data.map((d) => d.value), 1);
-  const min = 0; // expense trend always starts at 0 baseline
+  const min = Math.min(0, ...data.map((d) => d.value));
   const usableW = Math.max(width - paddingX * 2, 1);
   const usableH = Math.max(height - paddingY * 2, 1);
   const stepX = data.length > 1 ? usableW / (data.length - 1) : 0;
 
   const points = data.map((d, i) => {
     const x = paddingX + i * stepX;
-    const normalized = max === min ? 0 : (d.value - min) / (max - min);
+    const normalized = (d.value - min) / (max - min);
     const y = paddingY + (1 - normalized) * usableH;
     return { x, y, label: d.label, value: d.value };
   });

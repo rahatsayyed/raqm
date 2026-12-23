@@ -35,6 +35,7 @@ import { SmartRuleScreen } from '../screens/main/SmartRuleScreen';
 import { TransferScreen } from '../screens/main/TransferScreen';
 import { LoansScreen } from '../screens/main/LoansScreen';
 import { GoalsScreen } from '../screens/main/GoalsScreen';
+import { NetWorthScreen } from '../screens/main/NetWorthScreen';
 import { RulesScreen } from '../screens/main/RulesScreen';
 import { ManageAccountsScreen } from '../screens/main/ManageAccountsScreen';
 import { ManageCategoriesScreen } from '../screens/main/ManageCategoriesScreen';
@@ -147,6 +148,7 @@ export function MainNavigator({ launchDeepLink = null }: { launchDeepLink?: Laun
       <Stack.Screen name="DuesReminders" component={DuesRemindersScreen} options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="Bill" component={BillScreen} options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="Goals" component={GoalsScreen} options={{ animation: 'slide_from_right' }} />
+      <Stack.Screen name="NetWorth" component={NetWorthScreen} options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="Loans" component={LoansScreen} options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="Transfer" component={TransferScreen} options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="SmartRule" component={SmartRuleScreen} options={{ animation: 'slide_from_right' }} />

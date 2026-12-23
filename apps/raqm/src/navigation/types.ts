@@ -72,6 +72,7 @@ export type MainStackParamList = {
   DuesReminders: undefined;
   Transfer: undefined;
   Goals: undefined;
+  NetWorth: undefined;
   // txId: record an existing transaction as money lent, borrowed or repaid
   Loans: { txId?: number } | undefined;
   // name/amount/dueDate prefill a new bill from a detected recurring charge

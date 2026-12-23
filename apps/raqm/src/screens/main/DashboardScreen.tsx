@@ -41,6 +41,8 @@ import {
   getFailedSms,
   getNotificationSuggestions,
   getAccountOrder,
+  getInvestments,
+  type Investment,
 } from "../../db/database";
 import { countsTowardTotals } from "../../services/txIntelligence";
 import { isRefundCredit, nettedPartner, toSpendRows } from "../../services/txIntelligenceCore";
@@ -68,6 +70,7 @@ import {
 import { AccountLiquidityCard } from "../../components/AccountLiquidityCard";
 import { RefreshAccountSheet } from "../../components/RefreshAccountSheet";
 import { homeCurrency } from '../../utils/homeCurrency';
+import { investmentValues, sumByCurrency } from '../../services/netWorthMath';
 
 const GROCERY_KEYWORDS = /grocer|bigbasket|blinkit|zepto|dmart|instamart/i;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -549,9 +552,11 @@ export function DashboardScreen() {
     return sortByAccountOrder(bySpend, (a) => accountKey(a.bankName, a.last4), accountOrder);
   }, [txs, monthBounds, accountOrder]);
 
-  const netWorth = useMemo(
-    () => accounts.reduce((sum, a) => sum + a.balance, 0),
-    [accounts],
+  const [investments, setInvestments] = useState<Investment[]>([]);
+  useFocusEffect(
+    useCallback(() => {
+      getInvestments().then(setInvestments);
+    }, []),
   );
 
   // BALANCE_UPDATE rows are ₹0 internal bookkeeping markers (manual balance corrections /
@@ -590,6 +595,14 @@ export function DashboardScreen() {
   );
 
   const currency = homeCurrency(txs);
+  const netWorth = useMemo(
+    () => sumByCurrency(
+      [...accounts.map((a) => ({ amount: a.balance, currency: a.currency })), ...investmentValues(investments, Date.now())],
+      currency,
+    ),
+    [accounts, investments, currency],
+  );
+  const hideBankText = useHiddenBalanceStore((s) => s.hidden.bank_balance || !s.hydrated);
   const netIsNegative = overByPrefix(metrics.net) !== "";
   const overSafeToSpend = overByPrefix(metrics.safeToSpend ?? 0) !== "";
 
@@ -912,17 +925,27 @@ export function DashboardScreen() {
           <View className="mb-[32px]">
             <View className="mx-[24px]">
               <SectionHeader light title="ACCOUNTS" onPress={() => navigation.navigate("ManageAccounts")} />
-              <View className="flex-row items-center gap-[8px] -mt-[8px] mb-[16px]">
+              <TouchableOpacity
+                className="flex-row items-center gap-[8px] -mt-[8px] mb-[16px]"
+                onPress={() => navigation.navigate("NetWorth")}
+              >
                 <Text className="font-inter text-annotation text-brand-muted">
                   Net worth
                 </Text>
                 <MaskedValue
                   kind="bank_balance"
-                  value={netWorth}
+                  value={netWorth.total}
                   currency={currency}
+                  prefix={netWorth.total < 0 ? "−" : ""}
                   className="font-mono-medium text-body-standard text-brand-ink"
                 />
-              </View>
+                {!hideBankText && netWorth.others.length > 0 && (
+                  <Text className="font-mono text-label-sm text-brand-muted">
+                    + {netWorth.others.map((o) => formatAmount(o.amount, o.currency)).join(" + ")}
+                  </Text>
+                )}
+                <Text className="font-inter text-body-md text-brand-muted">›</Text>
+              </TouchableOpacity>
             </View>
             <ScrollView
               horizontal
