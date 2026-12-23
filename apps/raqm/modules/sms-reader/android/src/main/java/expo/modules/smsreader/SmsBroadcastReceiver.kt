@@ -16,10 +16,11 @@ class SmsBroadcastReceiver : BroadcastReceiver() {
     if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
 
     val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent) ?: return
-    for (sms in messages) {
-      val body = sms.messageBody ?: continue
-      val sender = sms.originatingAddress ?: ""
-      val timestamp = sms.timestampMillis
+    // A long SMS arrives as several parts in one intent, so join them per sender
+    for ((sender, parts) in messages.groupBy { it.originatingAddress ?: "" }) {
+      val body = parts.mapNotNull { it.messageBody }.joinToString("")
+      if (body.isEmpty()) continue
+      val timestamp = parts.first().timestampMillis
       Log.d(TAG, "starting HeadlessSmsTaskService, sender=$sender")
 
       // Previously this forwarded a local broadcast to a receiver registered dynamically
