@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity } from 'react-native';
+import { Keyboard, View, Text, TextInput, TouchableOpacity } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Colors, Spacing } from '../../theme';
 import { KeyboardAwareScrollView } from '../../components/KeyboardAwareScrollView';
@@ -10,6 +10,7 @@ import type { Category } from '../../db/database';
 import { TransactionType } from '@rahatsayyed/bank-sms-parser';
 import { isCreditType } from '../../services/txIntelligence';
 import { confirmNotDuplicate } from '../../utils/confirmDuplicate';
+import { AmountPad } from '../../components/NumberPad';
 
 function fmtDate(ts: number): string {
   return new Date(ts).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -19,6 +20,7 @@ export function AddTransactionScreen({ route, navigation }: MainStackScreenProps
   const addTx = useTxStore((s) => s.add);
 
   const [amount, setAmount] = useState('');
+  const [padOpen, setPadOpen] = useState(true);
   const [type, setType] = useState<TransactionType>(TransactionType.EXPENSE);
   const [merchant, setMerchant] = useState('');
   const [bankName, setBankName] = useState('Cash');
@@ -106,13 +108,17 @@ export function AddTransactionScreen({ route, navigation }: MainStackScreenProps
 
       <KeyboardAwareScrollView enableOnAndroid extraScrollHeight={Spacing.lg} keyboardShouldPersistTaps="handled" contentContainerClassName="px-container-margin pb-[48px]" showsVerticalScrollIndicator={false}>
         <Text className="font-mono text-label-sm text-brand-muted mt-lg mb-sm">Amount</Text>
-        <TextInput
-          className="font-mono-medium text-numeric-lg text-brand-ink bg-brand-surface rounded-xl border border-brand-line px-md py-md"
-          placeholder="0"
-          placeholderTextColor={Colors.brandSubtle}
+        <AmountPad
           value={amount}
-          onChangeText={setAmount}
-          keyboardType="decimal-pad"
+          active={padOpen}
+          onPress={() => {
+            Keyboard.dismiss();
+            setPadOpen(true);
+          }}
+          onChange={setAmount}
+          className="bg-brand-surface border-brand-line"
+          keyClassName="bg-brand-surface border-brand-line"
+          textClassName="text-brand-ink"
         />
 
         <Text className="font-mono text-label-sm text-brand-muted mt-lg mb-sm">Type</Text>
@@ -161,6 +167,7 @@ export function AddTransactionScreen({ route, navigation }: MainStackScreenProps
           placeholder="e.g. Blue Tokai Coffee"
           placeholderTextColor={Colors.brandSubtle}
           value={merchant}
+          onFocus={() => setPadOpen(false)}
           onChangeText={setMerchant}
         />
 
@@ -170,6 +177,7 @@ export function AddTransactionScreen({ route, navigation }: MainStackScreenProps
           placeholder="e.g. Cash, HDFC"
           placeholderTextColor={Colors.brandSubtle}
           value={bankName}
+          onFocus={() => setPadOpen(false)}
           onChangeText={setBankName}
         />
 
@@ -209,6 +217,7 @@ export function AddTransactionScreen({ route, navigation }: MainStackScreenProps
           placeholder="Optional note…"
           placeholderTextColor={Colors.brandSubtle}
           value={notes}
+          onFocus={() => setPadOpen(false)}
           onChangeText={setNotes}
           multiline
         />
@@ -230,6 +239,7 @@ export function AddTransactionScreen({ route, navigation }: MainStackScreenProps
             placeholder="Add tag…"
             placeholderTextColor={Colors.brandSubtle}
             value={newTag}
+          onFocus={() => setPadOpen(false)}
             onChangeText={setNewTag}
             onSubmitEditing={addTag}
             autoCapitalize="none"
