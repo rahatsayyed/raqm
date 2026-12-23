@@ -922,6 +922,36 @@ async function runMigrations(database: SQLite.SQLiteDatabase): Promise<void> {
       throw e;
     }
   }
+
+  if (current < 33) {
+    await database.runAsync(`BEGIN`);
+    try {
+      await database.runAsync(
+        `CREATE TABLE IF NOT EXISTS savings_goals (
+           id INTEGER PRIMARY KEY AUTOINCREMENT,
+           name TEXT NOT NULL,
+           target REAL NOT NULL,
+           currency TEXT NOT NULL,
+           target_date INTEGER,
+           created_at INTEGER NOT NULL,
+           deleted_at INTEGER
+         )`,
+      );
+      await database.runAsync(
+        `CREATE TABLE IF NOT EXISTS goal_contributions (
+           id INTEGER PRIMARY KEY AUTOINCREMENT,
+           goal_id INTEGER NOT NULL,
+           amount REAL NOT NULL,
+           date INTEGER NOT NULL
+         )`,
+      );
+      await database.runAsync(`INSERT INTO schema_migrations VALUES (33)`);
+      await database.runAsync(`COMMIT`);
+    } catch (e) {
+      await database.runAsync(`ROLLBACK`);
+      throw e;
+    }
+  }
 }
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -5399,4 +5429,68 @@ export async function saveNamedBudget(id: number | null, budget: Omit<NamedBudge
 export async function deleteNamedBudget(id: number): Promise<void> {
   const database = await getDb();
   await database.runAsync(`DELETE FROM named_budgets WHERE id = ?`, id);
+}
+
+// ── Savings goals ───────────────────────────────────────────────────────────
+
+export interface SavingsGoal {
+  id: number;
+  name: string;
+  target: number;
+  currency: string;
+  targetDate: number | null;
+  contributions: { id: number; amount: number; date: number }[];
+}
+
+export async function getGoals(): Promise<SavingsGoal[]> {
+  const database = await getDb();
+  const goals = await database.getAllAsync<Record<string, unknown>>(
+    `SELECT * FROM savings_goals WHERE deleted_at IS NULL ORDER BY created_at ASC`,
+  );
+  const rows = await database.getAllAsync<{ id: number; goal_id: number; amount: number; date: number }>(
+    `SELECT * FROM goal_contributions ORDER BY date DESC, id DESC`,
+  );
+  return goals.map((g) => ({
+    id: g.id as number,
+    name: g.name as string,
+    target: g.target as number,
+    currency: g.currency as string,
+    targetDate: (g.target_date as number | null) ?? null,
+    contributions: rows.filter((r) => r.goal_id === g.id).map(({ id, amount, date }) => ({ id, amount, date })),
+  }));
+}
+
+export async function saveGoal(
+  id: number | null,
+  goal: Pick<SavingsGoal, 'name' | 'target' | 'currency' | 'targetDate'>,
+): Promise<void> {
+  if (!goal.name.trim()) throw new Error('Give the goal a name.');
+  if (!(goal.target > 0)) throw new Error('Enter a target above zero.');
+  const database = await getDb();
+  const values = [goal.name.trim(), goal.target, goal.currency, goal.targetDate];
+  if (id == null) {
+    await database.runAsync(
+      `INSERT INTO savings_goals (name, target, currency, target_date, created_at) VALUES (?, ?, ?, ?, ?)`,
+      [...values, Date.now()],
+    );
+  } else {
+    await database.runAsync(`UPDATE savings_goals SET name = ?, target = ?, currency = ?, target_date = ? WHERE id = ?`, [...values, id]);
+  }
+}
+
+export async function deleteGoal(id: number): Promise<void> {
+  const database = await getDb();
+  await database.runAsync(`UPDATE savings_goals SET deleted_at = ? WHERE id = ?`, Date.now(), id);
+}
+
+/** A negative amount is money taken back out of the goal. */
+export async function addGoalContribution(goalId: number, amount: number): Promise<void> {
+  if (!Number.isFinite(amount) || amount === 0) throw new Error('Enter an amount.');
+  const database = await getDb();
+  await database.runAsync(`INSERT INTO goal_contributions (goal_id, amount, date) VALUES (?, ?, ?)`, goalId, amount, Date.now());
+}
+
+export async function removeGoalContribution(id: number): Promise<void> {
+  const database = await getDb();
+  await database.runAsync(`DELETE FROM goal_contributions WHERE id = ?`, id);
 }

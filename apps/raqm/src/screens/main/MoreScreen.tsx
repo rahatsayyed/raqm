@@ -294,6 +294,7 @@ export function MoreScreen() {
           onPress: () => navigation.navigate('Rules'),
         },
         { key: 'dues-reminders', label: 'Bills & Reminders', Icon: FlagIcon, onPress: () => navigation.navigate('DuesReminders') },
+        { key: 'goals', label: 'Savings Goals', Icon: FlagIcon, onPress: () => navigation.navigate('Goals') },
         { key: 'loans', label: 'Loans', Icon: GroupWorkIcon, onPress: () => navigation.navigate('Loans') },
         { key: 'weekly-summary', label: 'Weekly Summary', Icon: TrendingUpIcon, comingSoon: true },
       ],
