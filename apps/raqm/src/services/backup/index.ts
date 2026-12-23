@@ -128,7 +128,7 @@ async function refreshAfterRestore(payload: BackupPayload): Promise<string[]> {
       (await getNotificationSourceEnabled()) ? await getMonitoredNotificationPackages() : [],
     )],
     ['summary reminders', scheduleSummaries],
-    ['card reminders', syncCardDueReminders],
+    ['card and bill reminders', syncCardDueReminders],
   ];
   const failed: string[] = [];
   for (const [label, step] of steps) {

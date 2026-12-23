@@ -1,4 +1,5 @@
 import type { TxRecord, Reminder, Split, SplitParticipant, Account } from '../db/database';
+import { billOccurrences } from './billMath';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -113,9 +114,26 @@ export function cardDues(accounts: Account[], now: number = Date.now(), cycles: 
   return items;
 }
 
-/** Merges detected recurring dues, manually-added reminders, and open split dues, soonest first. */
-export function mergeDues(detected: DueItem[], reminders: Reminder[], splitItems: DueItem[] = []): DueItem[] {
-  const manual: DueItem[] = reminders.map((r) => ({
+/** Active bills' next occurrences with notification keys; auto-added bills need no reminder. */
+export function billDues(reminders: Reminder[], cycles: number = 1): DueItem[] {
+  const items: DueItem[] = [];
+  for (const r of reminders) {
+    if (r.paused || r.endedAt != null || r.autoAdd) continue;
+    for (const dueTs of billOccurrences(r.dueDate, r.frequency, r.anchorDay, r.remaining, cycles)) {
+      const d = new Date(dueTs);
+      const key = `raqm-bill-due-${r.id}-${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+      items.push({ key, name: r.name, amount: r.amount, dueTs, currency: r.currency, source: 'manual', reminderId: r.id });
+    }
+  }
+  return items;
+}
+
+/** Merges detected, manual, split and card dues, soonest first; a saved bill replaces its detected twin. */
+export function mergeDues(detected: DueItem[], reminders: Reminder[], otherItems: DueItem[] = []): DueItem[] {
+  const claimed = new Set(
+    reminders.flatMap((r) => [r.name, r.merchant ?? '']).map((s) => s.trim().toLowerCase()).filter(Boolean),
+  );
+  const manual: DueItem[] = reminders.filter((r) => !r.paused && r.endedAt == null).map((r) => ({
     key: `manual|${r.id}`,
     name: r.name,
     amount: r.amount,
@@ -124,5 +142,6 @@ export function mergeDues(detected: DueItem[], reminders: Reminder[], splitItems
     source: 'manual',
     reminderId: r.id,
   }));
-  return [...detected, ...manual, ...splitItems].sort((a, b) => a.dueTs - b.dueTs);
+  const unclaimed = detected.filter((d) => !claimed.has((d.rawMerchant ?? d.name).trim().toLowerCase()));
+  return [...unclaimed, ...manual, ...otherItems].sort((a, b) => a.dueTs - b.dueTs);
 }

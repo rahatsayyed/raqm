@@ -34,6 +34,8 @@ import {
   getGroceryLists,
   linkTxToList,
   getReminders,
+  getAccounts,
+  type Account,
   getDismissedMismatchKeys,
   dismissMismatchKey,
   getFailedSms,
@@ -43,7 +45,7 @@ import {
 import { countsTowardTotals } from "../../services/txIntelligence";
 import { isRefundCredit, nettedPartner, toSpendRows } from "../../services/txIntelligenceCore";
 import { detectBalanceMismatches, type BalanceMismatch } from "../../services/balanceIntegrity";
-import { detectRecurringDues, mergeDues } from "../../services/dues";
+import { cardDues, detectRecurringDues, mergeDues } from "../../services/dues";
 import { accountKey, sortByAccountOrder } from "../../utils/accountOrder";
 import { getBudgetStatuses } from "../../services/budgets";
 import { getCycleBounds, getDayBounds } from "../../utils/period";
@@ -223,9 +225,12 @@ export function DashboardScreen() {
     groceriesCategoryIdRef.current = groceriesCategoryId;
   }, [groceriesCategoryId]);
 
+  const [dueAccounts, setDueAccounts] = useState<Account[]>([]);
   const loadReminders = useCallback(() => {
     getReminders().then(setReminders);
+    getAccounts().then(setDueAccounts);
   }, []);
+  useFocusEffect(loadReminders);
 
   useEffect(() => {
     getCategories().then(setCategories);
@@ -574,8 +579,8 @@ export function DashboardScreen() {
   // reminders, soonest first. Detection logic is shared with DuesRemindersScreen.
   const upcoming = useMemo(
     () =>
-      mergeDues(detectRecurringDues(txs, 30 * DAY_MS), reminders).slice(0, 5),
-    [txs, reminders],
+      mergeDues(detectRecurringDues(txs, 30 * DAY_MS), reminders, cardDues(dueAccounts)).slice(0, 5),
+    [txs, reminders, dueAccounts],
   );
 
   const categoryName = useCallback(
@@ -895,7 +900,7 @@ export function DashboardScreen() {
                   dueLabel={upcomingLabel(u.dueTs)}
                   soon={u.dueTs - Date.now() <= 3 * DAY_MS}
                   name={u.name}
-                  amountLabel={formatAmount(u.amount, u.currency ?? currency)}
+                  amountLabel={u.source === 'card' ? 'Card bill' : formatAmount(u.amount, u.currency ?? currency)}
                 />
               ))}
             </ScrollView>

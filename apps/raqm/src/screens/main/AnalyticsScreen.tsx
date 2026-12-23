@@ -4,10 +4,10 @@ import { useFocusEffect } from '@react-navigation/native';
 import type { NavigationProp } from '@react-navigation/native';
 import { Colors } from '../../theme';
 import { useTxStore } from '../../store/txStore';
-import { getCategories, getReminders, type Category, type TxRecord, type Reminder } from '../../db/database';
+import { getAccounts, getCategories, getReminders, type Account, type Category, type TxRecord, type Reminder } from '../../db/database';
 import { countsTowardTotals } from '../../services/txIntelligence';
 import { toSpendRows } from '../../services/txIntelligenceCore';
-import { detectRecurringDues, mergeDues } from '../../services/dues';
+import { cardDues, detectRecurringDues, mergeDues } from '../../services/dues';
 import { getDayBounds, getCycleBounds, periodLabelDate, LAST_WORKING_DAY, type PeriodBounds, type CycleConfig } from '../../utils/period';
 import { getCycleConfig } from '../../services/cycle';
 import { BriefingHero, NarrativeAdvisor, CategoryShift } from '../../components/analytics';
@@ -63,8 +63,15 @@ export function AnalyticsScreen({ navigation }: MainTabScreenProps<'Analytics'>)
   // TransactionDetailScreen) — load them once on mount rather than on every tx update/focus.
   useEffect(() => {
     getCategories().then(setCategories);
-    getReminders().then(setReminders);
   }, []);
+
+  const [dueAccounts, setDueAccounts] = useState<Account[]>([]);
+  useFocusEffect(
+    useCallback(() => {
+      getReminders().then(setReminders);
+      getAccounts().then(setDueAccounts);
+    }, []),
+  );
 
   const loadCycleConfig = useCallback(() => {
     getCycleConfig().then(setCycleConfig);
@@ -144,8 +151,8 @@ export function AnalyticsScreen({ navigation }: MainTabScreenProps<'Analytics'>)
   // Dues & Reminders — detected recurring charges + manually-added reminders, soonest
   // first. Detection logic is shared with DashboardScreen and DuesRemindersScreen.
   const upcoming = useMemo(
-    () => mergeDues(detectRecurringDues(txs, 30 * DAY_MS), reminders).slice(0, 5),
-    [txs, reminders],
+    () => mergeDues(detectRecurringDues(txs, 30 * DAY_MS), reminders, cardDues(dueAccounts)).slice(0, 5),
+    [txs, reminders, dueAccounts],
   );
 
   // Liquidity snapshot — latest known balance per non-card account, summed for the total.
@@ -488,7 +495,7 @@ export function AnalyticsScreen({ navigation }: MainTabScreenProps<'Analytics'>)
                 dueLabel={upcomingLabel(u.dueTs)}
                 soon={u.dueTs - Date.now() <= 3 * DAY_MS}
                 name={u.name}
-                amountLabel={formatAmount(u.amount, u.currency ?? currency)}
+                amountLabel={u.source === 'card' ? 'Card bill' : formatAmount(u.amount, u.currency ?? currency)}
               />
             ))}
           </ScrollView>

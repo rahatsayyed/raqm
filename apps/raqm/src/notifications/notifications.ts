@@ -91,18 +91,18 @@ export async function postBudgetAlert(title: string, body: string): Promise<void
   });
 }
 
-const CARD_DUE_PREFIX = 'raqm-card-due-';
+const DUE_PREFIXES = ['raqm-card-due-', 'raqm-bill-due-'];
 
 export async function canPostNotifications(): Promise<boolean> {
   return (await Notifications.getPermissionsAsync()).granted;
 }
 
-/** Cancels scheduled card reminders whose identifier is no longer wanted. */
+/** Cancels scheduled card and bill reminders whose identifier is no longer wanted. */
 export async function cancelCardDueNotifications(keep: Set<string>): Promise<void> {
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();
   await Promise.all(
     scheduled
-      .filter((n) => n.identifier.startsWith(CARD_DUE_PREFIX) && !keep.has(n.identifier))
+      .filter((n) => DUE_PREFIXES.some((p) => n.identifier.startsWith(p)) && !keep.has(n.identifier))
       .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
   );
 }

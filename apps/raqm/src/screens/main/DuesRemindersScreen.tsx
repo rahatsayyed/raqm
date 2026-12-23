@@ -1,15 +1,15 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, TouchableOpacity, TextInput, Alert } from 'react-native';
-import DateTimePicker from '@react-native-community/datetimepicker';
+import React, { useCallback, useMemo, useState } from 'react';
+import { View, Text, TouchableOpacity, Alert } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Colors, Spacing } from '../../theme';
 import { KeyboardAwareScrollView } from '../../components/KeyboardAwareScrollView';
 import { MainStackScreenProps } from '../../navigation/types';
 import { useTxStore } from '../../store/txStore';
-import { getReminders, addReminder, deleteReminder, getSplits, getSplitParticipants, getAccounts, upsertMerchantPrivacyRule, type Account, type Reminder, type Split, type SplitParticipant } from '../../db/database';
+import { getReminders, getSplits, getSplitParticipants, getAccounts, upsertMerchantPrivacyRule, type Account, type Reminder, type Split, type SplitParticipant } from '../../db/database';
 import { cardDues, detectRecurringDues, mergeDues, splitDues, type DueItem } from '../../services/dues';
+import { runAutoAddBills } from '../../services/bills';
 import { formatAmount } from '../../utils/format';
-import { TrashIcon, PeopleIcon } from '../../components/TabIcon';
+import { PeopleIcon } from '../../components/TabIcon';
 import { homeCurrency } from '../../utils/homeCurrency';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -30,13 +30,6 @@ export function DuesRemindersScreen({ navigation }: MainStackScreenProps<'DuesRe
   const [splits, setSplits] = useState<Split[]>([]);
   const [participantsBySplit, setParticipantsBySplit] = useState<Map<number, SplitParticipant[]>>(new Map());
   const [accounts, setAccounts] = useState<Account[]>([]);
-  const [showForm, setShowForm] = useState(false);
-  const [name, setName] = useState('');
-  const [amount, setAmount] = useState('');
-  const [dueDate, setDueDate] = useState(new Date());
-  const [showDatePicker, setShowDatePicker] = useState(false);
-  const [saving, setSaving] = useState(false);
-
   const loadReminders = useCallback(() => {
     getReminders().then(setReminders);
   }, []);
@@ -48,19 +41,15 @@ export function DuesRemindersScreen({ navigation }: MainStackScreenProps<'DuesRe
     setParticipantsBySplit(new Map(entries));
   }, []);
 
-  useEffect(() => {
-    loadReminders();
-    loadSplits();
-  }, [loadReminders, loadSplits]);
-
   useFocusEffect(
     useCallback(() => {
-      loadReminders();
+      runAutoAddBills().catch(() => {}).finally(loadReminders);
       loadSplits();
       getAccounts().then(setAccounts);
     }, [loadReminders, loadSplits]),
   );
 
+  const inactive = useMemo(() => reminders.filter((r) => r.paused || r.endedAt != null), [reminders]);
   const detected = useMemo(() => detectRecurringDues(txs, FUTURE_WINDOW_MS), [txs]);
   const splitItems = useMemo(() => splitDues(splits, participantsBySplit), [splits, participantsBySplit]);
   const cardItems = useMemo(() => cardDues(accounts), [accounts]);
@@ -68,33 +57,6 @@ export function DuesRemindersScreen({ navigation }: MainStackScreenProps<'DuesRe
     () => mergeDues(detected, reminders, [...splitItems, ...cardItems]),
     [detected, reminders, splitItems, cardItems],
   );
-
-  const handleAdd = async () => {
-    const parsedAmount = Number(amount);
-    if (!name.trim() || !Number.isFinite(parsedAmount) || parsedAmount <= 0) {
-      Alert.alert('Missing details', 'Enter a name and a valid amount.');
-      return;
-    }
-    if (saving) return;
-    setSaving(true);
-    try {
-      await addReminder({ name: name.trim(), amount: parsedAmount, dueDate: dueDate.getTime(), currency });
-      setName('');
-      setAmount('');
-      setDueDate(new Date());
-      setShowForm(false);
-      loadReminders();
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleDelete = (id: number) => {
-    Alert.alert('Remove reminder?', 'This reminder will be deleted.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Remove', style: 'destructive', onPress: async () => { await deleteReminder(id); loadReminders(); } },
-    ]);
-  };
 
   // "Cancelled" only stops future charges from this merchant counting toward budgets —
   // it doesn't touch past transactions or the recurring-detection flag itself, which
@@ -141,11 +103,13 @@ export function DuesRemindersScreen({ navigation }: MainStackScreenProps<'DuesRe
         {dues.map((d) => (
           <TouchableOpacity
             key={d.key}
-            activeOpacity={d.source === 'split' ? 0.7 : 1}
-            disabled={d.source !== 'split'}
+            activeOpacity={d.source === 'card' ? 1 : 0.7}
+            disabled={d.source === 'card'}
             onPress={() => {
-              if (d.source === 'split' && d.splitId != null) {
-                navigation.navigate('SplitDetail', { splitId: d.splitId });
+              if (d.source === 'split' && d.splitId != null) navigation.navigate('SplitDetail', { splitId: d.splitId });
+              else if (d.source === 'manual') navigation.navigate('Bill', { reminderId: d.reminderId });
+              else if (d.source === 'detected') {
+                navigation.navigate('Bill', { name: d.rawMerchant ?? d.name, amount: d.amount, dueDate: d.dueTs });
               }
             }}
             className="bg-surface-container-lowest rounded-xl border border-outline-variant p-md flex-row items-center gap-sm"
@@ -165,84 +129,34 @@ export function DuesRemindersScreen({ navigation }: MainStackScreenProps<'DuesRe
                 <Text className="font-inter-medium text-label-sm text-primary">Cancel?</Text>
               </TouchableOpacity>
             )}
-            {d.source === 'manual' && d.reminderId != null && (
-              <TouchableOpacity hitSlop={8} onPress={() => handleDelete(d.reminderId!)}>
-                <TrashIcon color={Colors.onSurfaceVariant} size={18} />
-              </TouchableOpacity>
-            )}
           </TouchableOpacity>
         ))}
       </View>
 
-      {showForm ? (
-        <View className="bg-surface-container-lowest rounded-xl border border-outline-variant p-md gap-sm">
-          <Text className="font-inter-bold text-[16px] leading-[26px] text-on-surface mb-sm">Add reminder</Text>
-          <View className="gap-[4px]">
-            <Text className="font-mono text-label-sm text-on-surface-variant">Name</Text>
-            <TextInput
-              className="font-inter text-body-md text-on-surface bg-surface-variant rounded-md px-sm py-[8px]"
-              value={name}
-              onChangeText={setName}
-              placeholder="e.g. House Rent"
-              placeholderTextColor={Colors.onSurfaceVariant}
-            />
-          </View>
-          <View className="gap-[4px]">
-            <Text className="font-mono text-label-sm text-on-surface-variant">Amount</Text>
-            <TextInput
-              className="font-inter text-body-md text-on-surface bg-surface-variant rounded-md px-sm py-[8px]"
-              value={amount}
-              onChangeText={setAmount}
-              placeholder="0"
-              placeholderTextColor={Colors.onSurfaceVariant}
-              keyboardType="numeric"
-            />
-          </View>
-          <View className="gap-[4px]">
-            <Text className="font-mono text-label-sm text-on-surface-variant">Due date</Text>
+      <TouchableOpacity
+        className="bg-surface-container-lowest border border-outline-variant rounded-lg py-[12px] items-center"
+        onPress={() => navigation.navigate('Bill')}
+      >
+        <Text className="font-inter-medium text-body-md text-primary">+ Add bill or reminder</Text>
+      </TouchableOpacity>
+
+      {inactive.length > 0 && (
+        <View className="gap-sm mt-lg">
+          <Text className="font-mono text-label-sm text-on-surface-variant">Paused and ended</Text>
+          {inactive.map((r) => (
             <TouchableOpacity
-              className="bg-surface-variant rounded-md px-sm py-[10px]"
-              onPress={() => setShowDatePicker(true)}
+              key={r.id}
+              onPress={() => navigation.navigate('Bill', { reminderId: r.id })}
+              className="bg-surface-container-lowest rounded-xl border border-outline-variant p-md flex-row items-center gap-sm opacity-60"
             >
-              <Text className="font-inter text-body-md text-on-surface">
-                {dueDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
-              </Text>
+              <View className="flex-1 gap-[4px]">
+                <Text className="font-inter-medium text-body-sm text-on-surface" numberOfLines={1}>{r.name}</Text>
+                <Text className="font-mono text-label-sm text-on-surface-variant">{r.endedAt != null ? 'Ended' : 'Paused'}</Text>
+              </View>
+              <Text className="font-mono-medium text-body-sm text-on-surface">{formatAmount(r.amount, r.currency ?? currency)}</Text>
             </TouchableOpacity>
-          </View>
-          {showDatePicker && (
-            <DateTimePicker
-              value={dueDate}
-              mode="date"
-              display="default"
-              onChange={(_e, selected) => {
-                setShowDatePicker(false);
-                if (selected) setDueDate(selected);
-              }}
-            />
-          )}
-          <View className="flex-row gap-sm mt-sm">
-            <TouchableOpacity
-              className="flex-1 bg-surface-variant rounded-lg py-[10px] items-center"
-              onPress={() => setShowForm(false)}
-            >
-              <Text className="font-inter-medium text-body-md text-on-surface">Cancel</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              className="flex-1 bg-primary rounded-lg py-[10px] items-center"
-              disabled={saving}
-              onPress={handleAdd}
-            >
-              <Text className="font-inter-medium text-body-md text-on-primary">{saving ? 'Saving…' : 'Save reminder'}</Text>
-            </TouchableOpacity>
-          </View>
+          ))}
         </View>
-      ) : (
-        <TouchableOpacity
-          className="bg-surface-container-lowest border border-outline-variant rounded-lg py-[12px] items-center"
-          onPress={() => setShowForm(true)}
-        >
-          <Text className="font-inter-medium text-body-md text-primary">+ Add reminder</Text>
-        </TouchableOpacity>
       )}
     </KeyboardAwareScrollView>
   );

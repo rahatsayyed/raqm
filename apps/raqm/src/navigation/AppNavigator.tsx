@@ -7,8 +7,9 @@ import { useAppStore } from '../store/appStore';
 import { useTxStore } from '../store/txStore';
 import { runDetectionJobs, matchSplitPayments } from '../services/txIntelligence';
 import { checkAndSendReminders } from '../services/splitReminders';
-import { checkSubscriptionNudges } from '../services/subscriptionNudges';
+import { checkSubscriptionNudges, checkPriceChanges } from '../services/subscriptionNudges';
 import { syncCardDueReminders } from '../services/cardDueReminders';
+import { runAutoAddBills } from '../services/bills';
 import { navigationRef } from './navigationRef';
 import { syncDiscoveredAccounts, getSetting } from '../db/database';
 import { drainNotificationQueue } from '../services/notificationProcessing';
@@ -95,7 +96,11 @@ export function AppNavigator() {
         // up-to-date participant statuses.
         timed('startup.splitReminders', checkAndSendReminders);
         timed('startup.subscriptionNudges', checkSubscriptionNudges);
-        timed('startup.cardDueReminders', syncCardDueReminders);
+        timed('startup.priceChanges', checkPriceChanges);
+        detached('startup.autoAddBills', async () => {
+          await runAutoAddBills();
+          await syncCardDueReminders();
+        });
         useTxStore.getState().refresh();
         // Retries notifications whose background task failed
         detached('startup.notificationQueue', drainNotificationQueue);

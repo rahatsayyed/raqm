@@ -1,15 +1,16 @@
-import { getAccounts, getSetting, setSetting } from '../db/database';
+import { getAccounts, getReminders, getSetting, setSetting } from '../db/database';
 import {
   cancelCardDueNotifications,
   canPostNotifications,
   scheduleCardDueNotification,
 } from '../notifications/notifications';
-import { cardDues } from './dues';
+import { billDues, cardDues } from './dues';
 import { logEvent } from './logger';
 
 export const CARD_DUE_SETTING = 'notif_card_due';
 const NOTIFIED_KEY = 'card_due_notified';
 const LEAD_DAYS = 3;
+const BILL_LEAD_DAYS = 1;
 const REMIND_HOUR = 10;
 const KEEP_MS = 60 * 24 * 60 * 60 * 1000;
 
@@ -26,7 +27,8 @@ async function sync(): Promise<void> {
   const enabled = (await getSetting(CARD_DUE_SETTING)) !== '0';
   const now = Date.now();
   // Two cycles ahead so the reminder still fires if the app stays closed for a month.
-  const dues = enabled ? cardDues(await getAccounts(), now, 2) : [];
+  const cards = enabled ? cardDues(await getAccounts(), now, 2) : [];
+  const dues = [...cards, ...billDues(await getReminders(), 2)];
   await cancelCardDueNotifications(new Set(dues.map((d) => d.key)));
 
   const notified = await readNotified();
@@ -35,7 +37,8 @@ async function sync(): Promise<void> {
 
   for (const due of dues) {
     const remindAt = new Date(due.dueTs);
-    remindAt.setDate(remindAt.getDate() - LEAD_DAYS);
+    const isCard = due.source === 'card';
+    remindAt.setDate(remindAt.getDate() - (isCard ? LEAD_DAYS : BILL_LEAD_DAYS));
     remindAt.setHours(REMIND_HOUR, 0, 0, 0);
     const future = remindAt.getTime() > now;
     if (!future && next[due.key] != null) continue;
@@ -43,7 +46,9 @@ async function sync(): Promise<void> {
     await scheduleCardDueNotification(
       due.key,
       `${due.name} due on ${when}`,
-      'Pay your credit card bill to avoid late fees. Ignore if already paid.',
+      isCard
+        ? 'Pay your credit card bill to avoid late fees. Ignore if already paid.'
+        : 'Open Bills & Reminders to mark it as paid.',
       future ? remindAt : null,
     );
     next[due.key] = future ? remindAt.getTime() : now;
@@ -53,7 +58,7 @@ async function sync(): Promise<void> {
 
 let chain: Promise<void> = Promise.resolve();
 
-/** Safe to call repeatedly; runs are serialized and never throw. */
+/** Syncs card and bill due notifications; safe to repeat, serialized and never throws. */
 export function syncCardDueReminders(): Promise<void> {
   chain = chain.then(sync).catch((e) => {
     logEvent('cardDueReminders.failed', e instanceof Error ? e.message : String(e));

@@ -1,19 +1,25 @@
 import {
   getMerchantPrivacyRules,
+  getReminders,
   getSetting,
   isMerchantExcludedFromBudget,
   loadTxRecords,
   setSetting,
+  type TxRecord,
 } from '../db/database';
+import { TransactionType } from '@rahatsayyed/bank-sms-parser';
 import { postBudgetAlert } from '../notifications/notifications';
 import { formatAmount } from '../utils/format';
 import { detectRecurringDues } from './dues';
+import { isPriceChange } from './billMath';
 import { logEvent } from './logger';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const NUDGE_WINDOW_MS = 3 * DAY_MS;
 const NUDGED_KEY = 'sub_nudged';
 const MAX_NUDGED = 200;
+const PRICE_SEEN_KEY = 'price_change_seen';
+const RECENT_CHARGE_MS = 7 * DAY_MS;
 
 export const SUB_NUDGES_SETTING = 'notif_sub_nudges';
 
@@ -62,5 +68,47 @@ export async function checkSubscriptionNudges(): Promise<void> {
     }
   } catch (e) {
     logEvent('subscriptionNudges.failed', e instanceof Error ? e.message : String(e));
+  }
+}
+
+async function readSeen(): Promise<number[]> {
+  try {
+    const parsed: unknown = JSON.parse((await getSetting(PRICE_SEEN_KEY)) ?? '[]');
+    return Array.isArray(parsed) ? (parsed as number[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Once per charge: a recurring payee or saved bill whose latest debit differs from the one before. */
+export async function checkPriceChanges(): Promise<void> {
+  try {
+    if (!(await areSubscriptionNudgesEnabled())) return;
+    const [txs, reminders, seen] = await Promise.all([loadTxRecords(), getReminders(), readSeen()]);
+    const billPayees = new Set(
+      reminders.filter((r) => r.endedAt == null && r.merchant).map((r) => r.merchant!.trim().toLowerCase()),
+    );
+    const latestTwo = new Map<string, TxRecord[]>();
+    // txs arrive newest first
+    for (const tx of txs) {
+      if (tx.type !== TransactionType.EXPENSE || !tx.merchant) continue;
+      const key = tx.merchant.trim().toLowerCase();
+      if (!tx.recurring && !billPayees.has(key)) continue;
+      const pair = latestTwo.get(key) ?? [];
+      if (pair.length < 2) latestTwo.set(key, [...pair, tx]);
+    }
+    const added: number[] = [];
+    for (const [latest, previous] of latestTwo.values()) {
+      if (!previous || Date.now() - latest.timestamp > RECENT_CHARGE_MS || seen.includes(latest.id)) continue;
+      if (latest.currency !== previous.currency || !isPriceChange(previous.amount, latest.amount)) continue;
+      await postBudgetAlert(
+        `${latest.merchantDisplay ?? latest.merchant} price changed`,
+        `${formatAmount(previous.amount, previous.currency)} before, ${formatAmount(latest.amount, latest.currency)} now.`,
+      );
+      added.push(latest.id);
+    }
+    if (added.length > 0) await setSetting(PRICE_SEEN_KEY, JSON.stringify([...seen, ...added].slice(-MAX_NUDGED)));
+  } catch (e) {
+    logEvent('priceChange.failed', e instanceof Error ? e.message : String(e));
   }
 }

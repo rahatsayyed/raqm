@@ -11,6 +11,7 @@ import type { GpayPdfRow } from '../services/imports/gpayPdf';
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js';
 import type { BackupCell, BackupTables, DbSchema } from '../services/backup/codec';
 import { accountKey, sortByAccountOrder } from '../utils/accountOrder';
+import { nextDueDate, type BillFrequency } from '../services/billMath';
 
 
 // Older manual credit-to-expense links were never netted
@@ -813,6 +814,40 @@ async function runMigrations(database: SQLite.SQLiteDatabase): Promise<void> {
       await database.runAsync(`ALTER TABLE categories ADD COLUMN sort_order INTEGER`);
       await keyDefaultCategories(database);
       await database.runAsync(`INSERT INTO schema_migrations VALUES (28)`);
+      await database.runAsync(`COMMIT`);
+    } catch (e) {
+      await database.runAsync(`ROLLBACK`);
+      throw e;
+    }
+  }
+
+  if (current < 29) {
+    await database.runAsync(`BEGIN`);
+    try {
+      for (const column of [
+        `frequency TEXT NOT NULL DEFAULT 'once'`,
+        `anchor_day INTEGER`,
+        `remaining INTEGER`,
+        `paused INTEGER NOT NULL DEFAULT 0`,
+        `ended_at INTEGER`,
+        `auto_add INTEGER NOT NULL DEFAULT 0`,
+        `category_id INTEGER`,
+        `merchant TEXT`,
+      ]) {
+        await database.runAsync(`ALTER TABLE reminders ADD COLUMN ${column}`);
+      }
+      await database.runAsync(
+        `CREATE TABLE IF NOT EXISTS bill_payments (
+           id INTEGER PRIMARY KEY AUTOINCREMENT,
+           reminder_id INTEGER NOT NULL,
+           due_date INTEGER NOT NULL,
+           tx_id INTEGER,
+           amount REAL NOT NULL,
+           paid_at INTEGER NOT NULL,
+           UNIQUE (reminder_id, due_date)
+         )`,
+      );
+      await database.runAsync(`INSERT INTO schema_migrations VALUES (29)`);
       await database.runAsync(`COMMIT`);
     } catch (e) {
       await database.runAsync(`ROLLBACK`);
@@ -2704,6 +2739,7 @@ export async function deleteCategory(id: number, replacementId: number | null): 
       }
     }
     await database.runAsync(`DELETE FROM budgets WHERE category_id = ?`, [id]);
+    await database.runAsync(`UPDATE reminders SET category_id = ? WHERE category_id = ?`, [replacementId, id]);
     await database.runAsync(`DELETE FROM subcategories WHERE category_id = ?`, [id]);
     await database.runAsync(`DELETE FROM categories WHERE id = ?`, [id]);
     await database.runAsync('COMMIT');
@@ -3366,6 +3402,9 @@ export async function applyImportReconciliation(
 }
 
 // ── Multi-row transaction ops (Plan 3) ─────────────────────────────────────────
+
+export const CASH_ACCOUNT = 'Cash';
+export const BILL_TAG = 'bill';
 
 export interface Receipt {
   id: number;
@@ -4775,7 +4814,19 @@ export interface Reminder {
   amount: number;
   dueDate: number;
   currency: string | null;
+  frequency: BillFrequency;
+  anchorDay: number;
+  /** Payments left before the bill ends; null = no limit. */
+  remaining: number | null;
+  paused: boolean;
+  endedAt: number | null;
+  autoAdd: boolean;
+  categoryId: number | null;
+  merchant: string | null;
 }
+
+export type ReminderInput = Pick<Reminder, 'name' | 'amount' | 'dueDate'> &
+  Partial<Pick<Reminder, 'currency' | 'frequency' | 'remaining' | 'paused' | 'autoAdd' | 'categoryId' | 'merchant'>>;
 
 function rowToReminder(row: Record<string, unknown>): Reminder {
   return {
@@ -4784,6 +4835,14 @@ function rowToReminder(row: Record<string, unknown>): Reminder {
     amount: row.amount as number,
     dueDate: row.due_date as number,
     currency: (row.currency as string | null) ?? null,
+    frequency: (row.frequency as BillFrequency | null) ?? 'once',
+    anchorDay: (row.anchor_day as number | null) ?? new Date(row.due_date as number).getDate(),
+    remaining: (row.remaining as number | null) ?? null,
+    paused: row.paused === 1,
+    endedAt: (row.ended_at as number | null) ?? null,
+    autoAdd: row.auto_add === 1,
+    categoryId: (row.category_id as number | null) ?? null,
+    merchant: (row.merchant as string | null) ?? null,
   };
 }
 
@@ -4795,19 +4854,129 @@ export async function getReminders(): Promise<Reminder[]> {
   return rows.map(rowToReminder);
 }
 
-export async function addReminder(input: { name: string; amount: number; dueDate: number; currency?: string | null }): Promise<number> {
+export async function getReminder(id: number): Promise<Reminder | null> {
   const database = await getDb();
-  const result = await database.runAsync(
-    `INSERT INTO reminders (name, amount, due_date, currency) VALUES (?, ?, ?, ?)`,
+  const row = await database.getFirstAsync<Record<string, unknown>>(`SELECT * FROM reminders WHERE id = ?`, id);
+  return row ? rowToReminder(row) : null;
+}
+
+/** Inserts when id is null; an edit restarts an ended bill and re-anchors on a changed date. */
+export async function saveReminder(id: number | null, input: ReminderInput): Promise<number> {
+  const database = await getDb();
+  const previous = id != null ? await getReminder(id) : null;
+  const anchorDay = previous && previous.dueDate === input.dueDate ? previous.anchorDay : new Date(input.dueDate).getDate();
+  const values = [
     input.name,
     input.amount,
     input.dueDate,
     input.currency ?? null,
+    input.frequency ?? 'once',
+    anchorDay,
+    input.remaining ?? null,
+    input.paused ? 1 : 0,
+    input.autoAdd ? 1 : 0,
+    input.categoryId ?? null,
+    input.merchant ?? null,
+  ];
+  if (id != null) {
+    await database.runAsync(
+      `UPDATE reminders SET name = ?, amount = ?, due_date = ?, currency = ?, frequency = ?, anchor_day = ?,
+         remaining = ?, paused = ?, auto_add = ?, category_id = ?, merchant = ?, ended_at = NULL WHERE id = ?`,
+      [...values, id],
+    );
+    return id;
+  }
+  const result = await database.runAsync(
+    `INSERT INTO reminders
+       (name, amount, due_date, currency, frequency, anchor_day, remaining, paused, auto_add, category_id, merchant)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    values,
   );
   return result.lastInsertRowId;
 }
 
 export async function deleteReminder(id: number): Promise<void> {
   const database = await getDb();
-  await database.runAsync(`DELETE FROM reminders WHERE id = ?`, id);
+  await database.runAsync('BEGIN');
+  try {
+    await database.runAsync(`DELETE FROM bill_payments WHERE reminder_id = ?`, id);
+    await database.runAsync(`DELETE FROM reminders WHERE id = ?`, id);
+    await database.runAsync('COMMIT');
+  } catch (e) {
+    await database.runAsync('ROLLBACK');
+    throw e;
+  }
+}
+
+export interface BillPayment {
+  id: number;
+  dueDate: number;
+  txId: number | null;
+  amount: number;
+}
+
+export async function getBillPayments(reminderId: number): Promise<BillPayment[]> {
+  const database = await getDb();
+  const rows = await database.getAllAsync<Record<string, unknown>>(
+    `SELECT * FROM bill_payments WHERE reminder_id = ? ORDER BY due_date DESC`,
+    reminderId,
+  );
+  return rows.map((r) => ({
+    id: r.id as number,
+    dueDate: r.due_date as number,
+    txId: (r.tx_id as number | null) ?? null,
+    amount: r.amount as number,
+  }));
+}
+
+export async function getBillLinkedTxIds(): Promise<number[]> {
+  const database = await getDb();
+  const rows = await database.getAllAsync<{ tx_id: number }>(`SELECT tx_id FROM bill_payments WHERE tx_id IS NOT NULL`);
+  return rows.map((r) => r.tx_id);
+}
+
+/** Records one occurrence and moves the bill on; false when that occurrence is no longer current. */
+export async function payBill(
+  reminderId: number,
+  dueDate: number,
+  payment: { txId?: number | null; amount: number; createCash?: boolean },
+): Promise<boolean> {
+  const database = await getDb();
+  await database.runAsync('BEGIN');
+  try {
+    const bill = await getReminder(reminderId);
+    if (!bill || bill.endedAt != null || bill.dueDate !== dueDate) {
+      await database.runAsync('ROLLBACK');
+      return false;
+    }
+    let txId = payment.txId ?? null;
+    if (payment.createCash) {
+      txId = await insertTx({
+        amount: payment.amount,
+        type: TransactionType.EXPENSE,
+        merchant: bill.merchant ?? bill.name,
+        bankName: CASH_ACCOUNT,
+        timestamp: Math.min(dueDate, Date.now()),
+        currency: bill.currency ?? '₹',
+        categoryId: bill.categoryId,
+        tags: [BILL_TAG],
+        isManual: true,
+      });
+    }
+    await database.runAsync(
+      `INSERT OR IGNORE INTO bill_payments (reminder_id, due_date, tx_id, amount, paid_at) VALUES (?, ?, ?, ?, ?)`,
+      [reminderId, dueDate, txId, payment.amount, Date.now()],
+    );
+    const remaining = bill.remaining == null ? null : Math.max(0, bill.remaining - 1);
+    const next = remaining === 0 ? null : nextDueDate(bill.dueDate, bill.frequency, bill.anchorDay);
+    await database.runAsync(
+      `UPDATE reminders SET due_date = ?, anchor_day = ?, remaining = ?, ended_at = ? WHERE id = ?`,
+      [next ?? bill.dueDate, bill.anchorDay, remaining, next == null ? Date.now() : null, reminderId],
+    );
+    await database.runAsync('COMMIT');
+    return true;
+  } catch (e) {
+    await database.runAsync('ROLLBACK');
+    throw e;
+  }
 }
