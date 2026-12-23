@@ -8,6 +8,8 @@ export interface DisplayIncome {
   isLastMonth: boolean;
 }
 
+const SPLIT_SALARY_WINDOW_MS = 5 * 24 * 60 * 60 * 1000;
+
 /** Display rule only: until salary lands this cycle, count the previous cycle's salary. */
 export function resolveDisplayIncome(
   txs: TxRecord[],
@@ -16,7 +18,7 @@ export function resolveDisplayIncome(
   salaryCategoryId: number | null,
 ): DisplayIncome {
   let income = 0;
-  let previousSalary = 0;
+  const previousSalaries: TxRecord[] = [];
   let hasSalary = false;
   for (const tx of txs) {
     if (tx.deletedAt || !countsTowardTotals(tx)) continue;
@@ -27,9 +29,14 @@ export function resolveDisplayIncome(
       income += tx.amount;
       if (isSalary) hasSalary = true;
     } else if (isSalary && tx.timestamp >= previous.from && tx.timestamp <= previous.to) {
-      previousSalary += tx.amount;
+      previousSalaries.push(tx);
     }
   }
+  // Only the latest pay-out counts, so an early-paid next salary is not added to the older one.
+  const latest = Math.max(0, ...previousSalaries.map((tx) => tx.timestamp));
+  const previousSalary = previousSalaries
+    .filter((tx) => latest - tx.timestamp <= SPLIT_SALARY_WINDOW_MS)
+    .reduce((sum, tx) => sum + tx.amount, 0);
   if (hasSalary || previousSalary === 0) return { income, isLastMonth: false };
   return { income: income + previousSalary, isLastMonth: true };
 }
