@@ -196,6 +196,10 @@ class SmsReaderModule : Module() {
       SecureStore.get(context, name)
     }
 
+    Function("consumeSharedContent") {
+      PendingShare.take()?.let { (text, image) -> mapOf("text" to text, "imageUri" to image) }
+    }
+
     Function("isVoiceAvailable") {
       voiceRecognizer()?.isAvailable() ?: false
     }

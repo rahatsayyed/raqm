@@ -46,7 +46,8 @@ export type MainStackParamList = {
   Transactions: { initialQuery?: string; focusSearch?: boolean } | undefined;
   More: undefined;
   TransactionDetail: { transactionId: number };
-  AddTransaction: { pickedCategoryId?: number; pickedSubcategoryId?: number } | undefined;
+  // shared*: content another app shared to Raqm, used only to pre-fill the form
+  AddTransaction: { pickedCategoryId?: number; pickedSubcategoryId?: number; sharedText?: string; sharedImage?: string; shareId?: number } | undefined;
   // Reached from shortcut/tile/widgets (deepLinks.ts); only optional startVoice is set on entry.
   QuickAddCash: { pickedCategoryId?: number; pickedSubcategoryId?: number; startVoice?: boolean } | undefined;
   EditTransaction: {

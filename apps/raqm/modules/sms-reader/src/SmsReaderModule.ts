@@ -142,3 +142,8 @@ export function setSecure(name: string, value: string | null): Promise<void> {
 export function getSecure(name: string): Promise<string | null> {
   return native.getSecure(name);
 }
+
+/** Text or picture another app shared to Raqm, handed over once. Android only. */
+export function consumeSharedContent(): { text: string | null; imageUri: string | null } | null {
+  return native.consumeSharedContent?.() ?? null;
+}

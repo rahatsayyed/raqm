@@ -13,6 +13,7 @@ import { confirmNotDuplicate } from '../../utils/confirmDuplicate';
 import { showToast } from '../../utils/toast';
 import { attachReceipt, discardPickedPhoto, pickReceiptPhoto } from '../../services/receipts';
 import { parseReceipt, toRows } from '../../services/receiptParse';
+import { parseSharedText } from '../../services/shareParse';
 import { recognizeText } from '../../../modules/sms-reader/src/SmsReaderModule';
 import { AmountPad } from '../../components/NumberPad';
 
@@ -51,23 +52,53 @@ export function AddTransactionScreen({ route, navigation }: MainStackScreenProps
   const parsedAmount = parseFloat(amount);
   const canSave = !Number.isNaN(parsedAmount) && parsedAmount > 0 && bankName.trim().length > 0;
 
+  const prefill = (found: { amount: number | null; merchant: string | null; timestamp: number | null; income?: boolean }) => {
+    if (found.amount != null) {
+      setAmount(String(found.amount));
+      setType(found.income ? TransactionType.INCOME : TransactionType.EXPENSE);
+      setPadOpen(false);
+    }
+    if (found.merchant) setMerchant(found.merchant);
+    if (found.timestamp != null) setDate(new Date(found.timestamp));
+  };
+
+  const readPhoto = async (uri: string) => {
+    if (receiptRef.current) discardPickedPhoto(receiptRef.current);
+    setReceipt(uri);
+    const found = parseReceipt(toRows(await recognizeText(uri)));
+    prefill(found);
+    showToast(found.amount != null ? 'Check the details before saving' : "Couldn't read the amount. Photo attached.");
+  };
+
+  // Content shared from another app only fills the form; saving stays a manual tap.
+  useEffect(() => {
+    const { sharedText, sharedImage, shareId } = route.params ?? {};
+    if (shareId == null) return;
+    navigation.setParams({ sharedText: undefined, sharedImage: undefined, shareId: undefined });
+    if (sharedImage) {
+      scanningRef.current = true;
+      setScanning(true);
+      readPhoto(sharedImage)
+        .catch(() => showToast("Couldn't read the receipt. Photo attached."))
+        .finally(() => {
+          scanningRef.current = false;
+          setScanning(false);
+        });
+    } else if (sharedText) {
+      const found = parseSharedText(sharedText);
+      prefill(found);
+      setNotes(sharedText);
+      showToast(found.amount != null ? 'Check the details before saving' : "Couldn't read an amount. Text added to notes.");
+    }
+  }, [route.params?.shareId]);
+
   const handleScan = async () => {
     if (scanningRef.current || saving) return;
     scanningRef.current = true;
     setScanning(true);
     try {
       const uri = await pickReceiptPhoto();
-      if (!uri) return;
-      if (receiptRef.current) discardPickedPhoto(receiptRef.current);
-      setReceipt(uri);
-      const found = parseReceipt(toRows(await recognizeText(uri)));
-      if (found.amount != null) {
-        setAmount(String(found.amount));
-        setType(TransactionType.EXPENSE);
-      }
-      if (found.merchant) setMerchant(found.merchant);
-      if (found.timestamp != null) setDate(new Date(found.timestamp));
-      showToast(found.amount != null ? 'Check the details before saving' : "Couldn't read the amount. Photo attached.");
+      if (uri) await readPhoto(uri);
     } catch {
       showToast("Couldn't read the receipt. Photo attached.");
     } finally {

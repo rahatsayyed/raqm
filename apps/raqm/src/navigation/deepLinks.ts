@@ -1,7 +1,7 @@
 import { AppState, type AppStateStatus } from 'react-native';
 import type { NavigationContainerRef } from '@react-navigation/native';
 import type { MainStackParamList } from './types';
-import { consumeLaunchDeepLink } from '../../modules/sms-reader/src/SmsReaderModule';
+import { consumeLaunchDeepLink, consumeSharedContent } from '../../modules/sms-reader/src/SmsReaderModule';
 import { useAppStore } from '../store/appStore';
 
 // Cold-starting from a shortcut/tile/widget races AppNavigator's startup sequence exactly
@@ -45,29 +45,11 @@ export function attachDeepLinkHandler(
     retryTimer = setTimeout(tryNavigate, NAV_READY_RETRY_MS);
   };
 
-  const drain = () => {
-    let link: ReturnType<typeof consumeLaunchDeepLink>;
-    try {
-      link = consumeLaunchDeepLink();
-    } catch {
-      return; // never let a deep-link read break app startup
-    }
-    if (!link) return;
-
+  const whenOnboarded = (run: () => void) => {
     const proceed = () => {
-      if (!useAppStore.getState().isOnboardingComplete) return;
-      navigateWhenReady(() => {
-        if (typeof link!.openTransaction === 'number') {
-          navRef.navigate('TransactionDetail', { transactionId: link!.openTransaction });
-        } else if (link!.openQuickAdd) {
-          navRef.navigate('QuickAddCash', link!.startVoice ? { startVoice: true } : undefined);
-        }
-      });
+      if (useAppStore.getState().isOnboardingComplete) navigateWhenReady(run);
     };
-
-    // Same hydration wait as attachNotificationHandlers: isOnboardingComplete defaults to
-    // false until zustand's persisted state finishes hydrating, and checking it immediately
-    // on a cold start silently drops the navigation.
+    // isOnboardingComplete reads false until zustand hydrates, which would drop a cold-start link.
     if (useAppStore.persist.hasHydrated()) {
       proceed();
     } else {
@@ -76,6 +58,41 @@ export function attachDeepLinkHandler(
         proceed();
       });
     }
+  };
+
+  const drainShare = () => {
+    let shared: ReturnType<typeof consumeSharedContent>;
+    try {
+      shared = consumeSharedContent();
+    } catch {
+      return;
+    }
+    if (!shared) return;
+    const { text, imageUri } = shared;
+    whenOnboarded(() => navRef.navigate('AddTransaction', {
+      sharedText: text ?? undefined,
+      sharedImage: imageUri ?? undefined,
+      shareId: Date.now(),
+    }));
+  };
+
+  const drain = () => {
+    drainShare();
+    let link: ReturnType<typeof consumeLaunchDeepLink>;
+    try {
+      link = consumeLaunchDeepLink();
+    } catch {
+      return; // never let a deep-link read break app startup
+    }
+    if (!link) return;
+
+    whenOnboarded(() => {
+      if (typeof link!.openTransaction === 'number') {
+        navRef.navigate('TransactionDetail', { transactionId: link!.openTransaction });
+      } else if (link!.openQuickAdd) {
+        navRef.navigate('QuickAddCash', link!.startVoice ? { startVoice: true } : undefined);
+      }
+    });
   };
 
   drain();
