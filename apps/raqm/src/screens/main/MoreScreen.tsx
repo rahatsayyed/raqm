@@ -1,6 +1,5 @@
 import React, { useMemo, useState, useCallback } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Alert, Linking, FlatList, Modal, Share, Switch } from 'react-native';
-import { File } from 'expo-file-system';
 import { useFocusEffect } from '@react-navigation/native';
 import { Colors } from '../../theme';
 import { useAppStore } from '../../store/appStore';
@@ -8,15 +7,14 @@ import { useTxStore } from '../../store/txStore';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { MainStackParamList } from '../../navigation/types';
-import { rescanTransactionsRange, runPostImportDetection } from '../../services/rescan';
+import { rescanTransactionsRange } from '../../services/rescan';
 import { buildMonthlySummary, exportCsv, exportPdf } from '../../services/export';
 import { shareDiagnosticLogs } from '../../services/diagnosticLogs';
 import { RescanModal } from '../../components/RescanModal';
 import { EditFieldSheet } from '../../components/EditFieldSheet';
-import { parseImportCsv } from '../../services/csvImport';
 import {
   syncDiscoveredAccounts, getCategoryRules, getTransactionGroups,
-  getSetting, setSetting, insertCsvRows,
+  getSetting, setSetting,
 } from '../../db/database';
 import { SmsReader } from '../../native/SmsReader';
 import { getCycleConfig, setCycleMode, setCycleDays } from '../../services/cycle';
@@ -107,7 +105,6 @@ export function MoreScreen() {
   const [cycleMode, setCycleModeState] = useState<CycleMode>('calendar');
   const [cycleDays, setCycleDaysState] = useState(30);
   const [showCycleTypePicker, setShowCycleTypePicker] = useState(false);
-  const [csvImporting, setCsvImporting] = useState(false);
   const [editField, setEditField] = useState<'name' | 'phone' | 'email' | 'upiId' | 'cycleDays' | null>(null);
   const [upiId, setUpiId] = useState('');
   const [appLock, setAppLock] = useState(false);
@@ -191,54 +188,6 @@ export function MoreScreen() {
     } catch (e) {
       setRescanStatus('idle');
       Alert.alert('Scan failed', e instanceof Error ? e.message : 'Unknown error');
-    }
-  };
-
-  const handleImportCsv = async () => {
-    if (csvImporting) return;
-    try {
-      const pick = await File.pickFileAsync({
-        mimeTypes: ['text/csv', 'text/comma-separated-values', 'application/vnd.ms-excel', 'text/plain'],
-      });
-      if (pick.canceled || !pick.result) return;
-
-      const text = await pick.result.text();
-      const { rows, skipped } = parseImportCsv(text);
-      if (rows.length === 0) {
-        Alert.alert('Nothing to import', 'No rows with a recognizable date and amount were found in that file.');
-        return;
-      }
-
-      Alert.alert(
-        'Import CSV',
-        `Found ${rows.length} transaction${rows.length === 1 ? '' : 's'}` +
-          (skipped > 0 ? ` (${skipped} row${skipped === 1 ? '' : 's'} skipped — missing date/amount).` : '.'),
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Import',
-            onPress: async () => {
-              setCsvImporting(true);
-              try {
-                const { inserted, duplicates } = await insertCsvRows(rows);
-                await useTxStore.getState().refresh();
-                if (inserted > 0) void runPostImportDetection();
-                Alert.alert(
-                  'Import complete',
-                  `${inserted} transaction${inserted === 1 ? '' : 's'} added` +
-                    (duplicates > 0 ? `, ${duplicates} already present (skipped).` : '.'),
-                );
-              } catch (e) {
-                Alert.alert('Import failed', e instanceof Error ? e.message : 'Unknown error');
-              } finally {
-                setCsvImporting(false);
-              }
-            },
-          },
-        ],
-      );
-    } catch (e) {
-      Alert.alert('Import failed', e instanceof Error ? e.message : 'Unknown error');
     }
   };
 

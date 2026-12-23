@@ -2990,8 +2990,7 @@ export interface CsvImportResult {
 
 /**
  * More → Import CSV. Dedupes against every existing row (live or soft-deleted, any source)
- * on the same `bankName|amount|timestamp` identity used by SMS scans, so re-importing the
- * same file twice is a no-op. categoryName resolves against existing categories by name;
+ * on `bankName|amount|timestamp`, one stored row per file row, so re-importing is a no-op. categoryName resolves against existing categories by name;
  * failing that, an existing category rule for the merchant is applied (same C7 lookup used
  * by EditTransactionScreen) — otherwise the row is left uncategorized.
  */
@@ -3002,7 +3001,12 @@ export async function insertCsvRows(rows: CsvImportRow[]): Promise<CsvImportResu
   const existing = await database.getAllAsync<{ bankName: string; amount: number; timestamp: number }>(
     'SELECT bankName, amount, timestamp FROM transactions',
   );
-  const seen = new Set(existing.map((r) => `${r.bankName}|${r.amount}|${r.timestamp}`));
+  // Counted, not a set: date-only files repeat bank|amount|time for genuine repeat payments
+  const unmatched = new Map<string, number>();
+  for (const r of existing) {
+    const key = `${r.bankName}|${r.amount}|${r.timestamp}`;
+    unmatched.set(key, (unmatched.get(key) ?? 0) + 1);
+  }
 
   const categories = await getCategories();
   const categoryByName = new Map(categories.map((c) => [c.name.toLowerCase(), c.id]));
@@ -3033,11 +3037,12 @@ export async function insertCsvRows(rows: CsvImportRow[]): Promise<CsvImportResu
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
       const identity = `${row.bankName}|${row.amount}|${row.timestamp}`;
-      if (seen.has(identity)) {
+      const stored = unmatched.get(identity) ?? 0;
+      if (stored > 0) {
+        unmatched.set(identity, stored - 1);
         duplicates++;
         continue;
       }
-      seen.add(identity);
       const { categoryId, subcategoryId } = decisions[i];
       await database.runAsync(
         `INSERT INTO transactions

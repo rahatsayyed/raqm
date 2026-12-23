@@ -178,7 +178,7 @@ export function parseImportCsv(text: string): CsvParseResult {
     if (typeCol !== -1) {
       const t = (line[typeCol] ?? '').trim().toLowerCase();
       if (/credit|income|deposit/.test(t)) inferredType = TransactionType.INCOME;
-      else if (/debit|expense|withdrawal|purchase/.test(t)) inferredType = TransactionType.EXPENSE;
+      else if (/debit|expense|withdrawal|purchase|transfer|investment/.test(t)) inferredType = TransactionType.EXPENSE;
     }
 
     rows.push({
