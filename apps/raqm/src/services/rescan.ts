@@ -1,7 +1,8 @@
 import { SmsReader } from '../native/SmsReader';
 import { BankParserFactory } from '@rahatsayyed/bank-sms-parser';
 import type { ParsedTransaction } from '@rahatsayyed/bank-sms-parser';
-import { insertParsedTxs, getScannedIdentitiesSince } from '../db/database';
+import { dropScannedMessages, SCAN_MATCH_WINDOW_MS } from './scanIdentity';
+import { insertParsedTxs, getScannedRows } from '../db/database';
 import { useTxStore } from '../store/txStore';
 import { runDetectionJobs, matchSplitPayments } from './txIntelligence';
 import { runAlertChecks } from './alerts';
@@ -34,19 +35,17 @@ function serialize<T>(op: () => Promise<T>): Promise<T> {
 /** Runs op with no scan or post-import detection interleaved. */
 export const runExclusive = serialize;
 
-/**
- * Missing-only scan core: reads the inbox over [from, to], parses bank SMS (S5 filter),
- * and inserts ONLY transactions whose identity (`bankName|amount|smsTimestamp`) exists in
- * no row at all — live OR soft-deleted. Never clears, never touches existing rows, so user
- * categories, notes, tags, links, and deletions all survive every scan.
- */
+// Inserts only SMS with no row, live or soft-deleted, matching its text or bankName|amount|timestamp
 async function scanMissing(from: number, to: number = Date.now()): Promise<RescanResult> {
   logEvent('rescan.start');
   try {
-    const [messages, seen] = await Promise.all([
+    const [inbox, rows] = await Promise.all([
       SmsReader.readInbox(from, to),
-      getScannedIdentitiesSince(from),
+      getScannedRows(from - SCAN_MATCH_WINDOW_MS, to + SCAN_MATCH_WINDOW_MS),
     ]);
+    const seen = new Set(rows.map((r) => `${r.bankName}|${r.amount}|${r.timestamp}`));
+    // A reclassified bank, changed amount or user edit still matches on the SMS text
+    const messages = dropScannedMessages(inbox, rows);
 
     const parsed: ParsedTransaction[] = [];
     for (const msg of messages) {

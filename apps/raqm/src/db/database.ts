@@ -2,6 +2,7 @@ import { isUsableReference } from '../services/txIntelligenceCore';
 import { payeeTokens, payeesMatch, sameCurrency } from '../services/paymentMatch';
 import { isTransactionLike, type Direction } from '../services/notificationText';
 import * as SQLite from 'expo-sqlite';
+import type { ScannedRow } from '../services/scanIdentity';
 import { TransactionType } from '@rahatsayyed/bank-sms-parser';
 import type { ParsedTransaction } from '@rahatsayyed/bank-sms-parser';
 import type { ReconciliationCandidate, PlannedUpdate, PlannedInsert } from '../services/imports/reconcile';
@@ -1032,18 +1033,14 @@ export async function getNewestScannedTimestamp(): Promise<number | null> {
   return row?.m ?? null;
 }
 
-/**
- * Identity keys (`bankName|amount|timestamp`) of every scanned transaction in a window,
- * INCLUDING soft-deleted rows — a missing-only scan must treat user-deleted transactions
- * as "already seen" so it never re-adds them.
- */
-export async function getScannedIdentitiesSince(from: number): Promise<Set<string>> {
+/** Every scanned row in a window, INCLUDING soft-deleted ones, so scans never re-add a deletion. */
+export async function getScannedRows(from: number, to: number): Promise<ScannedRow[]> {
   const database = await getDb();
-  const rows = await database.getAllAsync<{ bankName: string; amount: number; timestamp: number }>(
-    'SELECT bankName, amount, timestamp FROM transactions WHERE is_manual = 0 AND timestamp >= ?',
+  return database.getAllAsync<ScannedRow>(
+    'SELECT bankName, amount, timestamp, raw_sms AS rawSms FROM transactions WHERE is_manual = 0 AND timestamp >= ? AND timestamp <= ?',
     from,
+    to,
   );
-  return new Set(rows.map(r => `${r.bankName}|${r.amount}|${r.timestamp}`));
 }
 
 /**
