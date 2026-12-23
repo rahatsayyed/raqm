@@ -902,6 +902,26 @@ async function runMigrations(database: SQLite.SQLiteDatabase): Promise<void> {
       throw e;
     }
   }
+
+  if (current < 32) {
+    await database.runAsync(`BEGIN`);
+    try {
+      await database.runAsync(
+        `CREATE TABLE IF NOT EXISTS named_budgets (
+           id INTEGER PRIMARY KEY AUTOINCREMENT,
+           name TEXT NOT NULL,
+           amount REAL NOT NULL,
+           category_ids TEXT NOT NULL,
+           created_at INTEGER NOT NULL
+         )`,
+      );
+      await database.runAsync(`INSERT INTO schema_migrations VALUES (32)`);
+      await database.runAsync(`COMMIT`);
+    } catch (e) {
+      await database.runAsync(`ROLLBACK`);
+      throw e;
+    }
+  }
 }
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -2923,6 +2943,12 @@ export async function deleteCategory(id: number, replacementId: number | null): 
         return replacementId == null ? [] : [{ type: 'category', categoryId: replacementId }];
       });
       await database.runAsync(`UPDATE smart_rules SET actions = ? WHERE id = ?`, [JSON.stringify(actions), rule.id]);
+    }
+    for (const budget of await getNamedBudgets()) {
+      if (!budget.categoryIds.includes(id)) continue;
+      const ids = [...new Set(budget.categoryIds.flatMap((c) => (c !== id ? [c] : replacementId == null ? [] : [replacementId])))];
+      if (ids.length === 0) await database.runAsync(`DELETE FROM named_budgets WHERE id = ?`, budget.id);
+      else await database.runAsync(`UPDATE named_budgets SET category_ids = ? WHERE id = ?`, [JSON.stringify(ids), budget.id]);
     }
     await database.runAsync(`DELETE FROM subcategories WHERE category_id = ?`, [id]);
     await database.runAsync(`DELETE FROM categories WHERE id = ?`, [id]);
@@ -5331,4 +5357,46 @@ export function ruleTargetFor(tx: {
     amount: tx.amount,
     isDebit: !isCreditType(tx.type),
   };
+}
+
+// ── Named budgets ──────────────────────────────────────────────────────────
+
+export interface NamedBudget {
+  id: number;
+  name: string;
+  amount: number;
+  categoryIds: number[];
+}
+
+export async function getNamedBudgets(): Promise<NamedBudget[]> {
+  const database = await getDb();
+  const rows = await database.getAllAsync<Record<string, unknown>>(`SELECT * FROM named_budgets ORDER BY id ASC`);
+  return rows.map((r) => {
+    let categoryIds: number[] = [];
+    try {
+      const parsed: unknown = JSON.parse(r.category_ids as string);
+      if (Array.isArray(parsed)) categoryIds = parsed.filter((c): c is number => typeof c === 'number');
+    } catch {
+      // a damaged list counts nothing
+    }
+    return { id: r.id as number, name: r.name as string, amount: r.amount as number, categoryIds };
+  });
+}
+
+export async function saveNamedBudget(id: number | null, budget: Omit<NamedBudget, 'id'>): Promise<void> {
+  const database = await getDb();
+  const values = [budget.name, budget.amount, JSON.stringify(budget.categoryIds)];
+  if (id != null) {
+    await database.runAsync(`UPDATE named_budgets SET name = ?, amount = ?, category_ids = ? WHERE id = ?`, [...values, id]);
+  } else {
+    await database.runAsync(
+      `INSERT INTO named_budgets (name, amount, category_ids, created_at) VALUES (?, ?, ?, ?)`,
+      [...values, Date.now()],
+    );
+  }
+}
+
+export async function deleteNamedBudget(id: number): Promise<void> {
+  const database = await getDb();
+  await database.runAsync(`DELETE FROM named_budgets WHERE id = ?`, id);
 }

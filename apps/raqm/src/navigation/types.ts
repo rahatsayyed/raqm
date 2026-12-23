@@ -58,6 +58,7 @@ export type MainStackParamList = {
   AccountDetail: { bankName: string; last4?: string };
   GroceryListDetail: { listId: number; listName: string };
   Budgets: undefined;
+  NamedBudget: { budgetId?: number } | undefined;
   NotificationSettings: undefined;
   NotificationApps: undefined;
   HideBalances: undefined;

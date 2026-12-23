@@ -1,10 +1,8 @@
-import { TransactionType } from '@rahatsayyed/bank-sms-parser';
 import {
-  getBudgets, getCategories, loadTxRecords, getSetting, setSetting, getMerchantPrivacyRules,
+  getBudgets, getCategories, getNamedBudgets, type NamedBudget, loadTxRecords, getSetting, setSetting, getMerchantPrivacyRules,
   isMerchantExcludedFromBudget, type Budget, type TxRecord, type MerchantPrivacyRule,
 } from '../db/database';
-import { countsTowardTotals } from './txIntelligence';
-import { nettedPartner } from './txIntelligenceCore';
+import { sumSpend } from './budgetMath';
 import { getCycleBounds, type PeriodBounds } from '../utils/period';
 import { getCycleConfig, currentCycleBounds } from './cycle';
 import { postBudgetAlert } from '../notifications/notifications';
@@ -17,44 +15,6 @@ export interface BudgetStatus {
   spent: number;
   limit: number;
   pct: number;
-}
-
-function isExpense(tx: TxRecord): boolean {
-  return tx.type === TransactionType.EXPENSE;
-}
-
-function isCredit(tx: TxRecord): boolean {
-  return tx.type === TransactionType.INCOME || tx.type === TransactionType.CREDIT;
-}
-
-async function sumSpend(
-  txs: TxRecord[],
-  categoryId: number,
-  bounds: PeriodBounds,
-  byId: Map<number, TxRecord>,
-  privacyRules: MerchantPrivacyRule[],
-): Promise<number> {
-  // Refund credits net against the refunded expense's category (resolved via the link
-  // partner, since the credit itself usually carries no categoryId) — otherwise a
-  // refunded purchase counts against its budget forever. Clamped at 0 so pct can't go negative.
-  // `byId` is built once by the caller (getBudgetStatuses) and shared across every budget/period
-  // call, instead of rebuilt here on every one of those calls — checkBudgetAlerts runs this on
-  // every single transaction insert, so a per-call full-table Map rebuild adds up fast.
-  let total = 0;
-  for (const tx of txs) {
-    if (tx.timestamp < bounds.from || tx.timestamp > bounds.to) continue;
-    if (!countsTowardTotals(tx)) continue;
-    if (isMerchantExcludedFromBudget(tx.merchant, privacyRules)) continue;
-    if (isCredit(tx) && (tx.linkType === 'refund' || tx.linkType === 'split_payment')) {
-      const partner = nettedPartner(tx, byId);
-      if (partner && (partner.categoryId ?? tx.categoryId) === categoryId) total -= tx.amount;
-      continue;
-    }
-    if (!isExpense(tx)) continue;
-    if (tx.categoryId !== categoryId) continue;
-    total += tx.amount;
-  }
-  return Math.max(0, total);
 }
 
 // Previous cycle's bounds for rollover — re-derives getCycleBounds one millisecond before
@@ -82,12 +42,13 @@ export async function getBudgetStatuses(now: Date = new Date(), txs?: TxRecord[]
   const statuses: BudgetStatus[] = [];
 
   for (const budget of budgets) {
-    const spent = await sumSpend(resolvedTxs, budget.categoryId, bounds, byId, privacyRules);
+    const ids = new Set([budget.categoryId]);
+    const spent = sumSpend(resolvedTxs, ids, bounds, byId, excluded(privacyRules));
 
     let limit = budget.amount;
     if (budget.rollover) {
       const lastBounds = previousCycleBounds(bounds, cycleConfig);
-      const lastSpent = await sumSpend(resolvedTxs, budget.categoryId, lastBounds, byId, privacyRules);
+      const lastSpent = sumSpend(resolvedTxs, ids, lastBounds, byId, excluded(privacyRules));
       const carry = Math.max(0, budget.amount - lastSpent);
       limit = budget.amount + carry;
     }
@@ -97,6 +58,51 @@ export async function getBudgetStatuses(now: Date = new Date(), txs?: TxRecord[]
   }
 
   return statuses;
+}
+
+const excluded = (rules: MerchantPrivacyRule[]) => (merchant: string | null) =>
+  isMerchantExcludedFromBudget(merchant, rules);
+
+export interface NamedBudgetStatus {
+  budget: NamedBudget;
+  spent: number;
+  pct: number;
+}
+
+export async function getNamedBudgetStatuses(now: Date = new Date(), txs?: TxRecord[]): Promise<NamedBudgetStatus[]> {
+  const [budgets, resolvedTxs, privacyRules, cycleConfig] = await Promise.all([
+    getNamedBudgets(),
+    txs ?? loadTxRecords(),
+    getMerchantPrivacyRules(),
+    getCycleConfig(),
+  ]);
+  if (budgets.length === 0) return [];
+  const byId = new Map(resolvedTxs.map((t) => [t.id, t]));
+  const bounds = getCycleBounds(now, cycleConfig);
+  return budgets.map((budget) => {
+    const spent = sumSpend(resolvedTxs, new Set(budget.categoryIds), bounds, byId, excluded(privacyRules));
+    return { budget, spent, pct: budget.amount > 0 ? (spent / budget.amount) * 100 : 0 };
+  });
+}
+
+export interface BudgetCycle extends PeriodBounds {
+  spent: number;
+}
+
+/** Spend in earlier cycles that have any transactions, newest first. */
+export async function getBudgetHistory(categoryIds: number[], count: number = 6): Promise<BudgetCycle[]> {
+  const [txs, privacyRules, cycleConfig] = await Promise.all([loadTxRecords(), getMerchantPrivacyRules(), getCycleConfig()]);
+  const byId = new Map(txs.map((t) => [t.id, t]));
+  const ids = new Set(categoryIds);
+  const oldest = txs.reduce((min, t) => Math.min(min, t.timestamp), Infinity);
+  const history: BudgetCycle[] = [];
+  let bounds = getCycleBounds(new Date(), cycleConfig);
+  while (history.length < count) {
+    bounds = previousCycleBounds(bounds, cycleConfig);
+    if (bounds.to < oldest) break;
+    history.push({ ...bounds, spent: sumSpend(txs, ids, bounds, byId, excluded(privacyRules)) });
+  }
+  return history;
 }
 
 async function alreadySent(dedupKey: string): Promise<boolean> {
@@ -135,6 +141,23 @@ export async function checkBudgetAlerts(txs?: TxRecord[]): Promise<void> {
       await postBudgetAlert(
         fire >= 100 ? `${name} budget limit reached` : `${name} budget ${fire}% used`,
         body,
+      );
+      for (const step of markSent) await setSetting(`${baseKey}_${step}`, '1');
+    }
+
+    for (const status of await getNamedBudgetStatuses(now, txs)) {
+      const baseKey = `named_budget_alert_sent_${status.budget.id}_${bounds.from}`;
+      const steps = parseAlertSteps(null);
+      const sent = new Set<number>();
+      for (const step of steps) {
+        if (await alreadySent(`${baseKey}_${step}`)) sent.add(step);
+      }
+      const { fire, markSent } = stepsToFire(status.pct, steps, (s) => sent.has(s));
+      if (fire == null) continue;
+      const { name, amount } = status.budget;
+      await postBudgetAlert(
+        fire >= 100 ? `${name} budget limit reached` : `${name} budget ${fire}% used`,
+        `${formatAmount(status.spent)} of ${formatAmount(amount)} spent this period.`,
       );
       for (const step of markSent) await setSetting(`${baseKey}_${step}`, '1');
     }

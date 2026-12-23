@@ -10,6 +10,7 @@ import {
 } from '../../db/database';
 import { ALERT_STEP_CHOICES, parseAlertSteps, serializeAlertSteps } from '../../services/alertLogic';
 import { cn } from '../../utils/cn';
+import { BudgetHistory, NamedBudgetsSection } from '../../components/BudgetHistory';
 
 const PLANNED_MONTHLY_EXPENSE_KEY = 'planned_monthly_expense';
 
@@ -135,6 +136,8 @@ export function BudgetsScreen({ navigation }: MainStackScreenProps<'Budgets'>) {
         />
       </View>
 
+      <NamedBudgetsSection onOpen={(budgetId) => navigation.navigate('NamedBudget', { budgetId })} />
+
       <View className="bg-surface-container-lowest rounded-xl border border-outline-variant p-md">
         <View className="flex-row justify-between items-center py-[10px]">
           <Text className="font-inter text-body-standard text-on-surface">Budget alerts</Text>
@@ -171,6 +174,7 @@ export function BudgetsScreen({ navigation }: MainStackScreenProps<'Budgets'>) {
                     trackColor={{ true: Colors.primary, false: Colors.surfaceVariant }}
                   />
                 </View>
+                {budget && <BudgetHistory categoryIds={[cat.id]} limit={budget.amount} />}
                 {budget && (
                   <View className="pt-[4px] gap-xs">
                     <Text className="font-inter text-supporting-text text-on-surface-variant">Alert me at</Text>
