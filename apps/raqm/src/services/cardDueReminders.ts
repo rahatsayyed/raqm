@@ -6,6 +6,7 @@ import {
 } from '../notifications/notifications';
 import { billDues, cardDues } from './dues';
 import { logEvent } from './logger';
+import { refreshWidgets } from '../native/widgets';
 
 export const CARD_DUE_SETTING = 'notif_card_due';
 const NOTIFIED_KEY = 'card_due_notified';
@@ -60,6 +61,8 @@ let chain: Promise<void> = Promise.resolve();
 
 /** Syncs card and bill due notifications; safe to repeat, serialized and never throws. */
 export function syncCardDueReminders(): Promise<void> {
+  // Every bill change passes through here
+  refreshWidgets();
   chain = chain.then(sync).catch((e) => {
     logEvent('cardDueReminders.failed', e instanceof Error ? e.message : String(e));
   });

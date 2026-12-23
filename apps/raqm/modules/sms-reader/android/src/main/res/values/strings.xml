@@ -7,4 +7,6 @@
     <string name="widget_safe_to_spend_description">What\'s left to spend across your budgets.</string>
     <string name="widget_single_budget_description">Spend against one budget you choose.</string>
     <string name="widget_voice_description">Log a cash spend by voice in one tap.</string>
+    <string name="widget_upcoming_bills_description">Your next bills and when they are due.</string>
+    <string name="widget_goals_description">Progress towards your savings goals.</string>
 </resources>

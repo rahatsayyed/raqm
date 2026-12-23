@@ -28,6 +28,8 @@ object WidgetRefresh {
     SafeToSpendWidgetReceiver::class.java,
     SingleBudgetWidgetReceiver::class.java,
     VoiceWidgetReceiver::class.java,
+    UpcomingBillsWidgetReceiver::class.java,
+    GoalsWidgetReceiver::class.java,
   )
 
   fun refreshAll(context: Context) {

@@ -176,5 +176,27 @@
         android:name="android.appwidget.provider"
         android:resource="@xml/widget_single_budget_info" />
     </receiver>
+
+    <receiver
+      android:name=".widget.UpcomingBillsWidgetReceiver"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/widget_upcoming_bills_info" />
+    </receiver>
+
+    <receiver
+      android:name=".widget.GoalsWidgetReceiver"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/widget_goals_info" />
+    </receiver>
   </application>
 </manifest>

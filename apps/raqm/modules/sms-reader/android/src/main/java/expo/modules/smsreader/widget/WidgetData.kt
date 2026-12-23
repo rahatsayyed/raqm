@@ -35,6 +35,10 @@ data class RecentTx(
   val isCredit: Boolean,
 )
 
+data class UpcomingBill(val name: String, val amount: String, val due: String, val overdue: Boolean)
+
+data class GoalRow(val name: String, val ratio: Float)
+
 /**
  * Read-only SQLite access for the four Glance widgets. Widgets run in a process with no
  * guarantee that the RN/JS engine is alive, so — exactly like CategoryPickerActivity and
@@ -413,4 +417,62 @@ object WidgetData {
       }
       rows
     }
+
+  /** Active bills, earliest first, so anything overdue leads. */
+  fun upcomingBills(context: Context, limit: Int): List<UpcomingBill> = withDb(context, emptyList()) { db ->
+    val rows = mutableListOf<UpcomingBill>()
+    val today = Calendar.getInstance().apply {
+      set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+      set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+    val dates = java.text.SimpleDateFormat("d MMM", Locale.ENGLISH)
+    db.rawQuery(
+      """SELECT name, amount, due_date, currency FROM reminders
+         WHERE ended_at IS NULL AND paused = 0 ORDER BY due_date ASC LIMIT ?""",
+      arrayOf(limit.toString()),
+    ).use { c ->
+      while (c.moveToNext()) {
+        val due = c.getLong(2)
+        val overdue = due < today
+        val date = dates.format(java.util.Date(due))
+        rows.add(
+          UpcomingBill(
+            name = c.getString(0) ?: "",
+            amount = formatIn(c.getDouble(1), if (c.isNull(3)) null else c.getString(3)),
+            due = if (overdue) "Overdue since $date" else "Due $date",
+            overdue = overdue,
+          )
+        )
+      }
+    }
+    rows
+  }
+
+  fun goals(context: Context): List<GoalRow> = withDb(context, emptyList()) { db ->
+    val rows = mutableListOf<GoalRow>()
+    db.rawQuery(
+      """SELECT g.name, g.target, IFNULL(SUM(c.amount), 0) FROM savings_goals g
+         LEFT JOIN goal_contributions c ON c.goal_id = g.id
+         WHERE g.deleted_at IS NULL GROUP BY g.id ORDER BY g.created_at ASC""",
+      null,
+    ).use { c ->
+      while (c.moveToNext()) {
+        val target = c.getDouble(1)
+        val ratio = if (target > 0) (c.getDouble(2) / target).coerceIn(0.0, 1.0) else 0.0
+        rows.add(GoalRow(c.getString(0) ?: "", ratio.toFloat()))
+      }
+    }
+    rows
+  }
+
+  private fun formatIn(value: Double, currency: String?): String {
+    val symbol = when (currency?.trim()?.uppercase()) {
+      null, "", "INR", "RS", "RS.", "₹" -> "₹"
+      "USD" -> "$"
+      "EUR" -> "€"
+      "GBP" -> "£"
+      else -> currency
+    }
+    return symbol + amountFormat.format(Math.abs(value))
+  }
 }
