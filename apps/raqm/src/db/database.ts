@@ -17,8 +17,8 @@ import { accountKey, sortByAccountOrder } from '../utils/accountOrder';
 async function markManualRefunds(database: SQLite.SQLiteDatabase): Promise<void> {
   await database.runAsync(
     `UPDATE transactions SET link_type = 'refund'
-     WHERE link_type = 'manual' AND type IN ('INCOME', 'CREDIT')
-       AND link_partner_id IN (SELECT id FROM transactions WHERE type = 'EXPENSE')`,
+     WHERE link_type = 'manual' AND type = 'INCOME'
+       AND link_partner_id IN (SELECT e.id FROM transactions e WHERE e.type = 'EXPENSE' AND e.amount >= transactions.amount)`,
   );
   await database.runAsync(
     `UPDATE transactions SET link_type = 'refund'
@@ -1226,6 +1226,7 @@ export async function dumpTables(): Promise<BackupTables> {
 
 // Live intake waits on this so it cannot join the open restore transaction.
 let restoreGate: Promise<void> = Promise.resolve();
+export const whenRestoreDone = (): Promise<void> => restoreGate;
 
 /** Replaces every user table in one transaction; callers must run assertFitsSchema first. */
 export async function replaceAllTables(tables: BackupTables): Promise<void> {
@@ -3639,8 +3640,9 @@ export async function linkTxs(
   if (!a) throw new Error(`linkTxs: transaction ${aId} not found`);
   if (!b) throw new Error(`linkTxs: transaction ${bId} not found`);
 
-  // A hand-linked credit against an expense is a refund, so every total nets it
-  const isRefund = (credit: TxRecord, debit: TxRecord) => isCreditType(credit.type) && debit.type === TransactionType.EXPENSE;
+  // A hand-linked income no bigger than the expense is a refund, so every total nets it
+  const isRefund = (credit: TxRecord, debit: TxRecord) =>
+    credit.type === TransactionType.INCOME && debit.type === TransactionType.EXPENSE && credit.amount <= debit.amount;
   const linkType = type === 'manual' && (isRefund(a, b) || isRefund(b, a)) ? 'refund' : type;
 
   const database = await getDb();

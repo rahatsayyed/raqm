@@ -41,7 +41,7 @@ import {
   getAccountOrder,
 } from "../../db/database";
 import { countsTowardTotals } from "../../services/txIntelligence";
-import { toSpendRows } from "../../services/txIntelligenceCore";
+import { isRefundCredit, nettedPartner, toSpendRows } from "../../services/txIntelligenceCore";
 import { detectBalanceMismatches, type BalanceMismatch } from "../../services/balanceIntegrity";
 import { detectRecurringDues, mergeDues } from "../../services/dues";
 import { accountKey, sortByAccountOrder } from "../../utils/accountOrder";
@@ -162,11 +162,12 @@ const EMPTY_METRICS: HomeMetrics = {
 /** Refund-netted expense sum over a window (same math as the rest of the app). */
 function spentIn(txs: TxRecord[], from: number, to: number): number {
   let spent = 0;
+  const byId = new Map(txs.map((t) => [t.id, t]));
   for (const tx of txs) {
     if (tx.timestamp < from || tx.timestamp > to) continue;
     if (tx.deletedAt) continue;
     if (!countsTowardTotals(tx)) continue;
-    if (isCredit(tx.type) && (tx.linkType === "refund" || tx.linkType === "split_payment")) spent -= tx.amount;
+    if (isRefundCredit(tx)) spent -= nettedPartner(tx, byId) ? tx.amount : 0;
     else if (isDebit(tx.type)) spent += tx.amount;
   }
   return spent;

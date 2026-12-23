@@ -214,15 +214,22 @@ object WidgetData {
   private fun isRefundCredit(row: TxRow): Boolean =
     isCreditType(row.type) && (row.linkType == "refund" || row.linkType == "split_payment")
 
-  /** The category a refund credit should net against — the refunded expense's, via
-   *  link_partner_id, since the credit itself usually carries no category_id. */
-  private fun partnerCategoryId(db: SQLiteDatabase, partnerId: Int): Int? =
-    try {
-      db.rawQuery("SELECT category_id FROM transactions WHERE id = ?", arrayOf(partnerId.toString()))
-        .use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getInt(0) else null }
+  private class Partner(val categoryId: Int?)
+
+  /** Port of nettedPartner(tx): the refunded expense, only while it is live and counted. */
+  private fun nettedPartner(db: SQLiteDatabase, row: TxRow): Partner? {
+    val partnerId = row.linkPartnerId ?: return null
+    return try {
+      db.rawQuery(
+        """SELECT category_id FROM transactions
+           WHERE id = ? AND deleted_at IS NULL AND IFNULL(link_settled, 0) = 0
+             AND IFNULL(link_type, '') != 'self_transfer'""",
+        arrayOf(partnerId.toString()),
+      ).use { c -> if (c.moveToFirst()) Partner(if (c.isNull(0)) null else c.getInt(0)) else null }
     } catch (e: Exception) {
       null
     }
+  }
 
   /**
    * Port of budgets.ts's sumSpend: EXPENSE rows in this category, minus refund credits
@@ -235,8 +242,8 @@ object WidgetData {
     for (row in readTxRows(db, from, to)) {
       if (!countsTowardTotals(row)) continue
       if (isRefundCredit(row)) {
-        val effective = row.linkPartnerId?.let { partnerCategoryId(db, it) } ?: row.categoryId
-        if (effective == categoryId) total -= row.amount
+        val partner = nettedPartner(db, row) ?: continue
+        if ((partner.categoryId ?: row.categoryId) == categoryId) total -= row.amount
         continue
       }
       if (row.type != "EXPENSE") continue
@@ -316,7 +323,8 @@ object WidgetData {
     for (row in readTxRows(db, from, to)) {
       if (!countsTowardTotals(row)) continue
       if (isRefundCredit(row)) {
-        val effective = row.linkPartnerId?.let { partnerCategoryId(db, it) } ?: row.categoryId ?: -1
+        val partner = nettedPartner(db, row) ?: continue
+        val effective = partner.categoryId ?: row.categoryId ?: -1
         totals[effective] = (totals[effective] ?: 0.0) - row.amount
         continue
       }

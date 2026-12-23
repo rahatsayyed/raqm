@@ -9,6 +9,7 @@ import {
   type TxRecord,
 } from '../db/database';
 import { countsTowardTotals } from './txIntelligence';
+import { nettedPartner } from './txIntelligenceCore';
 import { currentCycleBounds, getCycleConfig } from './cycle';
 import { periodLabelDate, LAST_WORKING_DAY } from '../utils/period';
 import { formatAmount } from '../utils/format';
@@ -49,9 +50,10 @@ export async function buildMonthlySummary(ref: Date): Promise<MonthlySummary> {
     if (isCredit(tx) && (tx.linkType === 'refund' || tx.linkType === 'split_payment')) {
       // Refund credits net against the refunded expense's category/total, consistent with
       // DashboardScreen (overall) and budgets.ts (per-category) — not counted as income.
+      const partner = nettedPartner(tx, byId);
+      if (!partner) continue;
       expense -= tx.amount;
-      const partner = tx.linkPartnerId != null ? byId.get(tx.linkPartnerId) : undefined;
-      const cat = partner?.categoryId ?? tx.categoryId;
+      const cat = partner.categoryId ?? tx.categoryId;
       if (cat != null) {
         categoryTotals.set(cat, (categoryTotals.get(cat) ?? 0) - tx.amount);
       }

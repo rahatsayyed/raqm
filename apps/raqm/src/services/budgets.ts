@@ -4,6 +4,7 @@ import {
   isMerchantExcludedFromBudget, type Budget, type TxRecord, type MerchantPrivacyRule,
 } from '../db/database';
 import { countsTowardTotals } from './txIntelligence';
+import { nettedPartner } from './txIntelligenceCore';
 import { getCycleBounds, type PeriodBounds } from '../utils/period';
 import { getCycleConfig, currentCycleBounds } from './cycle';
 import { postBudgetAlert } from '../notifications/notifications';
@@ -45,9 +46,8 @@ async function sumSpend(
     if (!countsTowardTotals(tx)) continue;
     if (isMerchantExcludedFromBudget(tx.merchant, privacyRules)) continue;
     if (isCredit(tx) && (tx.linkType === 'refund' || tx.linkType === 'split_payment')) {
-      const partner = tx.linkPartnerId != null ? byId.get(tx.linkPartnerId) : undefined;
-      const cat = partner?.categoryId ?? tx.categoryId;
-      if (cat === categoryId) total -= tx.amount;
+      const partner = nettedPartner(tx, byId);
+      if (partner && (partner.categoryId ?? tx.categoryId) === categoryId) total -= tx.amount;
       continue;
     }
     if (!isExpense(tx)) continue;

@@ -169,7 +169,7 @@ export function isUsableReference(reference: string): boolean {
 
 /**
  * T13: same amount + same SMS sender within 60 seconds → duplicate.
- * When both sides carry a reference (RRN/UTR/UPI ref), that's authoritative: a mismatch
+ * When both sides carry a usable reference (RRN/UTR/UPI ref), that's authoritative: a mismatch
  * means these are two *different* real transactions (e.g. two same-amount transfers to
  * the same bank within a minute of each other while testing) even though the amount/sender/
  * time heuristic alone would say "duplicate" — so a differing reference short-circuits to
@@ -186,7 +186,8 @@ export function isDuplicateSms(
   // stricter, type-aware isReferenceDuplicate DB check). Requiring the same type here keeps
   // this a same-sender-resend check, not a same-transfer check.
   if (prev.type !== next.type) return false;
-  if (prev.reference && next.reference) {
+  // Short ids (ATM, terminal) repeat across transactions, so only a full reference is decisive
+  if (prev.reference && next.reference && isUsableReference(prev.reference) && isUsableReference(next.reference)) {
     return prev.reference === next.reference;
   }
   if (prev.amount !== next.amount) return false;
@@ -210,6 +211,12 @@ export function isRefundCredit(tx: TxRecord): boolean {
 
 const isExpenseType = (t: TransactionType) => t === TransactionType.EXPENSE;
 
+/** The expense a refund credit offsets; null once that expense is deleted or no longer counts. */
+export function nettedPartner(tx: TxRecord, byId: Map<number, TxRecord>): TxRecord | null {
+  const partner = tx.linkPartnerId != null ? byId.get(tx.linkPartnerId) : undefined;
+  return partner && partner.deletedAt == null && countsTowardTotals(partner) ? partner : null;
+}
+
 /** Counted spend, each refund as a negative row on its own date carrying the refunded expense's category, merchant and account. */
 export function toSpendRows(txs: TxRecord[], isSpend: (t: TransactionType) => boolean = isExpenseType): TxRecord[] {
   const byId = new Map(txs.map((t) => [t.id, t]));
@@ -217,14 +224,15 @@ export function toSpendRows(txs: TxRecord[], isSpend: (t: TransactionType) => bo
   for (const tx of txs) {
     if (tx.deletedAt != null || !countsTowardTotals(tx)) continue;
     if (isRefundCredit(tx)) {
-      const partner = tx.linkPartnerId != null ? byId.get(tx.linkPartnerId) : undefined;
+      const partner = nettedPartner(tx, byId);
+      if (!partner) continue;
       rows.push({
-        ...(partner ?? tx),
+        ...partner,
         id: tx.id,
         type: TransactionType.EXPENSE,
         amount: -tx.amount,
         timestamp: tx.timestamp,
-        categoryId: partner?.categoryId ?? tx.categoryId,
+        categoryId: partner.categoryId ?? tx.categoryId,
         deletedAt: null,
         linkSettled: false,
         linkType: tx.linkType,

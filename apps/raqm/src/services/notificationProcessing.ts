@@ -11,6 +11,7 @@ import {
   recordUnsupportedNotification,
   reopenNotificationSuggestion,
   resolveNotificationSuggestion,
+  whenRestoreDone,
   type NotificationSuggestion,
 } from '../db/database';
 import { SmsReader, type PendingNotification } from '../native/SmsReader';
@@ -34,6 +35,7 @@ export type IncomingNotification = Omit<PendingNotification, 'id'>;
 let queue: Promise<void> = Promise.resolve();
 
 async function drain(): Promise<void> {
+  await whenRestoreDone();
   for (const item of await SmsReader.getPendingNotifications()) {
     try {
       await processIncomingNotification(item);
@@ -133,6 +135,8 @@ async function suggest(data: IncomingNotification, candidates: string[]): Promis
 }
 
 export async function processIncomingNotification(data: IncomingNotification): Promise<void> {
+  // Mid-restore the settings below read as empty and the item would be acked unhandled
+  await whenRestoreDone();
   // Native filters by the monitored set too, but the two stores can drift
   if (!(await getNotificationSourceEnabled())) return;
   if (!(await getMonitoredNotificationPackages()).includes(data.packageName)) return;

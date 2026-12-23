@@ -14,6 +14,7 @@ import { FilterSheet, type FilterOption } from '../../components/FilterSheet';
 import { filterLedger, hasFilters, NO_FILTERS, UNCATEGORIZED_FILTER, type LedgerFilters } from '../../services/ledgerFilter';
 import { cn } from '../../utils/cn';
 import { countsTowardTotals } from '../../services/txIntelligence';
+import { isRefundCredit, nettedPartner } from '../../services/txIntelligenceCore';
 import { formatAmount } from '../../utils/format';
 import { MaskedTxAmount } from '../../components/MaskedTxAmount';
 import { accountLabel } from '../../utils/accountLabel';
@@ -163,9 +164,11 @@ export function TransactionsScreen() {
     let expense = 0;
     let income = 0;
     if (selected.size > 0) {
+      const byId = new Map(realTxs.map((t) => [t.id, t]));
       for (const t of realTxs) {
         if (!selected.has(t.id) || !countsTowardTotals(t)) continue;
-        if (isCredit(t.type)) income += t.amount;
+        if (isRefundCredit(t)) expense -= nettedPartner(t, byId) ? t.amount : 0;
+        else if (isCredit(t.type)) income += t.amount;
         else if (isDebit(t.type)) expense += t.amount;
       }
     }
