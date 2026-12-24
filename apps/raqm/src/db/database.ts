@@ -3731,12 +3731,11 @@ export async function applyImportReconciliation(
     // concurrent expo-sqlite writes crashes on large imports.
     for (const u of input.updates) {
       if (u.conflict && input.conflictPolicy === 'skip') continue;
-      // categoryRaw === null means the CSV row had no category data at all for this row —
-      // omit categoryId from the patch entirely (updateTx only touches a column when its key
-      // is present) so we don't overwrite an existing real category with null.
       const patch: TxPatch = {};
-      if (u.categoryRaw !== null) {
+      // An unmapped row must never blank an existing category
+      if (u.categoryId !== null) {
         patch.categoryId = u.categoryId;
+        if (u.subcategoryId !== null || u.categoryId !== u.existingCategoryId) patch.subcategoryId = u.subcategoryId;
       }
       if (u.notes !== null) {
         patch.notes = u.notes;
@@ -3760,6 +3759,7 @@ export async function applyImportReconciliation(
         bankName: ins.bankName,
         timestamp: ins.timestamp,
         categoryId: ins.categoryId,
+        subcategoryId: ins.subcategoryId,
         notes: ins.notes,
         tags: ins.tags,
         accountLast4: ins.last4,

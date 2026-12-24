@@ -7,7 +7,7 @@ import { getCategories, getSubcategories, addCategory, addSubcategory } from '..
 import type { Category, Subcategory } from '../../db/database';
 
 export function CategoryPickerScreen({ route, navigation }: MainStackScreenProps<'CategoryPicker'>) {
-  const { returnTo, transactionId, direction } = route.params;
+  const { returnTo, transactionId, direction, pickKey } = route.params;
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [subcategoriesByCategory, setSubcategoriesByCategory] = useState<Record<number, Subcategory[]>>({});
@@ -60,6 +60,12 @@ export function CategoryPickerScreen({ route, navigation }: MainStackScreenProps
       navigation.popTo(
         'EditTransaction',
         { transactionId: transactionId!, pickedCategoryId: categoryId, pickedSubcategoryId: subcategoryId },
+        { merge: true }
+      );
+    } else if (returnTo === 'AxioImport') {
+      navigation.popTo(
+        'AxioImport',
+        { pickedKey: pickKey, pickedCategoryId: categoryId, pickedSubcategoryId: subcategoryId },
         { merge: true }
       );
     } else if (returnTo === 'QuickAddCash') {

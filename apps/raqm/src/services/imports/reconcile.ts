@@ -15,6 +15,7 @@ export interface ReconciliationCandidate {
 export interface PlannedUpdate {
   txId: number;
   categoryId: number | null;
+  subcategoryId: number | null;
   categoryRaw: string | null;
   notes: string | null;
   tags: string[];
@@ -33,6 +34,7 @@ export interface PlannedInsert {
   merchant: string | null;
   bankName: string;
   categoryId: number | null;
+  subcategoryId: number | null;
   categoryRaw: string | null;
   notes: string | null;
   tags: string[];
@@ -74,10 +76,13 @@ function findBestMatch(row: AxioRow, candidates: ReconciliationCandidate[]): Rec
   return best;
 }
 
-function resolveCategoryId(categoryRaw: string | null, categories: { id: number; name: string }[]): number | null {
+type CategoryRef = { id: number; name: string };
+
+export function resolveCategoryId(categoryRaw: string | null, categories: CategoryRef[]): number | null {
   if (!categoryRaw) return null;
-  const lower = categoryRaw.toLowerCase();
-  const match = categories.find((c) => c.name.toLowerCase() === lower);
+  // Axio prefixes its custom categories with an emoji
+  const wanted = categoryRaw.replace(/^[^\p{L}\p{N}]+/u, '').trim().toLowerCase();
+  const match = categories.find((c) => c.name.toLowerCase() === wanted);
   return match ? match.id : null;
 }
 
@@ -96,7 +101,7 @@ export function computeConflict(
   newTags: string[],
 ): boolean {
   return (
-    (existingCategoryId !== null && existingCategoryId !== newCategoryId) ||
+    (existingCategoryId !== null && newCategoryId !== null && existingCategoryId !== newCategoryId) ||
     (existingNotes !== null && existingNotes !== '' && existingNotes !== newNotes) ||
     (existingTags.length > 0 && JSON.stringify([...existingTags].sort()) !== JSON.stringify([...newTags].sort()))
   );
@@ -105,7 +110,7 @@ export function computeConflict(
 export function buildReconciliationPlan(
   rows: AxioRow[],
   candidates: ReconciliationCandidate[],
-  categories: { id: number; name: string }[],
+  categories: CategoryRef[],
 ): ReconciliationPlan {
   // Once a candidate is claimed by one row, it can't also match a different row —
   // otherwise two rows with identical amount/day/type could both "match" the same
@@ -120,7 +125,7 @@ export function buildReconciliationPlan(
 
   for (const row of ordered) {
     const categoryId = resolveCategoryId(row.categoryRaw, categories);
-    if (row.categoryRaw && categoryId === null) unmappedCategoryNames.add(row.categoryRaw);
+    if (row.categoryRaw && categoryId === null && row.categoryRaw !== 'UNKNOWN') unmappedCategoryNames.add(row.categoryRaw);
 
     const available = candidates.filter((c) => !claimed.has(c.id));
     const match = findBestMatch(row, available);
@@ -131,6 +136,7 @@ export function buildReconciliationPlan(
       updates.push({
         txId: match.id,
         categoryId,
+        subcategoryId: null,
         categoryRaw: row.categoryRaw,
         notes: row.note,
         tags: row.tags,
@@ -149,6 +155,7 @@ export function buildReconciliationPlan(
         merchant: row.place,
         bankName: row.bankAbbrev,
         categoryId,
+        subcategoryId: null,
         categoryRaw: row.categoryRaw,
         notes: row.note,
         tags: row.tags,

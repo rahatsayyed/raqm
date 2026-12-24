@@ -55,7 +55,7 @@ export type MainStackParamList = {
     pickedCategoryId?: number;
     pickedSubcategoryId?: number;
   };
-  CategoryPicker: { returnTo: 'AddTransaction' | 'EditTransaction' | 'QuickAddCash'; transactionId?: number; direction?: 'expense' | 'income' };
+  CategoryPicker: { pickKey?: string; returnTo: 'AddTransaction' | 'AxioImport' | 'EditTransaction' | 'QuickAddCash'; transactionId?: number; direction?: 'expense' | 'income' };
   AccountDetail: { bankName: string; last4?: string };
   GroceryListDetail: { listId: number; listName: string };
   Budgets: undefined;
@@ -69,7 +69,7 @@ export type MainStackParamList = {
   Import: undefined;
   StatementImport: undefined;
   ExchangeRates: undefined;
-  AxioImport: undefined;
+  AxioImport: { pickedKey?: string; pickedCategoryId?: number; pickedSubcategoryId?: number } | undefined;
   GPayPdfImport: undefined;
   Grocery: undefined;
   DuesReminders: undefined;

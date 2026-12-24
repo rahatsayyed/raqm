@@ -1,51 +1,72 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, Alert, ScrollView } from 'react-native';
 import { File } from 'expo-file-system';
 import { MainStackScreenProps } from '../../navigation/types';
 import { parseAxioCsv } from '../../services/imports/axioCsv';
-import { buildReconciliationPlan, computeConflict, type ReconciliationPlan } from '../../services/imports/reconcile';
+import { buildReconciliationPlan, computeConflict, resolveCategoryId, type ReconciliationPlan } from '../../services/imports/reconcile';
 import {
   getReconciliationCandidates,
   getCategories,
+  getSubcategories,
   applyImportReconciliation,
   type Category,
+  type Subcategory,
 } from '../../db/database';
 import { useTxStore } from '../../store/txStore';
 import { runPostImportDetection } from '../../services/rescan';
 
-type Step = 'idle' | 'unmapped-categories' | 'preview' | 'importing';
+type Step = 'idle' | 'categories' | 'preview' | 'importing';
+type Override = { categoryId: number | null; subcategoryId: number | null };
 
-function resolvePlanWithOverrides(
-  basePlan: ReconciliationPlan,
-  overrides: Record<string, number | null>,
-): ReconciliationPlan {
-  if (Object.keys(overrides).length === 0) return basePlan;
+function resolvePlanWithOverrides(basePlan: ReconciliationPlan, overrides: Record<string, Override>): ReconciliationPlan {
   return {
     ...basePlan,
     updates: basePlan.updates.map((u) => {
-      if (u.categoryId !== null || !u.categoryRaw || !(u.categoryRaw in overrides)) return u;
-      const newCategoryId = overrides[u.categoryRaw];
+      const o = u.categoryRaw ? overrides[u.categoryRaw] : undefined;
+      if (!o) return u;
       return {
         ...u,
-        categoryId: newCategoryId,
-        conflict: computeConflict(u.existingCategoryId, u.existingNotes, u.existingTags, newCategoryId, u.notes, u.tags),
+        ...o,
+        conflict: computeConflict(u.existingCategoryId, u.existingNotes, u.existingTags, o.categoryId, u.notes, u.tags),
       };
     }),
-    inserts: basePlan.inserts.map((ins) =>
-      ins.categoryId === null && ins.categoryRaw && ins.categoryRaw in overrides
-        ? { ...ins, categoryId: overrides[ins.categoryRaw] }
-        : ins,
-    ),
+    inserts: basePlan.inserts.map((ins) => {
+      const o = ins.categoryRaw ? overrides[ins.categoryRaw] : undefined;
+      return o ? { ...ins, ...o } : ins;
+    }),
   };
 }
 
-export function AxioImportScreen({ navigation }: MainStackScreenProps<'AxioImport'>) {
+export function AxioImportScreen({ navigation, route }: MainStackScreenProps<'AxioImport'>) {
   const [step, setStep] = useState<Step>('idle');
   const [plan, setPlan] = useState<ReconciliationPlan | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [categoryOverrides, setCategoryOverrides] = useState<Record<string, number | null>>({});
+  const [categoryOverrides, setCategoryOverrides] = useState<Record<string, Override>>({});
+  const [categoryCounts, setCategoryCounts] = useState<[string, number][]>([]);
+  const [subcategories, setSubcategories] = useState<Record<number, Subcategory[]>>({});
   const [conflictPolicy, setConflictPolicy] = useState<'overwrite' | 'skip'>('skip');
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const { pickedKey, pickedCategoryId, pickedSubcategoryId } = route.params ?? {};
+    if (!pickedKey || pickedCategoryId == null) return;
+    // Reload first so a category added in the picker has a label
+    Promise.all([getCategories(), getSubcategories(pickedCategoryId)]).then(([cats, subs]) => {
+      setCategories(cats);
+      setSubcategories((prev) => ({ ...prev, [pickedCategoryId]: subs }));
+      setCategoryOverrides((prev) => ({
+        ...prev,
+        [pickedKey]: { categoryId: pickedCategoryId, subcategoryId: pickedSubcategoryId ?? null },
+      }));
+    });
+  }, [route.params]);
+
+  const categoryLabel = (choice: Override): string => {
+    const category = categories.find((c) => c.id === choice.categoryId);
+    if (!category) return 'Select category';
+    const sub = subcategories[category.id]?.find((s) => s.id === choice.subcategoryId);
+    return `${category.emoji} ${category.name}${sub ? ` › ${sub.name}` : ''}`;
+  };
 
   const handlePickFile = async () => {
     if (busy) return;
@@ -68,7 +89,13 @@ export function AxioImportScreen({ navigation }: MainStackScreenProps<'AxioImpor
       const finalPlan: ReconciliationPlan = { ...builtPlan, skippedRows: skipped };
       setPlan(finalPlan);
       setCategories(cats);
-      setStep(finalPlan.unmappedCategoryNames.length > 0 ? 'unmapped-categories' : 'preview');
+      const counts = new Map<string, number>();
+      for (const row of rows) {
+        if (row.categoryRaw) counts.set(row.categoryRaw, (counts.get(row.categoryRaw) ?? 0) + 1);
+      }
+      setCategoryCounts([...counts].sort((a, b) => b[1] - a[1]));
+      setCategoryOverrides({});
+      setStep(counts.size > 0 ? 'categories' : 'preview');
     } catch (e) {
       Alert.alert('Import failed', e instanceof Error ? e.message : 'Unknown error');
     } finally {
@@ -104,46 +131,53 @@ export function AxioImportScreen({ navigation }: MainStackScreenProps<'AxioImpor
     );
   }
 
-  if (step === 'unmapped-categories' && plan) {
+  if (step === 'categories' && plan) {
     return (
       <View className="flex-1 bg-background p-container-margin">
         <TouchableOpacity onPress={() => navigation.goBack()} className="mt-sm">
           <Text className="font-inter text-body-md text-primary">← Back</Text>
         </TouchableOpacity>
-        <Text className="font-inter-bold text-headline-sm text-on-surface mt-md">Unmapped categories</Text>
+        <Text className="font-inter-bold text-headline-sm text-on-surface mt-md">Match categories</Text>
         <Text className="font-inter text-supporting-text text-on-surface-variant mt-sm mb-md">
-          These Axio categories don't match any of your existing categories. Pick one to use, or leave blank.
+          Check where each Axio category goes. Tap one to change it or to pick a sub-category.
         </Text>
 
         <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 16 }} showsVerticalScrollIndicator={false}>
-          {plan.unmappedCategoryNames.map((rawName) => (
-            <View key={rawName} className="mb-4">
-              <Text className="mb-2 font-inter-semibold text-body-sm text-on-surface">{rawName}</Text>
-              <View className="flex-row flex-wrap gap-2">
-                <TouchableOpacity
-                  onPress={() => setCategoryOverrides((prev) => ({ ...prev, [rawName]: null }))}
-                  className={`rounded-lg border px-3 py-2 ${
-                    (categoryOverrides[rawName] ?? null) === null ? 'border-primary bg-primary/10' : 'border-outline-variant'
-                  }`}
-                >
-                  <Text className="font-inter text-caption text-on-surface">Leave blank</Text>
-                </TouchableOpacity>
-                {categories.filter((c) => !c.hidden).map((cat) => (
+          {categoryCounts.map(([rawName, count]) => {
+            const choice = categoryOverrides[rawName] ?? {
+              categoryId: resolveCategoryId(rawName, categories),
+              subcategoryId: null,
+            };
+            return (
+              <View key={rawName} className="mb-4">
+                <Text className="mb-2 font-inter-semibold text-body-sm text-on-surface">
+                  {rawName} · {count}
+                </Text>
+                <View className="flex-row items-center gap-2">
                   <TouchableOpacity
-                    key={cat.id}
-                    onPress={() => setCategoryOverrides((prev) => ({ ...prev, [rawName]: cat.id }))}
-                    className={`rounded-lg border px-3 py-2 ${
-                      categoryOverrides[rawName] === cat.id ? 'border-primary bg-primary/10' : 'border-outline-variant'
-                    }`}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Category for ${rawName}: ${categoryLabel(choice)}`}
+                    onPress={() => navigation.navigate('CategoryPicker', { returnTo: 'AxioImport', pickKey: rawName })}
+                    className="flex-1 flex-row items-center justify-between rounded-lg border border-outline-variant px-3 py-3"
                   >
-                    <Text className="font-inter text-caption text-on-surface">
-                      {cat.emoji} {cat.name}
-                    </Text>
+                    <Text className="font-inter text-body-sm text-on-surface">{categoryLabel(choice)}</Text>
+                    <Text className="font-inter text-body-sm text-on-surface-variant">▾</Text>
                   </TouchableOpacity>
-                ))}
+                  {choice.categoryId !== null && (
+                    <TouchableOpacity
+                      accessibilityLabel={`Leave ${rawName} blank`}
+                      hitSlop={8}
+                      onPress={() =>
+                        setCategoryOverrides((prev) => ({ ...prev, [rawName]: { categoryId: null, subcategoryId: null } }))
+                      }
+                    >
+                      <Text className="font-inter text-body-md text-on-surface-variant px-1">✕</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
               </View>
-            </View>
-          ))}
+            );
+          })}
         </ScrollView>
         <TouchableOpacity onPress={() => setStep('preview')} className="mt-2 rounded-2xl bg-primary px-6 py-3">
           <Text className="text-center font-inter-semibold text-body-sm text-on-primary">Continue</Text>
