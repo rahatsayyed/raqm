@@ -84,7 +84,8 @@ export function LocationMap({ lat, lng }: { lat: number; lng: number }) {
         {tiles.map((t) => (
           <Image
             key={t.key}
-            source={{ uri: t.uri, headers: TILE_HEADERS }}
+            // Android sends headers only when source is an array
+            source={[{ uri: t.uri, headers: TILE_HEADERS }]}
             style={{ position: "absolute", left: t.left, top: t.top, width: TILE, height: TILE }}
           />
         ))}
