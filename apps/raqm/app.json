@@ -11,7 +11,7 @@
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png",
-        "backgroundColor": "#0e1512"
+        "backgroundColor": "#1F4A3B"
       },
       "package": "com.raqm.money",
       "predictiveBackGestureEnabled": false,
@@ -51,7 +51,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#0e1512",
+          "backgroundColor": "#1F4A3B",
           "image": "./assets/splash-icon.png",
           "resizeMode": "contain"
         }
@@ -60,8 +60,8 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/android-icon-monochrome.png",
-          "color": "#75daa8",
+          "icon": "./assets/notification-icon.png",
+          "color": "#1F4A3B",
           "defaultChannel": "raqm-tx"
         }
       ],

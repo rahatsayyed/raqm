@@ -2,7 +2,6 @@ import React from 'react';
 import { View, Text } from 'react-native';
 import { RaqmLogo } from './RaqmLogo';
 import { PrimaryButton } from './PrimaryButton';
-import { Colors } from '../theme';
 
 interface Props {
   /** Re-runs the OS auth prompt. The parent owns the auth call and the locked state. */
@@ -21,7 +20,7 @@ interface Props {
 export function LockScreen({ onUnlock, busy }: Props) {
   return (
     <View className="flex-1 bg-background items-center justify-center px-container-margin">
-      <RaqmLogo size={72} variant="mono" color={Colors.primary} />
+      <RaqmLogo size={72} />
       <Text className="font-inter-bold text-headline-sm text-on-surface mt-lg">Unlock Raqm</Text>
       <Text className="font-inter text-body-standard text-on-surface-variant text-center mt-sm">
         Your transactions are locked. Use your fingerprint, PIN or pattern to continue.
