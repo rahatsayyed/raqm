@@ -15,6 +15,7 @@ import {
   TouchableOpacity,
   PermissionsAndroid,
   Alert,
+  useColorScheme,
 } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -58,12 +59,15 @@ import { resolveDisplayIncome } from "../../utils/displayIncome";
 import { spendForecast, USUAL_PERIODS, type SpendForecast } from "../../utils/forecast";
 import { MaskedValue, MASK_TEXT } from "../../components/MaskedValue";
 import { useHiddenBalanceStore } from "../../store/hiddenBalanceStore";
+import { TuneIcon, SearchIcon } from "../../components/TabIcon";
 import { TopHeader } from "../../components/TopHeader";
+import { useStatusStripStore } from "../../store/statusStripStore";
+import { Colors as ThemeColors } from "../../theme";
 import {
-  HeroMetric,
+  HomeHero,
+  HomeTransactionRow,
   AdvisorCard,
   SectionHeader,
-  TransactionRow,
   BalanceMismatchStack,
   NeedsAttentionCard,
   ObligationCard,
@@ -92,13 +96,11 @@ function isCredit(type: TransactionType): boolean {
   return type === TransactionType.INCOME || type === TransactionType.CREDIT;
 }
 
-/** "Friday, 24 October" */
-function todayLine(): string {
-  return new Date().toLocaleDateString("en-IN", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
+function dayTitle(ts: number): string {
+  const day = new Date(ts).toDateString();
+  if (day === new Date().toDateString()) return "Today";
+  if (day === new Date(Date.now() - DAY_MS).toDateString()) return "Yesterday";
+  return shortDate(ts);
 }
 
 function shortDate(ts: number): string {
@@ -149,6 +151,7 @@ interface HomeMetrics {
   perDaySafeToSpend: number | null;
   plannedMonthlyExpense: number | null;
   budgetRemaining: number;
+  budgetTotal: number | null;
   upcomingBillsSum: number;
 }
 
@@ -166,6 +169,7 @@ const EMPTY_METRICS: HomeMetrics = {
   perDaySafeToSpend: null,
   plannedMonthlyExpense: null,
   budgetRemaining: 0,
+  budgetTotal: null,
   upcomingBillsSum: 0,
 };
 
@@ -472,6 +476,9 @@ export function DashboardScreen() {
       const plannedMonthlyExpense =
         plannedStr && Number(plannedStr) > 0 ? Number(plannedStr) : null;
 
+      const budgetTotal =
+        plannedMonthlyExpense ?? (statuses.length > 0 ? statuses.reduce((sum, s) => sum + s.limit, 0) : null);
+
       const safeToSpend =
         plannedMonthlyExpense != null
           ? plannedMonthlyExpense - monthSpent - upcomingBillsSum
@@ -500,6 +507,7 @@ export function DashboardScreen() {
           perDaySafeToSpend,
           plannedMonthlyExpense,
           budgetRemaining,
+          budgetTotal,
           upcomingBillsSum,
         });
       }
@@ -586,8 +594,34 @@ export function DashboardScreen() {
       txs
         .filter((t) => t.type !== TransactionType.BALANCE_UPDATE)
         .sort((a, b) => b.timestamp - a.timestamp)
-        .slice(0, 4),
+        .slice(0, 5),
     [txs],
+  );
+
+  const recentGroups = useMemo(() => {
+    const groups: { title: string; rows: TxRecord[] }[] = [];
+    for (const tx of recent) {
+      const title = dayTitle(tx.timestamp);
+      const last = groups[groups.length - 1];
+      if (last?.title === title) last.rows.push(tx);
+      else groups.push({ title, rows: [tx] });
+    }
+    return groups;
+  }, [recent]);
+
+  const openTx = useCallback(
+    (id: number) => navigation.navigate("TransactionDetail", { transactionId: id }),
+    [navigation],
+  );
+
+  const dark = useColorScheme() === "dark";
+  useFocusEffect(
+    useCallback(() => {
+      useStatusStripStore.setState({
+        strip: { color: dark ? ThemeColors.homeBgDark : ThemeColors.homeBg, icons: dark ? "light" : "dark" },
+      });
+      return () => useStatusStripStore.setState({ strip: null });
+    }, [dark]),
   );
 
   // Needs attention: a gap between the bank-reported balance and what our transaction
@@ -622,8 +656,6 @@ export function DashboardScreen() {
     [accounts, investments, currency],
   );
   const hideBankText = useHiddenBalanceStore((s) => s.hidden.bank_balance || !s.hydrated);
-  const netIsNegative = overByPrefix(metrics.net) !== "";
-  const overSafeToSpend = overByPrefix(metrics.safeToSpend ?? 0) !== "";
 
   // The advisor sentence interpolates the month-spend figure into prose, so it
   // can't host a MaskedValue — substitute the mask text at the string level
@@ -747,152 +779,94 @@ export function DashboardScreen() {
       </Modal>
 
       <ScrollView
-        className="flex-1 bg-brand-canvas"
-        contentContainerClassName="pb-[120px]"
+        className="flex-1 bg-home-bg dark:bg-home-bg-dark"
+        contentContainerClassName="grow"
         showsVerticalScrollIndicator={false}
       >
         <TopHeader
-          light
+          light={!dark}
           onNotificationPress={() => navigation.navigate("DuesReminders")}
         />
 
-        {/* Hero: net this month, over a soft radial glow */}
-        <HeroMetric
-          label="NET THIS MONTH"
-          value={
-            <MaskedValue
-              kind="net"
-              value={metrics.net}
-              currency={currency}
-              prefix={overByPrefix(metrics.net)}
-              className={`font-mono-medium text-metric-hero ${
-                netIsNegative ? "text-error-muted" : "text-brand-ink"
-              }`}
-            />
-          }
-          valueColorClassName={
-            netIsNegative ? "text-error-muted" : "text-brand-ink"
-          }
-          sublabel={todayLine()}
-          stats={[
-            {
-              label: "Debit",
-              value: (
-                <MaskedValue
-                  kind="expense"
-                  value={metrics.monthSpent}
-                  currency={currency}
-                  className="font-mono-medium text-body-standard text-brand-ink"
-                />
-              ),
-              direction: "up",
-            },
-            {
-              label: metrics.incomeIsLastMonth ? "Last month's income" : "Credit",
-              value: (
-                <MaskedValue
-                  kind="income"
-                  value={metrics.income}
-                  currency={currency}
-                  className="font-mono-medium text-body-standard text-brand-ink"
-                />
-              ),
-              direction: "down",
-            },
-          ]}
-        />
-
-        {/* Personal advisor */}
-        <UnconvertedNote from={monthBounds?.from} to={monthBounds?.to} />
-
-        <AdvisorCard
+        <HomeHero
+          spent={metrics.monthSpent}
+          currency={currency}
           insight={advisorLine}
-          footnote={
-            txs.length > 0 ? `Based on ${txs.length} transactions` : undefined
+          budgetTotal={metrics.budgetTotal}
+          safeToSpend={metrics.safeToSpend}
+          perDay={metrics.perDaySafeToSpend}
+          onSetBudgetPress={() => navigation.navigate("Budgets")}
+          onSafeToSpendPress={() =>
+            Alert.alert(
+              "Safe to spend",
+              metrics.plannedMonthlyExpense != null
+                ? `Planned this month: ${formatAmount(metrics.plannedMonthlyExpense, currency)}\n` +
+                  `Spent so far: ${formatAmount(metrics.monthSpent, currency)}\n` +
+                  `Bills due in 7 days: ${formatAmount(metrics.upcomingBillsSum, currency)}`
+                : `Budget remaining: ${formatAmount(metrics.budgetRemaining, currency)}\n` +
+                  `Bills due in 7 days: ${formatAmount(metrics.upcomingBillsSum, currency)}`,
+            )
           }
         />
+
+        <View className="grow rounded-t-[32px] bg-home-sheet dark:bg-home-sheet-dark pt-lg pb-[120px]">
+        <UnconvertedNote from={monthBounds?.from} to={monthBounds?.to} className="px-lg" />
+
+        {/* Recent activity */}
+        <View className="mx-md mb-xl">
+          {(recentGroups.length > 0 ? recentGroups : [{ title: "Today", rows: [] }]).map((group, groupIndex) => (
+            <View key={group.title} className="mb-md">
+              <View className="flex-row items-center justify-between px-sm mb-sm min-h-[48px]">
+                <Text className="font-inter-medium text-title-lg text-home-ink dark:text-white">{group.title} Transactions</Text>
+                {groupIndex === 0 && (
+                  <View className="flex-row gap-md">
+                    <TouchableOpacity
+                      accessibilityLabel="Filter transactions"
+                      className="size-12 rounded-xl items-center justify-center bg-home-bg dark:bg-home-button-dark"
+                      onPress={() => navigation.navigate("Transactions", { focusSearch: true })}
+                    >
+                      <TuneIcon color={ThemeColors.brandInk} size={22} />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      accessibilityLabel="View all transactions"
+                      className="size-12 rounded-xl items-center justify-center bg-home-bg dark:bg-home-button-dark"
+                      onPress={() => navigation.navigate("Transactions", undefined)}
+                    >
+                      <SearchIcon color={ThemeColors.brandInk} size={22} />
+                    </TouchableOpacity>
+                  </View>
+                )}
+              </View>
+              {group.rows.length === 0 ? (
+                <Text className="font-inter text-supporting-text text-home-muted dark:text-white/80 px-sm">
+                  We're still learning your financial patterns.
+                </Text>
+              ) : (
+                <View className="rounded-2xl bg-white/30 dark:bg-transparent">
+                  {group.rows.map((tx, i) => (
+                    <HomeTransactionRow
+                      key={tx.id}
+                      id={tx.id}
+                      merchant={tx.merchantDisplay || accountLabel(tx.bankName, tx.accountLast4, accountLabels)}
+                      categoryName={categoryName(tx.categoryId)}
+                      subtitle={`${shortDate(tx.timestamp)} · ${shortTime(tx.timestamp)}`}
+                      amount={tx.amount}
+                      currency={tx.currency}
+                      isDebit={isDebit(tx.type)}
+                      excluded={!countsTowardTotals(tx)}
+                      divider={i < group.rows.length - 1}
+                      onPress={openTx}
+                    />
+                  ))}
+                </View>
+              )}
+            </View>
+          ))}
+        </View>
 
         {forecastText && (
           <AdvisorCard label="FORECAST" insight={forecastText.line} footnote={forecastText.footnote} />
         )}
-
-        {/* Safe to spend — a top-level monthly plan (if set in Budgets) minus month spend,
-          else the sum across per-category budgets — either way minus bills due in the next
-          7 days. Hidden when neither a plan nor any budget exists, since 0 would misleadingly
-          read as "nothing left". Tap shows what it netted against, so it never becomes an
-          untraceable black-box number. */}
-        {metrics.safeToSpend !== null && (
-          <TouchableOpacity
-            activeOpacity={0.7}
-            className="mx-[24px] mb-[32px] items-start bg-brand-surface rounded-[24px] border border-brand-line px-[24px] py-[24px]"
-            onPress={() =>
-              Alert.alert(
-                "Safe to spend",
-                metrics.plannedMonthlyExpense != null
-                  ? `Planned this month: ${formatAmount(metrics.plannedMonthlyExpense, currency)}\n` +
-                    `Spent so far: ${formatAmount(metrics.monthSpent, currency)}\n` +
-                    `Bills due in 7 days: ${formatAmount(metrics.upcomingBillsSum, currency)}`
-                  : `Budget remaining: ${formatAmount(metrics.budgetRemaining, currency)}\n` +
-                    `Bills due in 7 days: ${formatAmount(metrics.upcomingBillsSum, currency)}`,
-              )
-            }
-          >
-            <Text className="font-inter-semibold text-label-caps text-brand-subtle mb-[4px]">
-              SAFE TO SPEND
-            </Text>
-            <MaskedValue
-              kind="net"
-              value={metrics.safeToSpend}
-              currency={currency}
-              prefix={overByPrefix(metrics.safeToSpend)}
-              className={`font-mono-medium text-metric-hero ${
-                overSafeToSpend ? "text-error-muted" : "text-brand-ink"
-              }`}
-            />
-            {metrics.perDaySafeToSpend !== null && !overSafeToSpend && (
-              <View className="flex-row items-baseline mt-[4px]">
-                <MaskedValue
-                  kind="net"
-                  value={metrics.perDaySafeToSpend}
-                  currency={currency}
-                  className="font-mono text-supporting-text text-brand-muted"
-                />
-                <Text className="font-inter text-supporting-text text-brand-muted"> /day</Text>
-              </View>
-            )}
-          </TouchableOpacity>
-        )}
-
-        {/* Recent activity */}
-        <View className="mx-[24px] mb-[32px]">
-          <SectionHeader light
-            title="RECENT ACTIVITY"
-            onPress={() => navigation.navigate("Transactions", undefined)}
-          />
-          {recent.length === 0 ? (
-            <Text className="font-inter text-supporting-text text-brand-muted">
-              We're still learning your financial patterns.
-            </Text>
-          ) : (
-            recent.map((tx) => (
-              <TransactionRow light
-                key={tx.id}
-                merchant={tx.merchantDisplay || accountLabel(tx.bankName, tx.accountLast4, accountLabels)}
-                categoryName={categoryName(tx.categoryId)}
-                dateLabel={shortDate(tx.timestamp)}
-                timeLabel={shortTime(tx.timestamp)}
-                amountLabel={formatAmount(tx.amount, tx.currency)}
-                isDebit={isDebit(tx.type)}
-                excluded={!countsTowardTotals(tx)}
-                onPress={() =>
-                  navigation.navigate("TransactionDetail", {
-                    transactionId: tx.id,
-                  })
-                }
-              />
-            ))
-          )}
-        </View>
 
         {suggestionCount > 0 && (
           <NeedsAttentionCard
@@ -924,7 +898,7 @@ export function DashboardScreen() {
         {/* Dues & Reminders — detected recurring charges + manually-added reminders. Always shown
           (not just when data exists) since the header is how a user opens the screen to add one. */}
         <View className="mx-[24px] mb-[32px]">
-          <SectionHeader light
+          <SectionHeader light={!dark}
             title="DUES & REMINDERS"
             onPress={() => navigation.navigate("DuesReminders")}
           />
@@ -932,9 +906,9 @@ export function DashboardScreen() {
             <TouchableOpacity
               onPress={() => navigation.navigate("DuesReminders")}
               activeOpacity={0.7}
-              className="border border-dashed border-brand-line rounded-md py-xl px-lg items-center justify-center min-h-[150px]"
+              className="border border-dashed border-brand-line dark:border-home-line-dark rounded-md py-xl px-lg items-center justify-center min-h-[150px]"
             >
-              <Text className="font-inter text-body-sm text-brand-subtle text-center">
+              <Text className="font-inter text-body-sm text-brand-subtle dark:text-white/80 text-center">
                 Your dues and reminders are clear.
               </Text>
             </TouchableOpacity>
@@ -945,7 +919,7 @@ export function DashboardScreen() {
               contentContainerClassName="gap-[16px] pr-[24px]"
             >
               {upcoming.map((u) => (
-                <ObligationCard light
+                <ObligationCard light={!dark}
                   key={u.key}
                   dueLabel={upcomingLabel(u.dueTs)}
                   soon={u.dueTs - Date.now() <= 3 * DAY_MS}
@@ -961,12 +935,12 @@ export function DashboardScreen() {
         {accounts.length > 0 && (
           <View className="mb-[32px]">
             <View className="mx-[24px]">
-              <SectionHeader light title="ACCOUNTS" onPress={() => navigation.navigate("ManageAccounts")} />
+              <SectionHeader light={!dark} title="ACCOUNTS" onPress={() => navigation.navigate("ManageAccounts")} />
               <TouchableOpacity
                 className="flex-row items-center gap-[8px] -mt-[8px] mb-[16px]"
                 onPress={() => navigation.navigate("NetWorth")}
               >
-                <Text className="font-inter text-annotation text-brand-muted">
+                <Text className="font-inter text-annotation text-brand-muted dark:text-white/80">
                   Net worth
                 </Text>
                 <MaskedValue
@@ -974,14 +948,14 @@ export function DashboardScreen() {
                   value={netWorth.total}
                   currency={currency}
                   prefix={netWorth.total < 0 ? "−" : ""}
-                  className="font-mono-medium text-body-standard text-brand-ink"
+                  className="font-mono-medium text-body-standard text-brand-ink dark:text-white"
                 />
                 {!hideBankText && netWorth.others.length > 0 && (
-                  <Text className="font-mono text-label-sm text-brand-muted">
+                  <Text className="font-mono text-label-sm text-brand-muted dark:text-white/80">
                     + {netWorth.others.map((o) => formatAmount(o.amount, o.currency)).join(" + ")}
                   </Text>
                 )}
-                <Text className="font-inter text-body-md text-brand-muted">›</Text>
+                <Text className="font-inter text-body-md text-brand-muted dark:text-white/80">›</Text>
               </TouchableOpacity>
             </View>
             <ScrollView
@@ -991,7 +965,7 @@ export function DashboardScreen() {
             >
               {accounts.map((acc) => (
                 <AccountLiquidityCard
-                light
+                light={!dark}
                   key={`${acc.bankName}|${acc.last4 ?? ""}`}
                   bankName={acc.bankName}
                   displayName={accountLabel(acc.bankName, acc.last4, accountLabels)}
@@ -1025,9 +999,7 @@ export function DashboardScreen() {
           </View>
         )}
 
-        <Text className="font-inter text-supporting-text text-brand-subtle italic text-center mt-[24px] px-[32px]">
-          "Wealth is the ability to fully experience life."
-        </Text>
+        </View>
       </ScrollView>
 
       {manualUpdateTarget && (

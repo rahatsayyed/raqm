@@ -21,6 +21,22 @@ module.exports = {
         'brand-amber': '#FFB448',
         'brand-error': '#B4483A',
 
+        // Home screen, light and *-dark pairs
+        'home-bg': '#F9F9F9',
+        'home-bg-dark': '#031A12',
+        'home-sheet': '#DFF3EA',
+        'home-sheet-dark': '#004530',
+        'home-ink': '#0A0A0A',
+        'home-muted': '#3F4542',
+        'home-accent': '#0E7A0E',
+        'home-accent-dark': '#12804F',
+        'home-tick': '#FF9F1C',
+        'home-tick-dark': '#FFD21F',
+        'home-line': '#D3E8DE',
+        'home-line-dark': '#2A6450',
+        'home-track': '#DCEBE5',
+        'home-button-dark': '#BFEBD9',
+
         // ── Material Design tokens (dark mode) — mirrors src/theme/colors.ts ──
         primary: '#75daa8',
         'on-primary': '#003823',

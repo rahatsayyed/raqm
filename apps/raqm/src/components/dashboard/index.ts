@@ -1,3 +1,5 @@
+export { HomeHero } from './HomeHero';
+export { HomeTransactionRow } from './HomeTransactionRow';
 export { SectionHeader } from './SectionHeader';
 export { HeroMetric } from './HeroMetric';
 export { AdvisorCard } from './AdvisorCard';

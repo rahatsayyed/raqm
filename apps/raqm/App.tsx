@@ -28,6 +28,8 @@ import { authenticateWithDevice, canUseDeviceAuth, isAppLockEnabled } from './sr
 import { SmsReader } from './src/native/SmsReader';
 import { useHiddenBalanceStore } from './src/store/hiddenBalanceStore';
 import { logEvent } from './src/services/logger';
+import { loadThemeOverride } from './src/services/themeOverride';
+import { useStatusStripStore } from './src/store/statusStripStore';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -44,6 +46,7 @@ if (typeof ErrorUtils !== 'undefined') {
 
 function AppContent({ onLayout }: { onLayout: () => void }) {
   const insets = useSafeAreaInsets();
+  const strip = useStatusStripStore((s) => s.strip);
   // `undefined` = the initial isAppLockEnabled() check hasn't resolved yet, so
   // we must not paint the navigator (that would flash real balances before the
   // lock appears). true = locked, false = unlocked / lock disabled.
@@ -61,6 +64,7 @@ function AppContent({ onLayout }: { onLayout: () => void }) {
 
   useEffect(() => {
     NavigationBar.setStyle('dark');
+    void loadThemeOverride().catch(() => {});
   }, []);
 
   const runUnlock = useCallback(async () => {
@@ -155,8 +159,8 @@ function AppContent({ onLayout }: { onLayout: () => void }) {
   return (
     // Top inset only: the bottom tab bar applies the bottom inset itself —
     // padding here too doubled the gap above the system nav bar.
-    <View style={{ flex: 1, paddingTop: insets.top, backgroundColor: Colors.surface }} onLayout={onLayout}>
-      <StatusBar style="light" />
+    <View style={{ flex: 1, paddingTop: insets.top, backgroundColor: strip?.color ?? Colors.surface }} onLayout={onLayout}>
+      <StatusBar style={strip?.icons ?? 'light'} />
       {/* AppNavigator stays mounted for the app's whole lifetime once started —
           it must never remount on re-lock, since its mount effect re-runs the
           full startup pass (loadTxs, detection jobs, notifications, etc.) and

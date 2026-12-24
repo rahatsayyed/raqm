@@ -10,6 +10,14 @@ export const Colors = {
   brandGreenSoft: '#DCE9E3',
   brandAmber: '#FFB448',
 
+  homeBg: '#F9F9F9',
+  homeBgDark: '#031A12',
+  homeFab: '#FFC44D',
+  homeFabDark: '#FFD666',
+  homeTabActive: '#D5FBDF',
+  homeTabActiveDark: '#BFEBD9',
+  homeTabBarDark: '#02301F',
+
   // ── Material Design tokens (dark mode) ──────────────────────────────────
   primary: '#75daa8',
   onPrimary: '#003823',
