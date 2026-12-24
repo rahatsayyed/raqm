@@ -5,6 +5,7 @@ import { OnboardingNavigator } from './OnboardingNavigator';
 import { MainNavigator } from './MainNavigator';
 import { useAppStore } from '../store/appStore';
 import { useTxStore } from '../store/txStore';
+import { useStartupStore } from '../store/startupStore';
 import { runDetectionJobs, matchSplitPayments } from '../services/txIntelligence';
 import { checkAndSendReminders } from '../services/splitReminders';
 import { checkSubscriptionNudges, checkPriceChanges } from '../services/subscriptionNudges';
@@ -122,6 +123,13 @@ export function AppNavigator() {
       unsub();
     };
   }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    const startup = useStartupStore.getState();
+    startup.markReady();
+    if (!isOnboardingComplete || launchDeepLink) startup.markDashboardReady();
+  }, [ready, isOnboardingComplete, launchDeepLink]);
 
   useEffect(() => {
     // Clear after MainNavigator's first render so initialParams never merge into later navigates.

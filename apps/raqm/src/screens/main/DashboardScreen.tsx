@@ -18,6 +18,7 @@ import {
   useColorScheme,
 } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import { useStartupStore } from "../../store/startupStore";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Colors, Spacing, Radius } from "../../theme";
 import { accountLabel } from "../../utils/accountLabel";
@@ -60,6 +61,7 @@ import { spendForecast, USUAL_PERIODS, type SpendForecast } from "../../utils/fo
 import { MaskedValue, MASK_TEXT } from "../../components/MaskedValue";
 import { useHiddenBalanceStore } from "../../store/hiddenBalanceStore";
 import { TuneIcon, SearchIcon } from "../../components/TabIcon";
+import { cn } from "../../utils/cn";
 import { TopHeader } from "../../components/TopHeader";
 import { useStatusStripStore } from "../../store/statusStripStore";
 import { Colors as ThemeColors } from "../../theme";
@@ -83,6 +85,7 @@ import { investmentValues, sumByCurrency } from '../../services/netWorthMath';
 
 const GROCERY_KEYWORDS = /grocer|bigbasket|blinkit|zepto|dmart|instamart/i;
 const DAY_MS = 24 * 60 * 60 * 1000;
+const DRAWER_ROWS = 30;
 
 function isDebit(type: TransactionType): boolean {
   return (
@@ -153,6 +156,7 @@ interface HomeMetrics {
   budgetRemaining: number;
   budgetTotal: number | null;
   upcomingBillsSum: number;
+  budgetsLoaded: boolean;
 }
 
 const EMPTY_METRICS: HomeMetrics = {
@@ -171,6 +175,7 @@ const EMPTY_METRICS: HomeMetrics = {
   budgetRemaining: 0,
   budgetTotal: null,
   upcomingBillsSum: 0,
+  budgetsLoaded: false,
 };
 
 /** Refund-netted expense sum over a window (same math as the rest of the app). */
@@ -447,6 +452,11 @@ export function DashboardScreen() {
         }
       }
 
+      // Core spend numbers first so the hero doesn't wait on the budget and FX lookups below.
+      if (!cancelled) {
+        setMetrics((prev) => ({ ...prev, net, income, incomeIsLastMonth, monthSpent, spentToday, vsAvgPct, forecast, vsLastMonthPct, topCategoryName }));
+      }
+
       // Safe to spend = what's left against a top-level monthly plan (if the user set one
       // in Budgets), else the sum across per-category budgets — either way minus bills due
       // in the next 7 days. Traceable on tap (see the alert below) rather than PocketGuard's
@@ -509,7 +519,9 @@ export function DashboardScreen() {
           budgetRemaining,
           budgetTotal,
           upcomingBillsSum,
+          budgetsLoaded: true,
         });
+        useStartupStore.getState().markDashboardReady();
       }
     })();
     return () => {
@@ -594,7 +606,7 @@ export function DashboardScreen() {
       txs
         .filter((t) => t.type !== TransactionType.BALANCE_UPDATE)
         .sort((a, b) => b.timestamp - a.timestamp)
-        .slice(0, 5),
+        .slice(0, DRAWER_ROWS),
     [txs],
   );
 
@@ -609,12 +621,17 @@ export function DashboardScreen() {
     return groups;
   }, [recent]);
 
+  const drawerGroups = recentGroups.length > 0 ? recentGroups : [{ title: "Today", rows: [] as TxRecord[] }];
+
   const openTx = useCallback(
     (id: number) => navigation.navigate("TransactionDetail", { transactionId: id }),
     [navigation],
   );
 
   const dark = useColorScheme() === "dark";
+  // Drawer snaps between resting under the hero and covering the screen.
+  const [heroHeight, setHeroHeight] = useState(0);
+  const [viewHeight, setViewHeight] = useState(0);
   useFocusEffect(
     useCallback(() => {
       useStatusStripStore.setState({
@@ -781,8 +798,14 @@ export function DashboardScreen() {
       <ScrollView
         className="flex-1 bg-home-bg dark:bg-home-bg-dark"
         contentContainerClassName="grow"
+        contentContainerStyle={{ minHeight: viewHeight + heroHeight }}
         showsVerticalScrollIndicator={false}
+        onLayout={(e) => setViewHeight(e.nativeEvent.layout.height)}
+        stickyHeaderIndices={drawerGroups.map((_, i) => 1 + i * 2)}
+        snapToOffsets={heroHeight ? [heroHeight] : undefined}
+        snapToEnd={false}
       >
+        <View onLayout={(e) => setHeroHeight(e.nativeEvent.layout.height)}>
         <TopHeader
           light={!dark}
           onNotificationPress={() => navigation.navigate("DuesReminders")}
@@ -795,6 +818,7 @@ export function DashboardScreen() {
           budgetTotal={metrics.budgetTotal}
           safeToSpend={metrics.safeToSpend}
           perDay={metrics.perDaySafeToSpend}
+          budgetsLoaded={metrics.budgetsLoaded}
           onSetBudgetPress={() => navigation.navigate("Budgets")}
           onSafeToSpendPress={() =>
             Alert.alert(
@@ -809,60 +833,64 @@ export function DashboardScreen() {
           }
         />
 
-        <View className="grow rounded-t-[32px] bg-home-sheet dark:bg-home-sheet-dark pt-lg pb-[120px]">
-        <UnconvertedNote from={monthBounds?.from} to={monthBounds?.to} className="px-lg" />
-
-        {/* Recent activity */}
-        <View className="mx-md mb-xl">
-          {(recentGroups.length > 0 ? recentGroups : [{ title: "Today", rows: [] }]).map((group, groupIndex) => (
-            <View key={group.title} className="mb-md">
-              <View className="flex-row items-center justify-between px-sm mb-sm min-h-[48px]">
-                <Text className="font-inter-medium text-title-lg text-home-ink dark:text-white">{group.title} Transactions</Text>
-                {groupIndex === 0 && (
-                  <View className="flex-row gap-md">
-                    <TouchableOpacity
-                      accessibilityLabel="Filter transactions"
-                      className="size-12 rounded-xl items-center justify-center bg-home-bg dark:bg-home-button-dark"
-                      onPress={() => navigation.navigate("Transactions", { focusSearch: true })}
-                    >
-                      <TuneIcon color={ThemeColors.brandInk} size={22} />
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      accessibilityLabel="View all transactions"
-                      className="size-12 rounded-xl items-center justify-center bg-home-bg dark:bg-home-button-dark"
-                      onPress={() => navigation.navigate("Transactions", undefined)}
-                    >
-                      <SearchIcon color={ThemeColors.brandInk} size={22} />
-                    </TouchableOpacity>
-                  </View>
-                )}
-              </View>
-              {group.rows.length === 0 ? (
-                <Text className="font-inter text-supporting-text text-home-muted dark:text-white/80 px-sm">
-                  We're still learning your financial patterns.
-                </Text>
-              ) : (
-                <View className="rounded-2xl bg-white/30 dark:bg-transparent">
-                  {group.rows.map((tx, i) => (
-                    <HomeTransactionRow
-                      key={tx.id}
-                      id={tx.id}
-                      merchant={tx.merchantDisplay || accountLabel(tx.bankName, tx.accountLast4, accountLabels)}
-                      categoryName={categoryName(tx.categoryId)}
-                      subtitle={`${shortDate(tx.timestamp)} · ${shortTime(tx.timestamp)}`}
-                      amount={tx.amount}
-                      currency={tx.currency}
-                      isDebit={isDebit(tx.type)}
-                      excluded={!countsTowardTotals(tx)}
-                      divider={i < group.rows.length - 1}
-                      onPress={openTx}
-                    />
-                  ))}
-                </View>
-              )}
-            </View>
-          ))}
         </View>
+
+        {drawerGroups.flatMap((group, groupIndex) => [
+          <View key={`title-${group.title}`} className="bg-home-bg dark:bg-home-bg-dark">
+            <View
+              className={cn(
+                "flex-row items-center justify-between px-lg pb-sm min-h-[72px] bg-home-sheet dark:bg-home-sheet-dark",
+                groupIndex === 0 ? "rounded-t-[32px] pt-lg" : "pt-sm",
+              )}
+            >
+              <Text className="font-inter-medium text-title-lg text-home-ink dark:text-white">{group.title} Transactions</Text>
+              <View className="flex-row gap-md">
+                <TouchableOpacity
+                  accessibilityLabel="Filter transactions"
+                  className="size-12 rounded-xl items-center justify-center bg-home-bg dark:bg-home-button-dark"
+                  onPress={() => navigation.navigate("Transactions", { focusSearch: true })}
+                >
+                  <TuneIcon color={ThemeColors.brandInk} size={22} />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  accessibilityLabel="View all transactions"
+                  className="size-12 rounded-xl items-center justify-center bg-home-bg dark:bg-home-button-dark"
+                  onPress={() => navigation.navigate("Transactions", undefined)}
+                >
+                  <SearchIcon color={ThemeColors.brandInk} size={22} />
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>,
+          <View key={`rows-${group.title}`} className="px-md pb-md bg-home-sheet dark:bg-home-sheet-dark">
+            {group.rows.length === 0 ? (
+              <Text className="font-inter text-supporting-text text-home-muted dark:text-white/80 px-sm">
+                We're still learning your financial patterns.
+              </Text>
+            ) : (
+              <View className="rounded-2xl bg-white/30 dark:bg-transparent">
+                {group.rows.map((tx, i) => (
+                  <HomeTransactionRow
+                    key={tx.id}
+                    id={tx.id}
+                    merchant={tx.merchantDisplay || accountLabel(tx.bankName, tx.accountLast4, accountLabels)}
+                    categoryName={categoryName(tx.categoryId)}
+                    subtitle={`${shortDate(tx.timestamp)} · ${shortTime(tx.timestamp)}`}
+                    amount={tx.amount}
+                    currency={tx.currency}
+                    isDebit={isDebit(tx.type)}
+                    excluded={!countsTowardTotals(tx)}
+                    divider={i < group.rows.length - 1}
+                    onPress={openTx}
+                  />
+                ))}
+              </View>
+            )}
+          </View>,
+        ])}
+
+        <View className="grow bg-home-sheet dark:bg-home-sheet-dark pt-md pb-[120px]">
+        <UnconvertedNote from={monthBounds?.from} to={monthBounds?.to} className="px-lg" />
 
         {forecastText && (
           <AdvisorCard label="FORECAST" insight={forecastText.line} footnote={forecastText.footnote} />

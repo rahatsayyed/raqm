@@ -24,12 +24,14 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { AppNavigator } from './src/navigation/AppNavigator';
 import { Colors } from './src/theme';
 import { LockScreen } from './src/components/LockScreen';
+import { AnimatedSplash } from './src/components/AnimatedSplash';
 import { authenticateWithDevice, canUseDeviceAuth, isAppLockEnabled } from './src/services/auth/appLock';
 import { SmsReader } from './src/native/SmsReader';
 import { useHiddenBalanceStore } from './src/store/hiddenBalanceStore';
 import { logEvent } from './src/services/logger';
 import { loadThemeOverride } from './src/services/themeOverride';
 import { useStatusStripStore } from './src/store/statusStripStore';
+import { useStartupStore } from './src/store/startupStore';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -193,20 +195,33 @@ export default function App() {
     InstrumentSans_600SemiBold,
   });
 
+  const [contentReady, setContentReady] = useState(false);
+  const [splashDone, setSplashDone] = useState(false);
+  const startupReady = useStartupStore((s) => s.ready);
+  const dashboardReady = useStartupStore((s) => s.dashboardReady);
+  const [dashboardWaitOver, setDashboardWaitOver] = useState(false);
+
+  useEffect(() => {
+    if (!startupReady) return;
+    const timer = setTimeout(() => setDashboardWaitOver(true), 2500);
+    return () => clearTimeout(timer);
+  }, [startupReady]);
+
   useInAppUpdate();
 
-  const onLayoutRootView = useCallback(async () => {
-    if (fontsLoaded || fontError) {
-      await SplashScreen.hideAsync();
-    }
-  }, [fontsLoaded, fontError]);
+  const hideNativeSplash = useCallback(() => {
+    void SplashScreen.hideAsync();
+  }, []);
+  const onContentLayout = useCallback(() => setContentReady(true), []);
+  const onSplashDone = useCallback(() => setSplashDone(true), []);
 
   if (!fontsLoaded && !fontError) return null;
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <AppContent onLayout={onLayoutRootView} />
+        <AppContent onLayout={onContentLayout} />
+        {splashDone ? null : <AnimatedSplash ready={contentReady && startupReady && (dashboardReady || dashboardWaitOver)} onShown={hideNativeSplash} onDone={onSplashDone} />}
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
