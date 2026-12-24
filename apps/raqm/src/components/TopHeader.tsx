@@ -10,10 +10,11 @@ interface TopHeaderProps {
   onSearchPress?: () => void;
   onNotificationPress?: () => void;
   light?: boolean;
+  notificationCount?: number;
 }
 
 /** Shared top bar for all 4 main tabs: avatar (→ More) + username, search/notification icons. */
-export function TopHeader({ onSearchPress, onNotificationPress, light = false }: TopHeaderProps) {
+export function TopHeader({ onSearchPress, onNotificationPress, light = false, notificationCount = 0 }: TopHeaderProps) {
   const { userName } = useAppStore();
   const navigation = useNavigation();
 
@@ -43,6 +44,11 @@ export function TopHeader({ onSearchPress, onNotificationPress, light = false }:
         {onNotificationPress && (
           <TouchableOpacity hitSlop={8} onPress={onNotificationPress}>
             <NotificationIcon color={light ? Colors.brandMuted : Colors.onSurfaceVariant} size={22} />
+            {notificationCount > 0 && (
+              <View className="absolute -top-[6px] -right-[6px] min-w-[16px] h-[16px] px-[3px] rounded-full bg-brand-error items-center justify-center">
+                <Text className="font-inter-semibold text-[10px] leading-[12px] text-white">{notificationCount > 9 ? '9+' : notificationCount}</Text>
+              </View>
+            )}
           </TouchableOpacity>
         )}
       </View>

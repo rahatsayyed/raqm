@@ -6,11 +6,12 @@ import { useFocusEffect, useRoute, type RouteProp } from '@react-navigation/nati
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 import type { MainStackParamList } from '../../navigation/types';
-import { getCategories, getSetting, mergeTxs, groupTxs, type Category, type TxRecord } from '../../db/database';
+import { getCategories, getSetting, type Category, type TxRecord } from '../../db/database';
 import { getMonthBounds } from '../../utils/period';
 import { MonthSwitcher } from '../../components/MonthSwitcher';
 import { TransactionType } from '@rahatsayyed/bank-sms-parser';
 import { FilterSheet, type FilterOption } from '../../components/FilterSheet';
+import { TxSelectionActions } from '../../components/TxSelectionActions';
 import { filterLedger, hasFilters, NO_FILTERS, UNCATEGORIZED_FILTER, type LedgerFilters } from '../../services/ledgerFilter';
 import { cn } from '../../utils/cn';
 import { countsTowardTotals } from '../../services/txIntelligence';
@@ -110,9 +111,6 @@ export function TransactionsScreen() {
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [expandedGroups, setExpandedGroups] = useState<Set<number>>(new Set());
-  const [modal, setModal] = useState<null | 'merge' | 'group'>(null);
-  const [modalName, setModalName] = useState('');
-  const [modalError, setModalError] = useState<string | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [monthStartDay, setMonthStartDay] = useState(1);
   const [refDate, setRefDate] = useState(() => new Date());
@@ -326,43 +324,6 @@ export function TransactionsScreen() {
     setSelected(new Set());
   }
 
-  // In-flight guard: a double-tap on Confirm used to run mergeTxs twice, producing
-  // two merged rows (the second call re-merged the already-soft-deleted originals).
-  const [modalBusy, setModalBusy] = useState(false);
-
-  async function confirmMerge() {
-    if (!modalName.trim() || selected.size < 2 || modalBusy) return;
-    setModalBusy(true);
-    setModalError(null);
-    try {
-      await mergeTxs(Array.from(selected), modalName.trim());
-      await refresh();
-      setModal(null);
-      setModalName('');
-      exitSelectMode();
-    } catch (e) {
-      setModalError(e instanceof Error ? e.message : 'Could not merge transactions');
-    } finally {
-      setModalBusy(false);
-    }
-  }
-
-  async function confirmGroup() {
-    if (!modalName.trim() || selected.size < 2 || modalBusy) return;
-    setModalBusy(true);
-    try {
-      await groupTxs(Array.from(selected), modalName.trim());
-      await refresh();
-      setModal(null);
-      setModalName('');
-      exitSelectMode();
-    } catch (e) {
-      setModalError(e instanceof Error ? e.message : 'Could not group transactions');
-    } finally {
-      setModalBusy(false);
-    }
-  }
-
   const renderItem = useCallback(({ item }: { item: ListItem }) => {
     if (item.kind === 'header') {
       return (
@@ -553,13 +514,8 @@ export function TransactionsScreen() {
       />
 
       {selectMode && selected.size >= 2 && (
-        <View className="absolute left-0 right-0 bottom-0 flex-row gap-[8px] bg-brand-surface border-t border-brand-line p-[16px]">
-          <TouchableOpacity className="flex-1 bg-brand-green rounded-[12px] py-[8px] items-center" onPress={() => { setModalError(null); setModal('merge'); }}>
-            <Text className="font-inter-medium text-body-standard text-white">Merge ({selected.size})</Text>
-          </TouchableOpacity>
-          <TouchableOpacity className="flex-1 bg-brand-green rounded-[12px] py-[8px] items-center" onPress={() => { setModalError(null); setModal('group'); }}>
-            <Text className="font-inter-medium text-body-standard text-white">Group ({selected.size})</Text>
-          </TouchableOpacity>
+        <View className="absolute left-0 right-0 bottom-0 bg-brand-surface border-t border-brand-line p-[16px]">
+          <TxSelectionActions selected={selected} onDone={exitSelectMode} />
         </View>
       )}
 
@@ -599,28 +555,6 @@ export function TransactionsScreen() {
         onClose={() => setFilterSheet(null)}
       />
 
-      <Modal visible={modal !== null} transparent animationType="fade" onRequestClose={() => { setModal(null); setModalError(null); }}>
-        <Pressable className="flex-1 bg-black/50 items-center justify-center" onPress={() => { setModal(null); setModalError(null); }}>
-          <Pressable className="w-[85%] bg-brand-surface rounded-[16px] border border-brand-line p-[24px] gap-[16px]" onPress={e => e.stopPropagation()}>
-            <Text className="font-inter-medium text-insight-reading text-brand-ink">{modal === 'merge' ? 'Merge into' : 'Group name'}</Text>
-            <TextInput
-              className="bg-brand-surface rounded-[12px] border border-brand-line px-[16px] py-[10px] font-inter text-body-standard text-brand-ink"
-              placeholder={modal === 'merge' ? 'Merchant name…' : 'e.g. Goa Trip'}
-              placeholderTextColor={Colors.brandSubtle}
-              value={modalName}
-              onChangeText={setModalName}
-              autoFocus
-            />
-            {modalError && <Text className="font-inter text-supporting-text text-brand-error">{modalError}</Text>}
-            <TouchableOpacity
-              className="bg-brand-green rounded-[12px] py-[8px] items-center"
-              onPress={modal === 'merge' ? confirmMerge : confirmGroup}
-            >
-              <Text className="font-inter-medium text-body-standard text-white">Confirm</Text>
-            </TouchableOpacity>
-          </Pressable>
-        </Pressable>
-      </Modal>
     </View>
   );
 }

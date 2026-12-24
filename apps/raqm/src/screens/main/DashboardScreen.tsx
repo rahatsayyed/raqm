@@ -17,6 +17,11 @@ import {
   Alert,
   useColorScheme,
 } from "react-native";
+import Reanimated, {
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+} from "react-native-reanimated";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useStartupStore } from "../../store/startupStore";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -39,7 +44,6 @@ import {
   getAccounts,
   type Account,
   getDismissedMismatchKeys,
-  dismissMismatchKey,
   getFailedSms,
   getNotificationSuggestions,
   getAccountOrder,
@@ -60,22 +64,20 @@ import { resolveDisplayIncome } from "../../utils/displayIncome";
 import { spendForecast, USUAL_PERIODS, type SpendForecast } from "../../utils/forecast";
 import { MaskedValue, MASK_TEXT } from "../../components/MaskedValue";
 import { useHiddenBalanceStore } from "../../store/hiddenBalanceStore";
-import { TuneIcon, SearchIcon } from "../../components/TabIcon";
+import { TuneIcon, SearchThinIcon } from "../../components/TabIcon";
 import { cn } from "../../utils/cn";
+import { TxSelectionActions } from "../../components/TxSelectionActions";
+import { useSelectionStore } from "../../store/selectionStore";
 import { TopHeader } from "../../components/TopHeader";
 import { useStatusStripStore } from "../../store/statusStripStore";
 import { Colors as ThemeColors } from "../../theme";
 import {
   HomeHero,
   HomeTransactionRow,
-  AdvisorCard,
   SectionHeader,
-  BalanceMismatchStack,
-  NeedsAttentionCard,
   ObligationCard,
 } from "../../components/dashboard";
 import { AccountLiquidityCard } from "../../components/AccountLiquidityCard";
-import { RefreshAccountSheet } from "../../components/RefreshAccountSheet";
 import { homeCurrency } from '../../utils/homeCurrency';
 import { balanceCurrencies } from '../../services/netWorthMath';
 import { homeValue } from '../../services/fx';
@@ -85,7 +87,17 @@ import { investmentValues, sumByCurrency } from '../../services/netWorthMath';
 
 const GROCERY_KEYWORDS = /grocer|bigbasket|blinkit|zepto|dmart|instamart/i;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const DRAWER_ROWS = 30;
+// Hidden for now
+const SHOW_DUES_AND_ACCOUNTS = false;
+
+type DrawerItem =
+  | { kind: "bar" }
+  | { kind: "day"; title: string }
+  | { kind: "tx"; tx: TxRecord; last: boolean }
+  | { kind: "empty" };
+
+const drawerKey = (item: DrawerItem) =>
+  item.kind === "tx" ? `t${item.tx.id}` : item.kind === "day" ? `d${item.title}` : item.kind;
 
 function isDebit(type: TransactionType): boolean {
   return (
@@ -226,9 +238,7 @@ export function DashboardScreen() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [dismissedMismatchKeys, setDismissedMismatchKeys] = useState<Set<string>>(new Set());
-  const [failedSmsCount, setFailedSmsCount] = useState(0);
-  const [suggestionCount, setSuggestionCount] = useState(0);
-  const [manualUpdateTarget, setManualUpdateTarget] = useState<BalanceMismatch | null>(null);
+  const [smsCount, setSmsCount] = useState(0);
   const groceriesCategoryId = useMemo(
     () => categories.find((c) => c.key === "Groceries")?.id ?? null,
     [categories],
@@ -263,36 +273,9 @@ export function DashboardScreen() {
     useCallback(() => {
       loadReminders();
       getDismissedMismatchKeys().then(setDismissedMismatchKeys);
-      getFailedSms().then((rows) => setFailedSmsCount(rows.length));
-      getNotificationSuggestions().then((rows) => setSuggestionCount(rows.length));
+      Promise.all([getFailedSms(), getNotificationSuggestions()]).then(([a, b]) => setSmsCount(a.length + b.length));
     }, [loadReminders]),
   );
-
-  const handleDismissMismatch = useCallback((mismatch: BalanceMismatch) => {
-    setDismissedMismatchKeys((prev) => {
-      const next = new Set(prev);
-      next.add(mismatch.key);
-      return next;
-    });
-    dismissMismatchKey(mismatch.key);
-  }, []);
-
-  const handleUpdateMismatchBalance = useCallback(async (newBalance: number) => {
-    if (!manualUpdateTarget) return;
-    await useTxStore.getState().add({
-      amount: 0,
-      type: TransactionType.BALANCE_UPDATE,
-      bankName: manualUpdateTarget.bankName,
-      accountLast4: manualUpdateTarget.last4,
-      timestamp: Date.now(),
-      balance: newBalance,
-      currency: manualUpdateTarget.currency,
-      isManual: true,
-    });
-    // A manual correction is a resolution, not just an acknowledgement — the historical
-    // mismatch record won't disappear on its own (it's dated in the past), so dismiss it.
-    handleDismissMismatch(manualUpdateTarget);
-  }, [manualUpdateTarget, handleDismissMismatch]);
 
   // Repair path for installs that predate requesting RECEIVE_SMS explicitly: onboarding
   // used to request only READ_SMS, assuming Android would auto-grant RECEIVE_SMS as a
@@ -605,32 +588,62 @@ export function DashboardScreen() {
     () =>
       txs
         .filter((t) => t.type !== TransactionType.BALANCE_UPDATE)
-        .sort((a, b) => b.timestamp - a.timestamp)
-        .slice(0, DRAWER_ROWS),
-    [txs],
+        .filter((t) => monthBounds && t.timestamp >= monthBounds.from && t.timestamp <= monthBounds.to)
+        .sort((a, b) => b.timestamp - a.timestamp),
+    [txs, monthBounds],
   );
 
-  const recentGroups = useMemo(() => {
-    const groups: { title: string; rows: TxRecord[] }[] = [];
-    for (const tx of recent) {
+  const drawerItems = useMemo<DrawerItem[]>(() => {
+    const out: DrawerItem[] = [{ kind: "bar" }];
+    let day = "";
+    recent.forEach((tx, i) => {
       const title = dayTitle(tx.timestamp);
-      const last = groups[groups.length - 1];
-      if (last?.title === title) last.rows.push(tx);
-      else groups.push({ title, rows: [tx] });
-    }
-    return groups;
+      if (title !== day) {
+        day = title;
+        out.push({ kind: "day", title });
+      }
+      const next = recent[i + 1];
+      out.push({ kind: "tx", tx, last: !next || dayTitle(next.timestamp) !== title });
+    });
+    if (recent.length === 0) out.push({ kind: "empty" });
+    return out;
   }, [recent]);
 
-  const drawerGroups = recentGroups.length > 0 ? recentGroups : [{ title: "Today", rows: [] as TxRecord[] }];
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const selecting = selected.size > 0;
+  const clearSelection = useCallback(() => setSelected(new Set()), []);
+  useEffect(() => {
+    useSelectionStore.setState({ selecting });
+  }, [selecting]);
+  useFocusEffect(useCallback(() => clearSelection, [clearSelection]));
+  const toggle = useCallback((id: number) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }, []);
 
   const openTx = useCallback(
-    (id: number) => navigation.navigate("TransactionDetail", { transactionId: id }),
-    [navigation],
+    (id: number) => {
+      if (selecting) toggle(id);
+      else navigation.navigate("TransactionDetail", { transactionId: id });
+    },
+    [navigation, selecting, toggle],
   );
 
   const dark = useColorScheme() === "dark";
   // Drawer snaps between resting under the hero and covering the screen.
   const [heroHeight, setHeroHeight] = useState(0);
+  // Counter-scrolls the hero so it stays put and the drawer slides over it.
+  const scrollY = useSharedValue(0);
+  const onDrawerScroll = useAnimatedScrollHandler((e) => {
+    scrollY.value = e.contentOffset.y;
+  });
+  const heroStyle = useAnimatedStyle(
+    () => ({ transform: [{ translateY: Math.max(0, Math.min(scrollY.value, heroHeight)) }] }),
+    [heroHeight],
+  );
   const [viewHeight, setViewHeight] = useState(0);
   useFocusEffect(
     useCallback(() => {
@@ -711,6 +724,60 @@ export function DashboardScreen() {
     if (f.dailyToUsual !== null) line += ` Keep to ${money(f.dailyToUsual)} a day to stay at your usual.`;
     return { line, footnote: `Usual: ${money(f.usual)}, the average of your last ${USUAL_PERIODS} periods` };
   }, [metrics.forecast, currency, hideExpenseText]);
+
+  const renderDrawerItem = ({ item }: { item: DrawerItem }) => {
+    if (item.kind === "bar") {
+      return (
+          <View className="bg-home-bg dark:bg-home-bg-dark">
+            <View className="flex-row items-center justify-between px-lg pb-sm min-h-[72px] bg-home-sheet dark:bg-white rounded-t-[32px] pt-lg">
+              <Text className="font-inter-medium text-title-lg text-home-ink">Transactions</Text>
+              <View className="flex-row gap-md">
+                <TouchableOpacity
+                  accessibilityLabel="Filter transactions"
+                  className="size-10 items-center justify-center"
+                  onPress={() => navigation.navigate("Transactions", { focusSearch: true })}
+                >
+                  <TuneIcon color={ThemeColors.brandInk} size={22} />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  accessibilityLabel="View all transactions"
+                  className="size-10 items-center justify-center"
+                  onPress={() => navigation.navigate("Transactions", undefined)}
+                >
+                  <SearchThinIcon color={ThemeColors.brandInk} size={22} />
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+      );
+    }
+    return (
+      <View className="px-md -mt-px pt-px bg-home-sheet dark:bg-white">
+        {item.kind === "day" ? (
+          <Text className="font-inter-medium text-body-md text-home-ink px-sm pt-md pb-sm">{item.title}</Text>
+        ) : item.kind === "empty" ? (
+          <Text className="font-inter text-supporting-text text-home-muted px-sm">
+            No transactions this month yet.
+          </Text>
+        ) : (
+          <HomeTransactionRow
+            id={item.tx.id}
+            merchant={item.tx.merchantDisplay || accountLabel(item.tx.bankName, item.tx.accountLast4, accountLabels)}
+            categoryName={categoryName(item.tx.categoryId)}
+            subtitle={`${shortDate(item.tx.timestamp)} · ${shortTime(item.tx.timestamp)}`}
+            amount={item.tx.amount}
+            currency={item.tx.currency}
+            isDebit={isDebit(item.tx.type)}
+            excluded={!countsTowardTotals(item.tx)}
+            divider={!item.last}
+            selected={selected.has(item.tx.id)}
+            onPress={openTx}
+            onLongPress={toggle}
+          />
+        )}
+      </View>
+    );
+  };
 
   return (
     <View className="flex-1">
@@ -795,20 +862,30 @@ export function DashboardScreen() {
         </Pressable>
       </Modal>
 
-      <ScrollView
+      <Reanimated.FlatList
+        onScroll={onDrawerScroll}
+        scrollEventThrottle={16}
         className="flex-1 bg-home-bg dark:bg-home-bg-dark"
         contentContainerClassName="grow"
+        ListFooterComponentStyle={{ flexGrow: 1 }}
         contentContainerStyle={{ minHeight: viewHeight + heroHeight }}
         showsVerticalScrollIndicator={false}
         onLayout={(e) => setViewHeight(e.nativeEvent.layout.height)}
-        stickyHeaderIndices={drawerGroups.map((_, i) => 1 + i * 2)}
+        stickyHeaderIndices={[1]}
+        // Android clipping drops the translated hero
+        removeClippedSubviews={false}
+        data={drawerItems}
+        keyExtractor={drawerKey}
+        renderItem={renderDrawerItem}
+        extraData={selected}
         snapToOffsets={heroHeight ? [heroHeight] : undefined}
         snapToEnd={false}
-      >
-        <View onLayout={(e) => setHeroHeight(e.nativeEvent.layout.height)}>
+        ListHeaderComponent={
+          <Reanimated.View style={heroStyle} onLayout={(e) => setHeroHeight(e.nativeEvent.layout.height)}>
         <TopHeader
           light={!dark}
-          onNotificationPress={() => navigation.navigate("DuesReminders")}
+          notificationCount={smsCount + balanceMismatches.length}
+          onNotificationPress={() => navigation.navigate("NeedsAttention")}
         />
 
         <HomeHero
@@ -833,96 +910,19 @@ export function DashboardScreen() {
           }
         />
 
-        </View>
-
-        {drawerGroups.flatMap((group, groupIndex) => [
-          <View key={`title-${group.title}`} className="bg-home-bg dark:bg-home-bg-dark">
-            <View
-              className={cn(
-                "flex-row items-center justify-between px-lg pb-sm min-h-[72px] bg-home-sheet dark:bg-home-sheet-dark",
-                groupIndex === 0 ? "rounded-t-[32px] pt-lg" : "pt-sm",
-              )}
-            >
-              <Text className="font-inter-medium text-title-lg text-home-ink dark:text-white">{group.title} Transactions</Text>
-              <View className="flex-row gap-md">
-                <TouchableOpacity
-                  accessibilityLabel="Filter transactions"
-                  className="size-12 rounded-xl items-center justify-center bg-home-bg dark:bg-home-button-dark"
-                  onPress={() => navigation.navigate("Transactions", { focusSearch: true })}
-                >
-                  <TuneIcon color={ThemeColors.brandInk} size={22} />
-                </TouchableOpacity>
-                <TouchableOpacity
-                  accessibilityLabel="View all transactions"
-                  className="size-12 rounded-xl items-center justify-center bg-home-bg dark:bg-home-button-dark"
-                  onPress={() => navigation.navigate("Transactions", undefined)}
-                >
-                  <SearchIcon color={ThemeColors.brandInk} size={22} />
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>,
-          <View key={`rows-${group.title}`} className="px-md pb-md bg-home-sheet dark:bg-home-sheet-dark">
-            {group.rows.length === 0 ? (
-              <Text className="font-inter text-supporting-text text-home-muted dark:text-white/80 px-sm">
-                We're still learning your financial patterns.
-              </Text>
-            ) : (
-              <View className="rounded-2xl bg-white/30 dark:bg-transparent">
-                {group.rows.map((tx, i) => (
-                  <HomeTransactionRow
-                    key={tx.id}
-                    id={tx.id}
-                    merchant={tx.merchantDisplay || accountLabel(tx.bankName, tx.accountLast4, accountLabels)}
-                    categoryName={categoryName(tx.categoryId)}
-                    subtitle={`${shortDate(tx.timestamp)} · ${shortTime(tx.timestamp)}`}
-                    amount={tx.amount}
-                    currency={tx.currency}
-                    isDebit={isDebit(tx.type)}
-                    excluded={!countsTowardTotals(tx)}
-                    divider={i < group.rows.length - 1}
-                    onPress={openTx}
-                  />
-                ))}
-              </View>
-            )}
-          </View>,
-        ])}
-
-        <View className="grow bg-home-sheet dark:bg-home-sheet-dark pt-md pb-[120px]">
-        <UnconvertedNote from={monthBounds?.from} to={monthBounds?.to} className="px-lg" />
-
         {forecastText && (
-          <AdvisorCard label="FORECAST" insight={forecastText.line} footnote={forecastText.footnote} />
+          <View className="px-lg pb-lg -mt-md">
+            <Text className="font-inter-semibold text-[11px] leading-[16px] tracking-[1.6px] text-home-accent dark:text-home-tick-dark">FORECAST</Text>
+            <Text className="font-inter text-body-sm text-home-ink dark:text-white mt-xs">{forecastText.line}</Text>
+          </View>
         )}
-
-        {suggestionCount > 0 && (
-          <NeedsAttentionCard
-            message={`${suggestionCount} app ${suggestionCount === 1 ? "alert needs" : "alerts need"} your confirmation before being added.`}
-            ctaLabel="REVIEW PAYMENTS"
-            onPressCta={() => navigation.navigate("NeedsAttention")}
-          />
-        )}
-
-        {failedSmsCount > 0 && (
-          <NeedsAttentionCard
-            message={`${failedSmsCount} bank ${failedSmsCount === 1 ? "message" : "messages"} couldn't be read, so ${failedSmsCount === 1 ? "it isn't" : "they aren't"} in your transactions.`}
-            ctaLabel="REVIEW MESSAGES"
-            onPressCta={() => navigation.navigate("NeedsAttention")}
-          />
-        )}
-
-        {/* Needs attention — balance mismatch: a gap between the bank-reported balance
-          and what our transaction history predicts, usually a missed/unparsed SMS.
-          Swipeable stack (up to 3 shown); dismissing one persists so it won't resurface
-          unless the same account produces a *new* mismatch. */}
-        <BalanceMismatchStack
-          mismatches={balanceMismatches}
-          onDismiss={handleDismissMismatch}
-          onReportSms={() => navigation.navigate("SmsInbox")}
-          onUpdateBalance={(mismatch) => setManualUpdateTarget(mismatch)}
-        />
-
+          </Reanimated.View>
+        }
+        ListFooterComponent={
+          <View className="grow -mt-px bg-home-sheet dark:bg-white pt-md pb-[120px]">
+            <UnconvertedNote from={monthBounds?.from} to={monthBounds?.to} className="px-lg" />
+            {SHOW_DUES_AND_ACCOUNTS && (
+              <>
         {/* Dues & Reminders — detected recurring charges + manually-added reminders. Always shown
           (not just when data exists) since the header is how a user opens the screen to add one. */}
         <View className="mx-[24px] mb-[32px]">
@@ -1026,24 +1026,24 @@ export function DashboardScreen() {
             </ScrollView>
           </View>
         )}
+              </>
+            )}
+          </View>
+        }
+      />
 
+      {selecting && (
+        <View className="absolute left-md right-md bottom-md gap-sm rounded-2xl p-md bg-brand-surface border border-brand-line">
+          <View className="flex-row justify-between">
+            <Text className="font-inter text-body-sm text-brand-muted">{selected.size < 2 ? "Select one more" : `${selected.size} selected`}</Text>
+            <TouchableOpacity onPress={clearSelection} hitSlop={8}>
+              <Text className="font-inter-medium text-body-sm text-brand-green">Cancel</Text>
+            </TouchableOpacity>
+          </View>
+          <TxSelectionActions selected={selected} onDone={clearSelection} />
         </View>
-      </ScrollView>
-
-      {manualUpdateTarget && (
-        <RefreshAccountSheet
-          visible
-          initialMode="manual"
-          onClose={() => setManualUpdateTarget(null)}
-          bankName={manualUpdateTarget.bankName}
-          displayName={accountLabel(manualUpdateTarget.bankName, manualUpdateTarget.last4, accountLabels)}
-          last4={manualUpdateTarget.last4}
-          // Pre-fill with the bank's own reported balance — the correct figure the user
-          // would otherwise have to look up, since the alert never states the gap amount.
-          initialAmount={manualUpdateTarget.actual}
-          onManualUpdate={handleUpdateMismatchBalance}
-        />
       )}
+
     </View>
   );
 }

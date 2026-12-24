@@ -57,6 +57,7 @@ import { SplitDetailScreen } from '../screens/main/SplitDetailScreen';
 import { HomeIcon, AnalyticsIcon, PeopleIcon, SunIcon, MoonIcon } from '../components/TabIcon';
 import { crossfadeTheme } from '../components/ThemeCrossfade';
 import { PressableScale } from '../components/PressableScale';
+import { useSelectionStore } from '../store/selectionStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors } from '../theme';
 import type { LaunchDeepLink } from '../../modules/sms-reader/src/SmsReader.types';
@@ -101,6 +102,7 @@ function TabItem({ index, label, selected, pos, darkP, onPress }: TabItemProps) 
 
 function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
+  const selecting = useSelectionStore((s) => s.selecting);
   const reduced = useReducedMotion();
   // Only Home has a dark design so far.
   const scheme = useColorScheme();
@@ -119,6 +121,8 @@ function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
     backgroundColor: interpolateColor(darkP.value, [0, 1], [Colors.homeTabActive, Colors.homeTabActiveDark]),
   }));
   const fabStyle = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(darkP.value, [0, 1], [Colors.homeFab, Colors.homeFabDark]) }));
+  if (selecting && state.index === 0) return null;
+
   return (
     <View pointerEvents="box-none" className="absolute left-[16px] right-[16px] flex-row items-center justify-between" style={{ bottom: insets.bottom + 12 }}>
       <Animated.View className="flex-row rounded-[40px] p-[4px]" style={[{ elevation: 3 }, barStyle]}>

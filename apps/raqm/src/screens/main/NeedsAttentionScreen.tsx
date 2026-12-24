@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useState } from 'react';
+import React, { memo, useCallback, useMemo, useState } from 'react';
 import { View, Text, FlatList, TouchableOpacity, Alert, Linking } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { MainStackScreenProps } from '../../navigation/types';
@@ -9,9 +9,17 @@ import {
   getNotificationSuggestions,
   getTaughtSmsKeys,
   deleteNotificationRules,
+  getDismissedMismatchKeys,
+  dismissMismatchKey,
   type FailedSms,
   type NotificationSuggestion,
 } from '../../db/database';
+import { TransactionType } from '@rahatsayyed/bank-sms-parser';
+import { detectBalanceMismatches, type BalanceMismatch } from '../../services/balanceIntegrity';
+import { useTxStore } from '../../store/txStore';
+import { accountLabel } from '../../utils/accountLabel';
+import { BalanceMismatchStack } from '../../components/dashboard';
+import { RefreshAccountSheet } from '../../components/RefreshAccountSheet';
 import { formatAmount } from '../../utils/format';
 import { Colors } from '../../theme';
 import { BackIcon } from '../../components/TabIcon';
@@ -97,9 +105,38 @@ export function NeedsAttentionScreen({ navigation }: MainStackScreenProps<'Needs
   const [taughtKeys, setTaughtKeys] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
+  const txs = useTxStore((s) => s.txs);
+  const accountLabels = useTxStore((s) => s.accountLabels);
+  const [dismissedKeys, setDismissedKeys] = useState<Set<string> | null>(null);
+  const [updateTarget, setUpdateTarget] = useState<BalanceMismatch | null>(null);
+  const mismatches = useMemo(
+    () => (dismissedKeys ? detectBalanceMismatches(txs).filter((m) => !dismissedKeys.has(m.key)) : []),
+    [txs, dismissedKeys],
+  );
+
+  const dismissMismatch = useCallback((m: BalanceMismatch) => {
+    setDismissedKeys((prev) => new Set(prev).add(m.key));
+    dismissMismatchKey(m.key);
+  }, []);
+
+  async function updateBalance(balance: number) {
+    if (!updateTarget) return;
+    await useTxStore.getState().add({
+      amount: 0,
+      type: TransactionType.BALANCE_UPDATE,
+      bankName: updateTarget.bankName,
+      accountLast4: updateTarget.last4,
+      timestamp: Date.now(),
+      balance,
+      currency: updateTarget.currency,
+      isManual: true,
+    });
+    dismissMismatch(updateTarget);
+  }
 
   useFocusEffect(
     useCallback(() => {
+      getDismissedMismatchKeys().then(setDismissedKeys);
       Promise.all([getFailedSms(), getNotificationSuggestions(), getTaughtSmsKeys()]).then(([rows, pending, keys]) => {
         setTaughtKeys(keys);
         setItems(rows);
@@ -182,6 +219,14 @@ export function NeedsAttentionScreen({ navigation }: MainStackScreenProps<'Needs
         renderItem={renderItem}
         ListHeaderComponent={
           <View>
+            <View className="-mx-lg">
+              <BalanceMismatchStack
+                mismatches={mismatches}
+                onDismiss={dismissMismatch}
+                onReportSms={() => navigation.navigate('SmsInbox')}
+                onUpdateBalance={setUpdateTarget}
+              />
+            </View>
             {suggestions.map((s) => (
               <SuggestionRow
                 key={s.id}
@@ -214,13 +259,25 @@ export function NeedsAttentionScreen({ navigation }: MainStackScreenProps<'Needs
         contentContainerClassName="pb-[32px]"
         showsVerticalScrollIndicator={false}
         ListEmptyComponent={
-          loaded && suggestions.length === 0 ? (
+          loaded && suggestions.length === 0 && mismatches.length === 0 ? (
             <View className="pt-[60px] items-center">
               <Text className="font-inter text-body-md text-on-surface-variant text-center">Nothing needs your attention.</Text>
             </View>
           ) : null
         }
       />
+      {updateTarget && (
+        <RefreshAccountSheet
+          visible
+          initialMode="manual"
+          onClose={() => setUpdateTarget(null)}
+          bankName={updateTarget.bankName}
+          displayName={accountLabel(updateTarget.bankName, updateTarget.last4, accountLabels)}
+          last4={updateTarget.last4}
+          initialAmount={updateTarget.actual}
+          onManualUpdate={updateBalance}
+        />
+      )}
     </View>
   );
 }

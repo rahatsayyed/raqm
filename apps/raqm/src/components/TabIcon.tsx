@@ -278,7 +278,7 @@ export function MailIcon({ color, size = 24 }: Props) {
 }
 
 export function TuneIcon({ color, size = 24 }: Props) {
-  return <Iconify icon="material-symbols:tune-rounded" size={size} color={color} />;
+  return <Iconify icon="lucide:sliders-horizontal" size={size} color={color} />;
 }
 
 export function SunIcon({ color, size = 24 }: Props) {
@@ -287,6 +287,10 @@ export function SunIcon({ color, size = 24 }: Props) {
 
 export function MoonIcon({ color, size = 24 }: Props) {
   return <Iconify icon="lucide:moon" size={size} color={color} />;
+}
+
+export function SearchThinIcon({ color, size = 24 }: Props) {
+  return <Iconify icon="lucide:search" size={size} color={color} />;
 }
 
 export function FilterIcon({ color, size = 24 }: Props) {

@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, useColorScheme } from 'react-native';
+import { View, Text, TouchableOpacity } from 'react-native';
 import { Colors } from '../../theme';
 import { iconForCategoryName, FALLBACK_CATEGORY_ICON } from '../../constants/categories';
 import { MaskedTxAmount } from '../MaskedTxAmount';
@@ -16,25 +16,26 @@ interface HomeTransactionRowProps {
   excluded: boolean;
   divider: boolean;
   onPress: (id: number) => void;
+  onLongPress: (id: number) => void;
+  selected?: boolean;
 }
 
-export const HomeTransactionRow = React.memo(function HomeTransactionRow({ id, merchant, categoryName, subtitle, amount, currency, isDebit, excluded, divider, onPress }: HomeTransactionRowProps) {
-  const dark = useColorScheme() === 'dark';
+export const HomeTransactionRow = React.memo(function HomeTransactionRow({ id, merchant, categoryName, subtitle, amount, currency, isDebit, excluded, divider, onPress, onLongPress, selected }: HomeTransactionRowProps) {
   const Icon = iconForCategoryName(categoryName) ?? FALLBACK_CATEGORY_ICON;
 
   return (
-    <TouchableOpacity activeOpacity={0.7} onPress={() => onPress(id)} className={cn('px-md', excluded && 'opacity-40')}>
-      <View className={cn('flex-row items-center gap-md py-md', divider && 'border-b border-home-line dark:border-home-line-dark')}>
-        <View className="size-12 rounded-full items-center justify-center bg-white/60 dark:bg-white/5">
-          <Icon color={dark ? Colors.brandSurface : Colors.brandInk} size={22} />
+    <TouchableOpacity activeOpacity={0.7} onPress={() => onPress(id)} onLongPress={() => onLongPress(id)} className={cn('px-md', selected && 'bg-brand-green/15 dark:bg-brand-green/15', excluded && 'opacity-40')}>
+      <View className={cn('flex-row items-center gap-md py-md', divider && 'border-b border-home-line')}>
+        <View className="size-12 rounded-full items-center justify-center bg-white/60 dark:bg-black/5">
+          {selected ? <Text className="text-body-lg text-home-ink">✓</Text> : <Icon color={Colors.brandInk} size={22} />}
         </View>
         <View className="flex-1">
-          <Text className="font-inter-semibold text-body-md text-home-ink dark:text-white" numberOfLines={1}>{merchant}</Text>
-          <Text className="font-inter text-supporting-text text-home-muted dark:text-white/80">{subtitle}</Text>
+          <Text className="font-inter-semibold text-body-md text-home-ink" numberOfLines={1}>{merchant}</Text>
+          <Text className="font-inter text-supporting-text text-home-muted">{subtitle}</Text>
         </View>
         <View className="flex-row items-center">
-          {!isDebit && <Text className="font-inter-semibold text-body-md text-home-accent dark:text-home-tick-dark">+</Text>}
-          <MaskedTxAmount amount={amount} currency={currency} scope="list_widgets" className="font-inter-semibold text-body-md text-home-ink dark:text-white" />
+          {!isDebit && <Text className="font-inter-semibold text-body-md text-home-accent">+</Text>}
+          <MaskedTxAmount amount={amount} currency={currency} scope="list_widgets" className="font-inter-semibold text-body-md text-home-ink" />
         </View>
       </View>
     </TouchableOpacity>
