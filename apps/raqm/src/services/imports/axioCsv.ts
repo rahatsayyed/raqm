@@ -6,7 +6,7 @@ export interface AxioRow {
   amount: number;
   type: 'expense' | 'income';
   bankAbbrev: string;
-  last4: string;
+  last4: string | null;
   excluded: boolean;
   categoryRaw: string | null;
   tags: string[];
@@ -55,17 +55,13 @@ function parseAxioTimestamp(dateRaw: string, timeRaw: string): number | null {
   return Number.isNaN(ts) ? null : ts;
 }
 
-// Axio's ACCOUNT column is a free-text bank abbreviation followed by the last 4
-// account digits, e.g. "HDFC  1202", "Indian Bnk  2987" — the digits are always
-// the trailing token, the rest (trimmed) is the abbreviation.
-function parseAccountColumn(raw: string): { bankAbbrev: string; last4: string } | null {
+// "HDFC  1202", or "Federal Bk  XXXX" / "CASH Spends" when Axio does not know the number
+function parseAccountColumn(raw: string): { bankAbbrev: string; last4: string | null } | null {
   const trimmed = raw.trim();
   const match = trimmed.match(/^(.*?)\s*(\d{3,})$/);
-  if (!match) return null;
-  const bankAbbrev = match[1].trim();
-  const last4 = match[2].slice(-4);
-  if (!bankAbbrev || !last4) return null;
-  return { bankAbbrev, last4 };
+  const bankAbbrev = (match ? match[1] : trimmed.replace(/\s+(X{2,}|Unknown)$/i, '')).trim();
+  if (!bankAbbrev) return null;
+  return { bankAbbrev, last4: match ? match[2].slice(-4) : null };
 }
 
 // Axio's EXPENSE/INCOME columns hold "Yes" when the row counts toward that direction's

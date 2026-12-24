@@ -36,7 +36,7 @@ export interface PlannedInsert {
   categoryRaw: string | null;
   notes: string | null;
   tags: string[];
-  last4: string;
+  last4: string | null;
   excluded: boolean;
 }
 
@@ -53,15 +53,19 @@ function isSameCalendarDay(a: number, b: number): boolean {
   return da.getFullYear() === db.getFullYear() && da.getMonth() === db.getMonth() && da.getDate() === db.getDate();
 }
 
+// Without an account number only the time can tell two same-amount payments apart
+const UNKNOWN_ACCOUNT_WINDOW_MS = 5 * 60 * 1000;
+
 function findBestMatch(row: AxioRow, candidates: ReconciliationCandidate[]): ReconciliationCandidate | null {
   let best: ReconciliationCandidate | null = null;
   let bestDelta = Infinity;
   for (const c of candidates) {
-    if (c.last4 !== row.last4) continue;
+    if (row.last4 !== null && c.last4 !== row.last4) continue;
     if (c.amount !== row.amount) continue;
     if (c.type !== row.type) continue;
     if (!isSameCalendarDay(c.timestamp, row.timestamp)) continue;
     const delta = Math.abs(c.timestamp - row.timestamp);
+    if (row.last4 === null && delta > UNKNOWN_ACCOUNT_WINDOW_MS) continue;
     if (delta < bestDelta) {
       best = c;
       bestDelta = delta;
@@ -111,7 +115,10 @@ export function buildReconciliationPlan(
   const inserts: PlannedInsert[] = [];
   const unmappedCategoryNames = new Set<string>();
 
-  for (const row of rows) {
+  // Rows with an account number claim their match first
+  const ordered = [...rows].sort((a, b) => Number(a.last4 === null) - Number(b.last4 === null));
+
+  for (const row of ordered) {
     const categoryId = resolveCategoryId(row.categoryRaw, categories);
     if (row.categoryRaw && categoryId === null) unmappedCategoryNames.add(row.categoryRaw);
 
