@@ -15,6 +15,7 @@ import {
   ToastAndroid,
 } from "react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
+import Reanimated, { Easing as REasing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAwareScrollView } from "../../components/KeyboardAwareScrollView";
 import { LocationMap } from "../../components/LocationMap";
@@ -1077,10 +1078,17 @@ export function BottomSheet({
   const { height: windowHeight } = useWindowDimensions();
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const marginBottomAnim = useRef(new Animated.Value(0)).current;
+  const reduced = useReducedMotion();
+  const sheetY = useSharedValue(reduced ? 0 : windowHeight * 0.4);
+  const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: sheetY.value }] }));
 
   useEffect(() => {
     if (visible) Keyboard.dismiss();
-  }, [visible]);
+    if (reduced) sheetY.value = 0;
+    else if (visible) sheetY.value = withTiming(0, { duration: 380, easing: REasing.bezier(0.16, 1, 0.3, 1) });
+    // Reset only after the modal's fade-out so the card doesn't drop mid-fade.
+    else sheetY.value = withDelay(300, withTiming(windowHeight * 0.4, { duration: 0 }));
+  }, [visible, reduced, sheetY, windowHeight]);
 
   // RN's Modal renders in its own Dialog window, which is edge-to-edge on
   // Expo SDK 56 — Android's adjustResize does NOT shrink it when the keyboard
@@ -1123,7 +1131,7 @@ export function BottomSheet({
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
+      animationType="fade"
       onRequestClose={onClose}
     >
       <Pressable
@@ -1131,6 +1139,7 @@ export function BottomSheet({
         onPress={onClose}
       >
         <Animated.View style={{ marginBottom: marginBottomAnim }}>
+        <Reanimated.View style={sheetStyle}>
         <Pressable
           className={light ? "bg-brand-surface rounded-t-2xl border-t border-brand-line" : "bg-surface-container-low rounded-t-2xl border-t border-border-subtle"}
           style={{ maxHeight: maxSheetHeight }}
@@ -1155,6 +1164,7 @@ export function BottomSheet({
             {children}
           </KeyboardAwareScrollView>
         </Pressable>
+        </Reanimated.View>
         </Animated.View>
       </Pressable>
     </Modal>

@@ -25,6 +25,7 @@ import { AppNavigator } from './src/navigation/AppNavigator';
 import { Colors } from './src/theme';
 import { LockScreen } from './src/components/LockScreen';
 import { AnimatedSplash } from './src/components/AnimatedSplash';
+import { ThemeCrossfadeHost } from './src/components/ThemeCrossfade';
 import { authenticateWithDevice, canUseDeviceAuth, isAppLockEnabled } from './src/services/auth/appLock';
 import { SmsReader } from './src/native/SmsReader';
 import { useHiddenBalanceStore } from './src/store/hiddenBalanceStore';
@@ -195,6 +196,7 @@ export default function App() {
     InstrumentSans_600SemiBold,
   });
 
+  const appRootRef = useRef<View>(null);
   const [contentReady, setContentReady] = useState(false);
   const [splashDone, setSplashDone] = useState(false);
   const startupReady = useStartupStore((s) => s.ready);
@@ -220,7 +222,10 @@ export default function App() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <AppContent onLayout={onContentLayout} />
+        <View ref={appRootRef} collapsable={false} className="flex-1">
+          <AppContent onLayout={onContentLayout} />
+        </View>
+        <ThemeCrossfadeHost targetRef={appRootRef} />
         {splashDone ? null : <AnimatedSplash ready={contentReady && startupReady && (dashboardReady || dashboardWaitOver)} onShown={hideNativeSplash} onDone={onSplashDone} />}
       </SafeAreaProvider>
     </GestureHandlerRootView>

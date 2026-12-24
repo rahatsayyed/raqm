@@ -1,5 +1,7 @@
 import React from 'react';
-import { TouchableOpacity, Text, ActivityIndicator, ViewStyle } from 'react-native';
+import { Text, ActivityIndicator, ViewStyle } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { cn } from '../utils/cn';
 import { Colors } from '../theme';
 
 interface Props {
@@ -24,20 +26,21 @@ const shadowStyle: ViewStyle = {
 
 export function PrimaryButton({ label, onPress, loading, disabled, style, onPressIn, onPressOut }: Props) {
   return (
-    <TouchableOpacity
+    <PressableScale
       onPress={onPress}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
       disabled={disabled || loading}
-      activeOpacity={0.85}
-      className={`bg-primary rounded-lg h-14 items-center justify-center px-lg ${(disabled || loading) ? 'opacity-50' : ''}`}
-      style={[shadowStyle, style]}
+      scaleTo={0.97}
+      containerStyle={style}
+      className={cn('bg-primary rounded-lg h-14 items-center justify-center px-lg', (disabled || loading) && 'opacity-50')}
+      style={shadowStyle}
     >
       {loading ? (
         <ActivityIndicator color={Colors.onPrimary} />
       ) : (
         <Text className="font-inter-bold text-title-lg text-on-primary">{label}</Text>
       )}
-    </TouchableOpacity>
+    </PressableScale>
   );
 }

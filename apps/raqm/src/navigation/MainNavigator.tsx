@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming, Easing } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming, Easing, interpolateColor, useReducedMotion, FadeIn, FadeOut, Keyframe, type SharedValue } from 'react-native-reanimated';
 import { View, Pressable, Text, useColorScheme } from 'react-native';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import type { NavigationProp } from '@react-navigation/native';
@@ -55,7 +55,8 @@ import { SplitCreateScreen } from '../screens/main/SplitCreateScreen';
 import { SplitReviewScreen } from '../screens/main/SplitReviewScreen';
 import { SplitDetailScreen } from '../screens/main/SplitDetailScreen';
 import { HomeIcon, AnalyticsIcon, PeopleIcon, SunIcon, MoonIcon } from '../components/TabIcon';
-import { saveThemeOverride } from '../services/themeOverride';
+import { crossfadeTheme } from '../components/ThemeCrossfade';
+import { PressableScale } from '../components/PressableScale';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors } from '../theme';
 import type { LaunchDeepLink } from '../../modules/sms-reader/src/SmsReader.types';
@@ -63,43 +64,95 @@ import type { LaunchDeepLink } from '../../modules/sms-reader/src/SmsReader.type
 const Tab = createBottomTabNavigator<MainTabParamList>();
 const Stack = createNativeStackNavigator<MainStackParamList>();
 const TAB_WIDTH = 80;
+const GLIDE = Easing.bezier(0.3, 0, 0, 1);
+const TAB_ICONS = [HomeIcon, AnalyticsIcon, PeopleIcon];
+const toggleIn = new Keyframe({
+  0: { opacity: 0, transform: [{ rotate: '-60deg' }, { scale: 0.7 }] },
+  100: { opacity: 1, transform: [{ rotate: '0deg' }, { scale: 1 }], easing: Easing.bezier(0.16, 1, 0.3, 1) },
+}).duration(280);
+
+interface TabItemProps {
+  index: number;
+  label: string;
+  selected: boolean;
+  pos: SharedValue<number>;
+  darkP: SharedValue<number>;
+  onPress: () => void;
+}
+
+function TabItem({ index, label, selected, pos, darkP, onPress }: TabItemProps) {
+  const Icon = TAB_ICONS[index];
+  // Light ink layer fades in only for unselected tabs on the dark bar.
+  const lightInk = useAnimatedStyle(() => ({ opacity: darkP.value * Math.min(1, Math.abs(pos.value - index)) }));
+  const darkInk = useAnimatedStyle(() => ({ opacity: 1 - darkP.value * Math.min(1, Math.abs(pos.value - index)) }));
+  return (
+    <PressableScale scaleTo={0.92} accessibilityRole="tab" accessibilityState={{ selected }} accessibilityLabel={label} onPress={onPress} className="w-[80px] h-[52px] items-center justify-center">
+      <Animated.View style={darkInk} className="items-center">
+        <Icon color={Colors.brandInk} size={21} />
+        <Text className="font-inter-semibold text-[12px] text-brand-ink">{label}</Text>
+      </Animated.View>
+      <Animated.View pointerEvents="none" style={lightInk} className="absolute inset-0 items-center justify-center">
+        <Icon color={Colors.brandSurface} size={21} />
+        <Text className="font-inter-semibold text-[12px] text-brand-surface">{label}</Text>
+      </Animated.View>
+    </PressableScale>
+  );
+}
 
 function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
-  const icons = [HomeIcon, AnalyticsIcon, PeopleIcon];
+  const reduced = useReducedMotion();
   // Only Home has a dark design so far.
   const scheme = useColorScheme();
   const dark = scheme === 'dark' && state.index === 0;
-  const pillX = useSharedValue(state.index * TAB_WIDTH);
+  const pos = useSharedValue(state.index);
+  const darkP = useSharedValue(dark ? 1 : 0);
   useEffect(() => {
-    pillX.value = withTiming(state.index * TAB_WIDTH, { duration: 260, easing: Easing.bezier(0.22, 1, 0.36, 1) });
-  }, [state.index, pillX]);
-  const pillStyle = useAnimatedStyle(() => ({ transform: [{ translateX: pillX.value }] }));
-  const ink = dark ? Colors.brandSurface : Colors.brandInk;
+    pos.value = withTiming(state.index, { duration: reduced ? 0 : 300, easing: GLIDE });
+  }, [state.index, pos, reduced]);
+  useEffect(() => {
+    darkP.value = withTiming(dark ? 1 : 0, { duration: reduced ? 0 : 300, easing: GLIDE });
+  }, [dark, darkP, reduced]);
+  const barStyle = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(darkP.value, [0, 1], [Colors.brandSurface, Colors.homeTabBarDark]) }));
+  const pillStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: pos.value * TAB_WIDTH }],
+    backgroundColor: interpolateColor(darkP.value, [0, 1], [Colors.homeTabActive, Colors.homeTabActiveDark]),
+  }));
+  const fabStyle = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(darkP.value, [0, 1], [Colors.homeFab, Colors.homeFabDark]) }));
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: insets.bottom + 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-      <View style={{ flexDirection: 'row', backgroundColor: dark ? Colors.homeTabBarDark : Colors.brandSurface, borderRadius: 40, padding: 4, elevation: 3 }}>
-        <Animated.View style={[{ position: 'absolute', left: 4, top: 4, width: TAB_WIDTH, height: 52, borderRadius: 32, backgroundColor: dark ? Colors.homeTabActiveDark : Colors.homeTabActive }, pillStyle]} />
+    <View pointerEvents="box-none" className="absolute left-[16px] right-[16px] flex-row items-center justify-between" style={{ bottom: insets.bottom + 12 }}>
+      <Animated.View className="flex-row rounded-[40px] p-[4px]" style={[{ elevation: 3 }, barStyle]}>
+        <Animated.View className="absolute left-[4px] top-[4px] w-[80px] h-[52px] rounded-[32px]" style={pillStyle} />
         {state.routes.map((route, index) => {
           const selected = state.index === index;
-          const Icon = icons[index];
-          const color = selected ? Colors.brandInk : ink;
           return (
-            <Pressable key={route.key} accessibilityRole="tab" accessibilityState={{ selected }} accessibilityLabel={route.name} onPress={() => { const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true }); if (!selected && !event.defaultPrevented) navigation.navigate(route.name); }} style={{ width: TAB_WIDTH, height: 52, alignItems: 'center', justifyContent: 'center' }}>
-              <Icon color={color} size={21} />
-              <Text style={{ color, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>{route.name}</Text>
-            </Pressable>
+            <TabItem
+              key={route.key}
+              index={index}
+              label={route.name}
+              selected={selected}
+              pos={pos}
+              darkP={darkP}
+              onPress={() => {
+                const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+                if (!selected && !event.defaultPrevented) navigation.navigate(route.name);
+              }}
+            />
           );
         })}
-      </View>
+      </Animated.View>
       {state.index === 0 && (
-        <Pressable accessibilityRole="button" accessibilityLabel={scheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} onPress={() => void saveThemeOverride(scheme === 'dark' ? 'light' : 'dark')} style={{ position: 'absolute', right: 6, bottom: 72, width: 48, height: 48, borderRadius: 24, backgroundColor: dark ? Colors.homeTabActiveDark : Colors.brandSurface, alignItems: 'center', justifyContent: 'center', elevation: 4 }}>
-          {scheme === 'dark' ? <SunIcon color={Colors.brandInk} size={22} /> : <MoonIcon color={Colors.brandInk} size={22} />}
-        </Pressable>
+        <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(150)} className="absolute right-[6px] bottom-[72px]">
+          <PressableScale scaleTo={0.9} accessibilityRole="button" accessibilityLabel={scheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} onPress={() => crossfadeTheme(scheme === 'dark' ? 'light' : 'dark')} className="size-12 rounded-full items-center justify-center" style={{ backgroundColor: dark ? Colors.homeTabActiveDark : Colors.brandSurface, elevation: 4 }}>
+            <Animated.View key={scheme ?? 'light'} entering={reduced ? undefined : toggleIn}>
+              {scheme === 'dark' ? <SunIcon color={Colors.brandInk} size={22} /> : <MoonIcon color={Colors.brandInk} size={22} />}
+            </Animated.View>
+          </PressableScale>
+        </Animated.View>
       )}
-      <Pressable accessibilityRole="button" accessibilityLabel="Add transaction" onPress={() => navigation.getParent<NavigationProp<MainStackParamList>>()?.navigate('AddTransaction')} style={{ width: 60, height: 60, borderRadius: 30, backgroundColor: dark ? Colors.homeFabDark : Colors.homeFab, alignItems: 'center', justifyContent: 'center', elevation: 5 }}>
-        <Text style={{ color: Colors.brandInk, fontSize: 36, lineHeight: 42 }}>+</Text>
-      </Pressable>
+      <PressableScale scaleTo={0.92} containerStyle={[{ width: 60, height: 60, borderRadius: 30, elevation: 5 }, fabStyle]} accessibilityRole="button" accessibilityLabel="Add transaction" onPress={() => navigation.getParent<NavigationProp<MainStackParamList>>()?.navigate('AddTransaction')} className="flex-1 items-center justify-center">
+        <Text className="text-brand-ink text-[36px] leading-[42px]">+</Text>
+      </PressableScale>
     </View>
   );
 }
