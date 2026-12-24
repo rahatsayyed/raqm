@@ -55,6 +55,7 @@ import { getCycleConfig } from "../../services/cycle";
 import type { MainStackParamList } from "../../navigation/types";
 import { formatAmount, overByPrefix } from "../../utils/format";
 import { resolveDisplayIncome } from "../../utils/displayIncome";
+import { spendForecast, USUAL_PERIODS, type SpendForecast } from "../../utils/forecast";
 import { MaskedValue, MASK_TEXT } from "../../components/MaskedValue";
 import { useHiddenBalanceStore } from "../../store/hiddenBalanceStore";
 import { TopHeader } from "../../components/TopHeader";
@@ -137,7 +138,7 @@ interface HomeMetrics {
   monthSpent: number;
   spentToday: number;
   vsAvgPct: number | null; // today vs daily average, +ve = above average
-  forecast: number | null; // projected month-end spend
+  forecast: SpendForecast | null;
   vsLastMonthPct: number | null; // month-to-date vs same span last month, +ve = higher
   topCategoryName: string | null;
   // null when no top-level plan AND no per-category budgets are set — the safe-to-spend
@@ -411,8 +412,15 @@ export function DashboardScreen() {
         dailyAvg > 0
           ? Math.round(((spentToday - dailyAvg) / dailyAvg) * 100)
           : null;
-      const forecast =
-        monthSpent > 0 ? (monthSpent / daysElapsed) * totalDays : null;
+      const previousSpends: (number | null)[] = [];
+      let cursor = from;
+      for (let i = 0; i < USUAL_PERIODS; i++) {
+        const period = getCycleBounds(new Date(cursor - 1), cycleConfig);
+        const hasData = moneyTxs.some((t) => !t.deletedAt && t.timestamp >= period.from && t.timestamp <= period.to);
+        previousSpends.push(hasData ? spentIn(moneyTxs, period.from, period.to) : null);
+        cursor = period.from;
+      }
+      const forecast = spendForecast(monthSpent, daysElapsed, totalDays, previousSpends);
 
       // Same span last cycle: from last period's start, the same number of ms elapsed.
       const lastSpanSpent = spentIn(
@@ -643,6 +651,18 @@ export function DashboardScreen() {
     return `Spending is ${metrics.vsLastMonthPct}% higher than this time last month${driver}.`;
   }, [txs.length, metrics, currency, hideExpenseText]);
 
+  const forecastText = useMemo(() => {
+    const f = metrics.forecast;
+    if (!f) return null;
+    const money = (v: number) => (hideExpenseText ? MASK_TEXT : formatAmount(Math.round(v), currency));
+    let line = `At this pace you'll spend about ${money(f.projected)} by the end of this period.`;
+    if (f.usual === null) return { line, footnote: undefined };
+    const diff = f.projected - f.usual;
+    if (!hideExpenseText) line += ` That is ${money(Math.abs(diff))} ${diff > 0 ? "more" : "less"} than usual.`;
+    if (f.dailyToUsual !== null) line += ` Keep to ${money(f.dailyToUsual)} a day to stay at your usual.`;
+    return { line, footnote: `Usual: ${money(f.usual)}, the average of your last ${USUAL_PERIODS} periods` };
+  }, [metrics.forecast, currency, hideExpenseText]);
+
   return (
     <View className="flex-1">
       {newTxLabel && (
@@ -791,6 +811,10 @@ export function DashboardScreen() {
             txs.length > 0 ? `Based on ${txs.length} transactions` : undefined
           }
         />
+
+        {forecastText && (
+          <AdvisorCard label="FORECAST" insight={forecastText.line} footnote={forecastText.footnote} />
+        )}
 
         {/* Safe to spend — a top-level monthly plan (if set in Budgets) minus month spend,
           else the sum across per-category budgets — either way minus bills due in the next
