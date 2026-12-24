@@ -47,7 +47,7 @@ export function createBackupBytes(secret: string | BackupKey | null): Promise<Ui
 export async function exportBackup(passphrase: string | null): Promise<void> {
   const bytes = await createBackupBytes(passphrase);
   cleanupOldExports('raqm-backup-', EXPORT_MAX_AGE_MS);
-  const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
+  const stamp = new Date().toISOString().slice(0, 19).replace(/\D/g, '');
   const file = new File(Paths.cache, `raqm-backup-${stamp}.raqm`);
   file.write(bytes);
   if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing is not available on this device.');
