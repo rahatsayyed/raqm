@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { LayoutChangeEvent, Platform, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Defs, Mask, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import Animated, {
@@ -10,6 +10,7 @@ import Animated, {
   useReducedMotion,
   useSharedValue,
   withTiming,
+  type FrameInfo,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Colors } from '../theme';
@@ -50,6 +51,7 @@ export function AnimatedSplash({ ready, onShown, onDone }: Props) {
   const shownRef = useRef(false);
 
   const clock = useSharedValue(0);
+  const startAt = useSharedValue(-1);
   const plan = useSharedValue<SplashPlan | null>(null);
   const readyReq = useSharedValue(false);
   const finished = useSharedValue(false);
@@ -59,20 +61,31 @@ export function AnimatedSplash({ ready, onShown, onDone }: Props) {
   const maxR = Math.hypot(size.w, size.h) / 2 / SOLID_STOP + 1;
   const viewBox = `${MARK_MID_X - size.w / 2 / UNIT} ${MARK_MID_Y - size.h / 2 / UNIT} ${size.w / UNIT} ${size.h / UNIT}`;
 
-  useFrameCallback((frame) => {
-    if (finished.get()) return;
-    const t = frame.timeSinceFirstFrame;
-    let p = plan.get();
-    if (p === null && readyReq.get()) {
-      p = makePlan(Math.max(t, SPLASH_MIN_MS));
-      plan.set(p);
-    }
-    clock.set(t);
-    if (p !== null && t >= splashEnd(p)) {
-      finished.set(true);
-      scheduleOnRN(onDone);
-    }
-  }, !reduced);
+  const onDoneRef = useRef(onDone);
+  onDoneRef.current = onDone;
+  const notifyDone = useCallback(() => onDoneRef.current(), []);
+
+  // The callback must stay referentially stable: a new one re-registers and restarts the clock.
+  const tick = useCallback(
+    (frame: FrameInfo) => {
+      'worklet';
+      if (finished.get()) return;
+      if (startAt.get() < 0) startAt.set(frame.timestamp);
+      const t = frame.timestamp - startAt.get();
+      let p = plan.get();
+      if (p === null && readyReq.get()) {
+        p = makePlan(Math.max(t, SPLASH_MIN_MS));
+        plan.set(p);
+      }
+      clock.set(t);
+      if (p !== null && t >= splashEnd(p)) {
+        finished.set(true);
+        scheduleOnRN(notifyDone);
+      }
+    },
+    [finished, startAt, plan, readyReq, clock, notifyDone],
+  );
+  useFrameCallback(tick, !reduced);
 
   useEffect(() => {
     if (!ready) return;

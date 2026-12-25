@@ -205,7 +205,7 @@ export default function App() {
 
   useEffect(() => {
     if (!startupReady) return;
-    const timer = setTimeout(() => setDashboardWaitOver(true), 2500);
+    const timer = setTimeout(() => setDashboardWaitOver(true), 8000);
     return () => clearTimeout(timer);
   }, [startupReady]);
 

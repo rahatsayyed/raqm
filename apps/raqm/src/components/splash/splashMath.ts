@@ -179,19 +179,23 @@ function rotQ(x: number, p: PairPlan): number {
   return p.th0 + p.V * (s - 6 * s3 + 8 * s3 * s - 3 * s3 * s * s) + p.D * (10 * s3 - 15 * s3 * s + 6 * s3 * s * s);
 }
 
-// Picks the start delay (0-700 ms) that gets the bands back into the logo soonest.
+// True while every loop channel rests in the open-arcs pose (cycle seam), never mid-melt.
+function arcsRest(t: number): boolean {
+  'worklet';
+  const ph = (t - LOOP_START) % P;
+  return ph < 150 || ph >= P - 50;
+}
+
+// The exit always starts at the first moment the loop sits in the open-arcs pose.
 export function makePlan(R: number): SplashPlan {
   'worklet';
-  let best: SplashPlan | null = null;
-  for (let w = 0; w <= 700; w += 4) {
-    const E = Math.max(R, LOOP_START) + w;
-    const lag = exitLag(E);
-    const po = pairPlan(E, true);
-    const pi = pairPlan(E, false);
-    const Ue = E + Math.max(po.T, pi.T, lag + UD);
-    if (!best || Ue < best.Ue) best = { R, E, po, pi, Ue, Us: Ue - UD, S: Ue - OVERLAP };
-  }
-  return best as SplashPlan;
+  let E = Math.max(R, LOOP_START);
+  while (!arcsRest(E)) E += 4;
+  const lag = exitLag(E);
+  const po = pairPlan(E, true);
+  const pi = pairPlan(E, false);
+  const Ue = E + Math.max(po.T, pi.T, lag + UD);
+  return { R, E, po, pi, Ue, Us: Ue - UD, S: Ue - OVERLAP };
 }
 
 export function splashEnd(plan: SplashPlan): number {
